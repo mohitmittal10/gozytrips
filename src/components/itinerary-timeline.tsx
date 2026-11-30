@@ -37,17 +37,21 @@ import { Button } from "@/components/ui/button";
 
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { useItineraryDnd } from "@/hooks/use-itinerary-dnd";
-import { useReferenceOptions } from "@/hooks/use-reference-options";
-import { DEFAULT_FALLBACK_PHOTOS, getActivityFallbackUrl } from "@/lib/constants";
 import { cleanHtmlToBulletText } from "@/lib/sanitize-itinerary-html";
 
 import { PhotoSelectDialog } from "@/components/itinerary/PhotoSelectDialog";
-import { fetchItineraryImages } from "@/ai/flows/fetch-itinerary-images";
+import { fetchVerifiedItineraryStopImages } from "@/ai/flows/fetch-itinerary-images";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export type DayData = TravelItineraryOutput["itinerary"][number] & { 
   imageUrl?: string;
+  imageLoading?: boolean;
+  imageStatus?: string;
+  imageConfidence?: string | null;
+  imageScore?: number | null;
+  imageAttribution?: { creator: string; licence: string; licence_url: string; credit_text: string } | null;
+  imageCandidates?: Array<{ url: string; thumbnail_url: string; score: number; confidence: string; commons_title: string; attribution?: any }>;
 };
 export type TimelineStep = DayData["timeline"][number] & { imageUrl?: string };
 
@@ -341,12 +345,6 @@ const ItineraryTimeline = ({
 
   const currencySymbol = getCurrencySymbol((currencyCode || "INR") as any);
 
-  // Fetch reference options for dynamic photos
-  const { options: refOptions } = useReferenceOptions('activity_fallback_photos');
-  const fallbackPhotos = refOptions.length > 0 
-    ? refOptions.map(opt => opt.value)
-    : DEFAULT_FALLBACK_PHOTOS;
-
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -450,12 +448,29 @@ const ItineraryTimeline = ({
 
       const result = res.data;
 
-      // Fetch dynamic site photo for newly regenerated day
+      // Fetch verified site photo for newly regenerated day
       let newImageUrl: string | undefined = undefined;
+      let imageResultMeta: Record<string, any> = {};
       try {
         const searchTerm = result.imageSearchTerm || result.areaFocus;
-        const [fetchedUrl] = await fetchItineraryImages([searchTerm], [result.areaFocus]);
-        if (fetchedUrl) newImageUrl = fetchedUrl;
+        const [imgRes] = await fetchVerifiedItineraryStopImages([{
+          destination_name: result.areaFocus,
+          attraction_name: searchTerm,
+          stop_name: result.areaFocus,
+          stop_description: result.timeline?.map((t: any) => t.details).join("; ").slice(0, 600) || null,
+          city: result.stayCity || result.areaFocus,
+        }]);
+        if (imgRes?.status === 'selected' && imgRes.selected_image) {
+          newImageUrl = imgRes.selected_image.thumbnail_url || imgRes.selected_image.image_url;
+        }
+        if (imgRes) {
+          imageResultMeta = {
+            imageStatus: imgRes.status,
+            imageConfidence: imgRes.selected_image?.confidence ?? null,
+            imageScore: imgRes.selected_image?.score ?? null,
+            imageAttribution: imgRes.attribution ?? null,
+          };
+        }
       } catch (imgErr) {
         console.warn('[handleRegenerateDay] Failed to fetch image for regenerated day:', imgErr);
       }
@@ -466,6 +481,7 @@ const ItineraryTimeline = ({
           areaFocus: result.areaFocus,
           timeline: result.timeline,
           imageUrl: newImageUrl || targetDay.imageUrl,
+          ...imageResultMeta,
         };
         return days;
       });
@@ -773,16 +789,20 @@ const ItineraryTimeline = ({
             }}
             className="flex-shrink-0 liquid-glass p-2.5 sm:p-3 rounded-2xl w-48 text-left transition-all group hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/50 snap-start flex items-center gap-3 border border-slate-300/60 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02] hover:bg-white/[0.05]"
           >
-            <div className="w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-zinc-900/60 border border-slate-300/60 dark:border-white/10 relative">
-              <img
-                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 brightness-[0.85]"
-                src={day.imageUrl || getActivityFallbackUrl(dIdx, fallbackPhotos)}
-                alt={`Day ${dIdx + 1}`}
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = getActivityFallbackUrl((dIdx + 1), fallbackPhotos);
-                  (e.currentTarget as HTMLImageElement).onerror = null;
-                }}
-              />
+            <div className="w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-zinc-900/60 border border-slate-300/60 dark:border-white/10 relative flex items-center justify-center">
+              {day.imageLoading ? (
+                <Skeleton className="absolute inset-0 w-full h-full rounded-xl" />
+              ) : day.imageUrl ? (
+                <img
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 brightness-[0.85]"
+                  src={day.imageUrl}
+                  alt={`Day ${dIdx + 1}`}
+                  decoding="async"
+                  title={(day as any).imageAttribution?.credit_text || undefined}
+                />
+              ) : (
+                <Camera className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold text-primary uppercase tracking-wider mb-0.5 transition-colors">
@@ -845,16 +865,30 @@ const ItineraryTimeline = ({
                         {/* Photo and Heading Group */}
                         <div className="flex items-center gap-4 w-full sm:w-auto">
                           {/* Day Photo */}
-                          <div className="w-24 h-24 sm:w-32 sm:h-24 rounded-2xl overflow-hidden bg-zinc-900/60 border border-slate-300/60 dark:border-white/10 flex-shrink-0 relative group/dayphoto shadow-md">
-                            <img
-                              className="w-full h-full object-cover group-hover/dayphoto:scale-105 transition-transform duration-500 brightness-[0.85]"
-                              src={day.imageUrl || getActivityFallbackUrl(dayIndex, fallbackPhotos)}
-                              alt={`Day ${day.day} - ${day.areaFocus}`}
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).src = getActivityFallbackUrl((dayIndex + 1), fallbackPhotos);
-                                (e.currentTarget as HTMLImageElement).onerror = null;
-                              }}
-                            />
+                          <div className="w-24 h-24 sm:w-32 sm:h-24 rounded-2xl overflow-hidden bg-zinc-900/60 border border-slate-300/60 dark:border-white/10 flex-shrink-0 relative group/dayphoto shadow-md flex items-center justify-center">
+                            {day.imageLoading ? (
+                              <div className="w-full h-full relative flex items-center justify-center">
+                                <Skeleton className="absolute inset-0 w-full h-full rounded-2xl" />
+                                <div className="relative z-10 flex flex-col items-center gap-1">
+                                  <div className="w-4 h-4 border-2 border-primary/60 border-t-transparent rounded-full animate-spin" />
+                                </div>
+                              </div>
+                            ) : day.imageUrl ? (
+                              <img
+                                className="w-full h-full object-cover group-hover/dayphoto:scale-105 transition-transform duration-500 brightness-[0.85]"
+                                src={day.imageUrl}
+                                alt={`Day ${day.day} - ${day.areaFocus}`}
+                                decoding="async"
+                                title={(day as any).imageAttribution?.credit_text || undefined}
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center gap-1 text-center px-2">
+                                <Camera className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
+                                <span className="text-[9px] font-medium text-slate-400 dark:text-zinc-500 leading-tight">
+                                  No verified photo
+                                </span>
+                              </div>
+                            )}
                             {editable && (
                               <>
                                 <input

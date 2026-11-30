@@ -30,7 +30,8 @@ export const RATE_LIMIT_DEFAULTS: Record<string, RateLimitOptions> = {
   day_regeneration:   { maxCalls: 20,  windowSeconds: 60  },
   client_update:      { maxCalls: 40,  windowSeconds: 60  },
   vendor_enquiry:     { maxCalls: 20,  windowSeconds: 60  },
-  day_summaries:      { maxCalls: 30,  windowSeconds: 60  },
+  day_summaries:              { maxCalls: 30,  windowSeconds: 60  },
+  wikimedia_query_generation: { maxCalls: 60,  windowSeconds: 60  },
 };
 
 export async function checkRateLimit(

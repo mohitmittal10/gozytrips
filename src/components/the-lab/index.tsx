@@ -510,10 +510,11 @@ export default function TheLab() {
     setTripMetadata(values);
 
     if (!feedback) {
-      // Fresh generation: decouple from any existing record.
-      // resetForNewTrip cancels pending auto-save timers and nulls the ref,
-      // but does NOT write to the DB. No phantom records are created.
+      // Fresh generation: decouple from any existing record and clear previous itinerary
+      // so background autosave never overwrites the new itinerary with stale state.
       setCurrentTripId(null);
+      setItinerary(null);
+      useLabStore.getState().setItinerary(null);
       setHotels((values.hotels as any[]) || []);
       setFlights([]);
       setCabs([]);

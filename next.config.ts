@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     'genkit',
     '@genkit-ai/google-genai',
     '@genkit-ai/next',
+    'sharp',
   ],
   images: {
     qualities: [60, 75],

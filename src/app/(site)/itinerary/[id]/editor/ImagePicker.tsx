@@ -85,7 +85,7 @@ export function ImagePicker({
         if (!query.trim()) return;
         setLoading(true);
         try {
-            const urls = await searchSiteCandidatePhotos(query.trim(), undefined, 9);
+            const urls = await searchSiteCandidatePhotos(query.trim(), undefined, 30);
             setImages(urls || []);
         } catch (err) {
             console.error("Site photo search failed:", err);
@@ -298,6 +298,7 @@ export function ImagePicker({
                                                 src={imgUrl}
                                                 alt="Search result"
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                loading="lazy"
                                             />
                                             {selectedUrl === imgUrl && (
                                                 <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 shadow-md">

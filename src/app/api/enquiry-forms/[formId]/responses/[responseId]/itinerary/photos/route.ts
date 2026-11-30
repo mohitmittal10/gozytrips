@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fetchImagesForTerms } from "@/lib/site-photos";
+import { resolveImagesForStops } from "@/lib/site-photos";
 
 /**
  * POST /api/enquiry-forms/[formId]/responses/[responseId]/itinerary/photos
@@ -56,12 +56,17 @@ export async function POST(
       return NextResponse.json({ photos: [] });
     }
 
-    // Cap to avoid excessive API calls
-    const cappedTerms = searchTerms.slice(0, 30);
-    const cappedAreas = areaNames.slice(0, 30);
+    const cappedStops = searchTerms.slice(0, 30).map((term, i) => ({
+      attraction_name: term,
+      stop_name: areaNames[i] || term,
+      city: areaNames[i] || null,
+    }));
 
-    const photos = await fetchImagesForTerms(cappedTerms, cappedAreas);
-    return NextResponse.json({ photos });
+    const results = await resolveImagesForStops(cappedStops, user.id);
+    const photos = results.map((r) =>
+      r.status === 'selected' && r.selected_image ? r.selected_image.image_url : ''
+    );
+    return NextResponse.json({ photos, results });
   } catch (err: any) {
     console.error("[POST itinerary/photos]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

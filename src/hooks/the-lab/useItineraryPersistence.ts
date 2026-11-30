@@ -366,7 +366,9 @@ export function useItineraryPersistence({
           throw error;
         }
         if (newRow?.id) {
-          // Immediately update the ref so any pending saveAll timers pick it up
+          // Mark ID as already synced before updating currentTripId so loadDraft()
+          // does not immediately re-fetch and trigger stale hydration.
+          lastFetchedIdRef.current = newRow.id;
           currentTripIdRef.current = newRow.id;
           setCurrentTripId(newRow.id);
           return newRow.id;

@@ -14,6 +14,16 @@ import {
     getTypedFallbackUrl,
     type ActivityCategory,
 } from './constants';
+import {
+    generateWikimediaQueriesForStops,
+    type WikimediaQueryResult,
+    type WikimediaStopInput,
+} from './wikimedia-query-planner';
+import {
+    resolveItineraryStopImages,
+    type EngineSelectionResponse,
+    type EngineStopInput,
+} from './wikimedia-engine';
 
 const USER_AGENT = 'GozyTrips/1.0 (https://gozytrips.com; travel-assistant@gozytrips.com)';
 
@@ -177,9 +187,10 @@ interface CommonsPage {
     }>;
 }
 
-async function fetchFromCommons(query: string, limit: number = 4): Promise<string[]> {
+async function fetchFromCommons(query: string, limit: number = 30, offset: number = 0): Promise<string[]> {
     if (!query) return [];
     try {
+        const cappedLimit = Math.min(Math.max(1, limit), 50);
         const url = new URL('https://commons.wikimedia.org/w/api.php');
         url.searchParams.set('action', 'query');
         url.searchParams.set('format', 'json');
@@ -189,7 +200,10 @@ async function fetchFromCommons(query: string, limit: number = 4): Promise<strin
         url.searchParams.set('generator', 'search');
         url.searchParams.set('gsrsearch', query);
         url.searchParams.set('gsrnamespace', '6'); // File: namespace
-        url.searchParams.set('gsrlimit', String(limit));
+        url.searchParams.set('gsrlimit', String(cappedLimit));
+        if (offset > 0) {
+            url.searchParams.set('gsroffset', String(Math.floor(offset)));
+        }
 
         const res = await fetch(url.toString(), {
             headers: { 'User-Agent': USER_AGENT },
@@ -217,6 +231,51 @@ async function fetchFromCommons(query: string, limit: number = 4): Promise<strin
     }
 }
 
+async function fetchFromCommonsGeo(
+    latitude: number,
+    longitude: number,
+    radiusMeters: number = 1500,
+    limit: number = 30
+): Promise<string[]> {
+    try {
+        const clampedRadius = Math.max(100, Math.min(10000, Math.round(radiusMeters)));
+        const cappedLimit = Math.min(Math.max(1, limit), 50);
+        const url = new URL('https://commons.wikimedia.org/w/api.php');
+        url.searchParams.set('action', 'query');
+        url.searchParams.set('format', 'json');
+        url.searchParams.set('prop', 'imageinfo');
+        url.searchParams.set('iiprop', 'url|size');
+        url.searchParams.set('iiurlwidth', '1200');
+        url.searchParams.set('generator', 'geosearch');
+        url.searchParams.set('ggscoord', `${latitude}|${longitude}`);
+        url.searchParams.set('ggsradius', String(clampedRadius));
+        url.searchParams.set('ggsnamespace', '6'); // File: namespace
+        url.searchParams.set('ggslimit', String(cappedLimit));
+
+        const res = await fetch(url.toString(), {
+            headers: { 'User-Agent': USER_AGENT },
+            next: { revalidate: 86400 },
+            signal: AbortSignal.timeout(6000),
+        });
+
+        if (!res.ok) return [];
+        const data = await res.json();
+        const pages: CommonsPage[] = Object.values(data.query?.pages || {});
+
+        const photos: string[] = [];
+        for (const page of pages) {
+            const info = page.imageinfo?.[0];
+            const candidate = info?.thumburl || info?.url;
+            if (candidate && isValidPhotoUrl(candidate)) {
+                photos.push(candidate);
+            }
+        }
+        return photos;
+    } catch {
+        return [];
+    }
+}
+
 // ─── Query Waterfall Pipeline ──────────────────────────────────────────────────
 
 /**
@@ -226,10 +285,14 @@ async function fetchFromCommons(query: string, limit: number = 4): Promise<strin
 export async function searchSitePhotos(
     term: string,
     fallbackArea?: string,
-    limit: number = 6
+    limit: number = 30,
+    offset: number = 0
 ): Promise<string[]> {
     const sanitizedTerm = cleanTerm(term);
     const sanitizedArea = cleanArea(fallbackArea);
+    const wikiLimit = Math.min(limit, 10);
+    const voyLimit = Math.min(limit, 10);
+    const commonsLimit = Math.min(limit, 30);
 
     const candidates: string[] = [];
     const seen = new Set<string>();
@@ -243,42 +306,59 @@ export async function searchSitePhotos(
         }
     };
 
-    // 1. Try combined specific term + area on Wikipedia & Wikivoyage
-    if (sanitizedTerm && sanitizedArea) {
-        const combined = `${sanitizedTerm} ${sanitizedArea}`;
-        const [wiki, voy] = await Promise.all([
-            fetchFromWikipedia(combined, 3),
-            fetchFromWikivoyage(combined, 2),
-        ]);
-        addPhotos([...wiki, ...voy]);
-        if (candidates.length >= limit) return candidates.slice(0, limit);
+    // Paginated Load More fast-path: fetch the next Commons offset directly
+    if (offset > 0) {
+        const queries = Array.from(
+            new Set([
+                sanitizedTerm && sanitizedArea ? `${sanitizedTerm} ${sanitizedArea}` : '',
+                sanitizedTerm,
+                sanitizedArea,
+            ].filter(Boolean))
+        );
+        const batches = await Promise.all(
+            queries.map((q) => fetchFromCommons(q, commonsLimit, offset))
+        );
+        for (const batch of batches) {
+            addPhotos(batch);
+            if (candidates.length >= limit) break;
+        }
+        return candidates.slice(0, limit);
     }
 
-    // 2. Try the specific term alone
-    if (sanitizedTerm) {
-        const [wiki, voy, comm] = await Promise.all([
-            fetchFromWikipedia(sanitizedTerm, 3),
-            fetchFromWikivoyage(sanitizedTerm, 2),
-            fetchFromCommons(sanitizedTerm, 4),
-        ]);
-        addPhotos([...wiki, ...voy, ...comm]);
-        if (candidates.length >= limit) return candidates.slice(0, limit);
+    // 1. Query combined term+area and specific term in parallel for minimum latency
+    const primaryQueries = Array.from(
+        new Set([
+            sanitizedTerm && sanitizedArea && sanitizedTerm.toLowerCase() !== sanitizedArea.toLowerCase()
+                ? `${sanitizedTerm} ${sanitizedArea}`
+                : '',
+            sanitizedTerm,
+        ].filter(Boolean))
+    );
+
+    if (primaryQueries.length > 0) {
+        const roundResults = await Promise.all(
+            primaryQueries.map((q) =>
+                Promise.all([
+                    fetchFromWikipedia(q, wikiLimit),
+                    fetchFromWikivoyage(q, voyLimit),
+                    fetchFromCommons(q, commonsLimit),
+                ])
+            )
+        );
+        for (const [wiki, voy, comm] of roundResults) {
+            addPhotos([...wiki, ...voy, ...comm]);
+            if (candidates.length >= limit) return candidates.slice(0, limit);
+        }
     }
 
-    // 3. Try Commons with area context
-    if (sanitizedTerm && sanitizedArea) {
-        const comm = await fetchFromCommons(`${sanitizedTerm} ${sanitizedArea}`, 4);
-        addPhotos(comm);
-        if (candidates.length >= limit) return candidates.slice(0, limit);
-    }
-
-    // 4. Try destination / area alone as fallback
-    if (sanitizedArea && candidates.length === 0) {
-        const [areaWiki, areaVoy] = await Promise.all([
-            fetchFromWikipedia(sanitizedArea, 3),
-            fetchFromWikivoyage(sanitizedArea, 3),
+    // 2. Try destination / area alone as fallback
+    if (sanitizedArea && candidates.length < limit) {
+        const [areaWiki, areaVoy, areaComm] = await Promise.all([
+            fetchFromWikipedia(sanitizedArea, wikiLimit),
+            fetchFromWikivoyage(sanitizedArea, voyLimit),
+            fetchFromCommons(sanitizedArea, commonsLimit),
         ]);
-        addPhotos([...areaWiki, ...areaVoy]);
+        addPhotos([...areaWiki, ...areaVoy, ...areaComm]);
     }
 
     return candidates.slice(0, limit);
@@ -305,10 +385,11 @@ export async function searchSitePhoto(
         return getTypedFallbackUrl(category, fallbackArea, dayIndex);
     }
 
-    const photos = await searchSitePhotos(specificTerm, fallbackArea, 3);
+    const photos = await searchSitePhotos(specificTerm, fallbackArea, 30);
     if (photos.length > 0) {
-        // Deterministically select to avoid duplicate photos if multiple days share a broad term
-        return photos[dayIndex % photos.length];
+        // Deterministically select from top relevant results to avoid duplicates across days
+        const topPool = photos.slice(0, 3);
+        return topPool[dayIndex % topPool.length];
     }
 
     // Ultimate fallback to destination & category pool
@@ -328,5 +409,191 @@ export async function fetchImagesForTerms(
         searchTerms.map((term, i) =>
             searchSitePhoto(term, areaNames?.[i], i)
         )
+    );
+}
+
+/**
+ * Executes a structured WikimediaQueryResult search plan against Wikimedia Commons
+ * (including geosearch when coordinates are provided) and Wikipedia/Wikivoyage.
+ */
+export async function searchSitePhotosWithPlan(
+    plan: WikimediaQueryResult,
+    fallbackTerm?: string,
+    fallbackArea?: string,
+    limit: number = 30
+): Promise<string[]> {
+    const commonsLimit = Math.min(limit, 30);
+    const wikiLimit = Math.min(limit, 5);
+    const candidates: string[] = [];
+    const seen = new Set<string>();
+
+    const addPhotos = (urls: string[]) => {
+        for (const u of urls) {
+            if (u && !seen.has(u)) {
+                seen.add(u);
+                candidates.push(u);
+            }
+        }
+    };
+
+    const sortedQueries = [...(plan.search_queries || [])]
+        .filter((q) => q.query && q.query.trim().length > 0)
+        .sort((a, b) => a.priority - b.priority);
+
+    // 1. Run geographic search in parallel with the top exact_entity query if coordinates are enabled
+    const geo = plan.geographic_search;
+    const topQuery = sortedQueries[0]?.query?.trim();
+
+    if (geo?.enabled && typeof geo.latitude === 'number' && typeof geo.longitude === 'number') {
+        const [geoPhotos, topCommons, topWiki] = await Promise.all([
+            fetchFromCommonsGeo(geo.latitude, geo.longitude, geo.suggested_search_radius_m ?? 1500, commonsLimit),
+            topQuery ? fetchFromCommons(topQuery, commonsLimit) : Promise.resolve([]),
+            topQuery ? fetchFromWikipedia(topQuery, wikiLimit) : Promise.resolve([]),
+        ]);
+        addPhotos([...topWiki, ...topCommons, ...geoPhotos]);
+        if (candidates.length >= limit) return candidates.slice(0, limit);
+    }
+
+    // 2. Walk prioritized queries until we have enough candidate photos
+    for (const qItem of sortedQueries) {
+        const q = qItem.query.trim();
+        if (!q) continue;
+
+        if (qItem.priority <= 2) {
+            const [comm, wiki, voy] = await Promise.all([
+                fetchFromCommons(q, commonsLimit),
+                fetchFromWikipedia(q, wikiLimit),
+                fetchFromWikivoyage(q, wikiLimit),
+            ]);
+            addPhotos([...wiki, ...voy, ...comm]);
+        } else {
+            const comm = await fetchFromCommons(q, commonsLimit);
+            addPhotos(comm);
+        }
+
+        if (candidates.length >= limit) {
+            return candidates.slice(0, limit);
+        }
+    }
+
+    // 3. Fallback to legacy term+area search if the plan yielded fewer than requested
+    if (candidates.length === 0 && (fallbackTerm || fallbackArea)) {
+        return searchSitePhotos(fallbackTerm || fallbackArea || '', fallbackArea, limit);
+    }
+
+    return candidates.slice(0, limit);
+}
+
+/**
+ * Maps WikimediaStopInput + optional Gemini-generated WikimediaQueryResult into
+ * the deterministic Wikimedia Image Engine's EngineStopInput contract.
+ */
+function toEngineStopInput(
+    stop: WikimediaStopInput,
+    index: number,
+    plan: WikimediaQueryResult | null
+): EngineStopInput {
+    const attraction = (
+        plan?.entity_name ||
+        stop.attraction_name ||
+        stop.stop_name ||
+        stop.destination_name ||
+        ''
+    ).trim();
+
+    const city = (plan?.location_context?.city || stop.city || '').trim() || null;
+    const locality = (plan?.location_context?.locality || stop.locality || '').trim() || null;
+    const region = (plan?.location_context?.region || stop.state_or_region || '').trim() || null;
+    const country = (plan?.location_context?.country || stop.country || '').trim() || null;
+
+    const queries = plan?.search_queries?.length
+        ? [...plan.search_queries]
+              .sort((a, b) => a.priority - b.priority)
+              .map((q) => q.query)
+              .filter(Boolean)
+        : [
+              [attraction, city, country].filter(Boolean).join(' '),
+              [attraction, locality, city].filter(Boolean).join(' '),
+              attraction,
+          ].filter(Boolean);
+
+    const mergedAliases = Array.from(
+        new Set([
+            ...(stop.known_aliases || []),
+            ...(plan?.alternative_names || []),
+        ].map((a) => a.trim()).filter(Boolean))
+    );
+
+    const safeIdPart = (attraction || `stop_${index}`).toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48);
+
+    return {
+        stop_id: `stop_${index}_${safeIdPart}`,
+        attraction_name: attraction || `Stop ${index + 1}`,
+        destination_name: stop.destination_name || city,
+        stop_description: stop.stop_description || null,
+        stop_category: stop.stop_category || plan?.entity_type || null,
+        locality,
+        city,
+        region,
+        country,
+        latitude: typeof stop.latitude === 'number' ? stop.latitude : (plan?.geographic_search?.latitude ?? null),
+        longitude: typeof stop.longitude === 'number' ? stop.longitude : (plan?.geographic_search?.longitude ?? null),
+        known_aliases: mergedAliases.length > 0 ? mergedAliases : null,
+        local_name: stop.local_name || null,
+        search_queries: queries,
+    };
+}
+
+/**
+ * Runs the Gemini query planner once across all stops and converts them into
+ * deterministic EngineStopInput payloads ready for parallel resolution.
+ */
+export async function planEngineStops(
+    stops: WikimediaStopInput[],
+    userId?: string
+): Promise<EngineStopInput[]> {
+    if (!stops || stops.length === 0) return [];
+
+    const plans: Array<WikimediaQueryResult | null> = stops.map(() => null);
+    if (userId) {
+        const generated = await generateWikimediaQueriesForStops(stops, userId);
+        generated.forEach((p, idx) => {
+            plans[idx] = p || null;
+        });
+    }
+
+    return stops.map((stop, idx) => toEngineStopInput(stop, idx, plans[idx]));
+}
+
+/**
+ * Resolves verified Wikimedia Commons photographs (with explainable scoring,
+ * confidence classification, attribution, and alternatives) for structured stops.
+ * Never substitutes unrelated photography when no verified match is found.
+ */
+export async function resolveImagesForStops(
+    stops: WikimediaStopInput[],
+    userId?: string
+): Promise<EngineSelectionResponse[]> {
+    if (!stops || stops.length === 0) return [];
+    const engineInputs = await planEngineStops(stops, userId);
+    return resolveItineraryStopImages(engineInputs);
+}
+
+/**
+ * Batch fetches verified image URLs for structured itinerary stops using the
+ * deterministic Wikimedia Image Engine. Returns "" for stops with NO_VERIFIED_IMAGE
+ * rather than substituting an unrelated photograph.
+ */
+export async function fetchImagesForStops(
+    stops: WikimediaStopInput[],
+    userId?: string
+): Promise<string[]> {
+    if (!stops || stops.length === 0) return [];
+
+    const resolutions = await resolveImagesForStops(stops, userId);
+    return resolutions.map((res) =>
+        res.status === 'selected' && res.selected_image
+            ? (res.selected_image.thumbnail_url || res.selected_image.image_url)
+            : ''
     );
 }
