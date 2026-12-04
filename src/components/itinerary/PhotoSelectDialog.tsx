@@ -37,7 +37,9 @@ import {
   ArrowUpDown,
   Plus,
   Trash2,
+  AlertTriangle,
 } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -178,12 +180,15 @@ export function PhotoSelectDialog({
   itineraryKey,
 }: PhotoSelectDialogProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<"archive" | "upload" | "search">("archive");
 
-  // Shared store — fetched once per itinerary, never re-fetched on every dialog open
+  // Shared store — fetched once per user & itinerary, never re-fetched on every dialog open
   const archivePhotos = usePhotoArchiveStore((s) => s.photos);
   const collections = usePhotoArchiveStore((s) => s.collections);
   const loadingArchive = usePhotoArchiveStore((s) => s.isLoading);
+  const tableReady = usePhotoArchiveStore((s) => s.tableReady);
+  const schemaReady = usePhotoArchiveStore((s) => s.schemaReady);
   const ensureLoaded = usePhotoArchiveStore((s) => s.ensureLoaded);
   const refreshArchive = usePhotoArchiveStore((s) => s.refresh);
   const addPhotosToStore = usePhotoArchiveStore((s) => s.addPhotos);
@@ -224,10 +229,10 @@ export function PhotoSelectDialog({
   const [hasMoreSearch, setHasMoreSearch] = useState(false);
   const [bookmarkSeed, setBookmarkSeed] = useState<ArchivedPhoto | null>(null);
 
-  // Load archive once per itinerary when dialog opens
+  // Load archive once per (user, itinerary) when dialog opens
   useEffect(() => {
     if (open) {
-      ensureLoaded(itineraryKey ?? destination ?? null);
+      ensureLoaded(itineraryKey ?? destination ?? null, user?.id ?? null);
       setSelectedUrl(currentPhotoUrl || null);
       setSelectedFile(null);
       setPreviewUrl(null);
@@ -237,7 +242,7 @@ export function PhotoSelectDialog({
         setSearchQuery(dayTitle || destination || "");
       }
     }
-  }, [open, currentPhotoUrl, dayTitle, destination, itineraryKey, ensureLoaded]);
+  }, [open, currentPhotoUrl, dayTitle, destination, itineraryKey, user?.id, ensureLoaded]);
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -624,7 +629,7 @@ export function PhotoSelectDialog({
 
                 <button
                   type="button"
-                  onClick={() => refreshArchive(itineraryKey ?? destination ?? null)}
+                  onClick={() => refreshArchive(itineraryKey ?? destination ?? null, user?.id ?? null)}
                   title="Sync archive from database"
                   className="p-1.5 rounded-lg bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-800 cursor-pointer"
                 >
@@ -632,6 +637,15 @@ export function PhotoSelectDialog({
                 </button>
               </div>
             </div>
+
+            {(!tableReady || !schemaReady) && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Photo bookmark tables/columns are not yet created in Supabase. Run the photo archive &amp; collections SQL migration so bookmarks sync across devices.
+                </span>
+              </div>
+            )}
 
             {/* Category / Collection Strip (Instagram Saved style) */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -669,10 +683,17 @@ export function PhotoSelectDialog({
                     </button>
                     <button
                       type="button"
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation();
                         if (selectedCollectionId === col.id) setSelectedCollectionId("all");
-                        deleteCategory(col.id);
+                        const res = await deleteCategory(col.id);
+                        if (!res.ok) {
+                          toast({
+                            variant: "destructive",
+                            title: "Could not delete category",
+                            description: res.error || "Database update failed.",
+                          });
+                        }
                       }}
                       title={`Delete ${col.name}`}
                       className="opacity-0 group-hover/cat:opacity-100 p-0.5 rounded-full hover:bg-red-500/15 hover:text-red-500 transition-opacity cursor-pointer"
@@ -690,12 +711,18 @@ export function PhotoSelectDialog({
                     if (!name) return;
                     setNewCategoryName("");
                     setIsCreatingCategory(false);
-                    const created = await createCategory(name);
-                    if (created) {
-                      setSelectedCollectionId(created.id);
+                    const result = await createCategory(name);
+                    if (result.collection) {
+                      setSelectedCollectionId(result.collection.id);
                       toast({
                         title: "Category created",
-                        description: `"${created.name}" is ready for saving photos.`,
+                        description: `"${result.collection.name}" is ready for saving photos.`,
+                      });
+                    } else {
+                      toast({
+                        variant: "destructive",
+                        title: "Failed to create category",
+                        description: result.error || "Could not save category to database.",
                       });
                     }
                   }}
@@ -793,10 +820,11 @@ export function PhotoSelectDialog({
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                     {visibleArchive.map((item) => {
                       const colId = item.collection_id ?? item.metadata?.collection_id;
-                      const colName =
-                        (colId ? collectionNameById.get(colId) : null) ||
-                        item.metadata?.collection_name ||
-                        null;
+                      const colName = colId
+                        ? collectionNameById.get(colId) ||
+                          item.metadata?.collection_name ||
+                          null
+                        : null;
                       return (
                         <ArchivePhotoCard
                           key={item.url}
@@ -937,10 +965,11 @@ export function PhotoSelectDialog({
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                     {searchCardItems.map((cardItem) => {
                       const colId = cardItem.collection_id ?? cardItem.metadata?.collection_id;
-                      const colName =
-                        (colId ? collectionNameById.get(colId) : null) ||
-                        cardItem.metadata?.collection_name ||
-                        null;
+                      const colName = colId
+                        ? collectionNameById.get(colId) ||
+                          cardItem.metadata?.collection_name ||
+                          null
+                        : null;
                       return (
                         <ArchivePhotoCard
                           key={cardItem.url}
@@ -1017,17 +1046,31 @@ export function PhotoSelectDialog({
                 <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto py-1">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const currentlySaved = Boolean(
                         bookmarkTarget.is_bookmarked ?? bookmarkTarget.metadata?.is_bookmarked
                       );
-                      savePhotoToCollection(bookmarkTarget.url, {
+                      const result = await savePhotoToCollection(bookmarkTarget.url, {
                         is_bookmarked: !currentlySaved,
                         collection_id: currentlySaved
                           ? null
                           : (bookmarkTarget.collection_id ?? null),
                         photoSeed: bookmarkSeed || undefined,
                       });
+                      if (!result.ok) {
+                        toast({
+                          variant: "destructive",
+                          title: "Could not save bookmark",
+                          description: result.error || "Failed to update database.",
+                        });
+                      } else {
+                        toast({
+                          title: !currentlySaved ? "Photo bookmarked" : "Bookmark removed",
+                          description: !currentlySaved
+                            ? "Saved to your account across devices."
+                            : "Removed from your saved photos.",
+                        });
+                      }
                     }}
                     className={cn(
                       "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 border cursor-pointer transition-colors",
@@ -1061,13 +1104,21 @@ export function PhotoSelectDialog({
                       <button
                         key={col.id}
                         type="button"
-                        onClick={() => {
-                          savePhotoToCollection(bookmarkTarget.url, {
+                        onClick={async () => {
+                          const result = await savePhotoToCollection(bookmarkTarget.url, {
                             is_bookmarked: true,
                             collection_id: active ? null : col.id,
                             collection_name: active ? null : col.name,
                             photoSeed: bookmarkSeed || undefined,
                           });
+                          if (!result.ok) {
+                            toast({
+                              variant: "destructive",
+                              title: "Could not save to category",
+                              description: result.error || "Failed to update database.",
+                            });
+                            return;
+                          }
                           if (!active) {
                             toast({
                               title: `Saved to "${col.name}"`,
@@ -1095,19 +1146,33 @@ export function PhotoSelectDialog({
                     const name = modalNewCategoryName.trim();
                     if (!name) return;
                     setModalNewCategoryName("");
-                    const created = await createCategory(name);
-                    if (created) {
-                      await savePhotoToCollection(bookmarkTarget.url, {
-                        is_bookmarked: true,
-                        collection_id: created.id,
-                        collection_name: created.name,
-                        photoSeed: bookmarkSeed || undefined,
-                      });
+                    const catResult = await createCategory(name);
+                    if (!catResult.collection) {
                       toast({
-                        title: `Saved to "${created.name}"`,
-                        description: "Category created and photo saved.",
+                        variant: "destructive",
+                        title: "Failed to create category",
+                        description: catResult.error || "Could not save category to database.",
                       });
+                      return;
                     }
+                    const saveResult = await savePhotoToCollection(bookmarkTarget.url, {
+                      is_bookmarked: true,
+                      collection_id: catResult.collection.id,
+                      collection_name: catResult.collection.name,
+                      photoSeed: bookmarkSeed || undefined,
+                    });
+                    if (!saveResult.ok) {
+                      toast({
+                        variant: "destructive",
+                        title: "Could not save photo to category",
+                        description: saveResult.error || "Category created, but photo bookmark failed.",
+                      });
+                      return;
+                    }
+                    toast({
+                      title: `Saved to "${catResult.collection.name}"`,
+                      description: "Category created and photo saved.",
+                    });
                   }}
                   className="flex gap-1.5 pt-1 border-t border-slate-200 dark:border-zinc-800"
                 >

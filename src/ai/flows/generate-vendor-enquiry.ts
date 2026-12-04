@@ -10,6 +10,11 @@
  */
 
 import { ai } from '@/ai/genkit';
+import {
+  PRIMARY_GEMINI_MODEL,
+  callPromptWithResilience,
+  formatGeminiUserError,
+} from '@/ai/prompt-resilience';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { logTokenUsage } from '@/lib/token-tracker';
@@ -113,7 +118,8 @@ export async function generateVendorEnquiry(input: VendorEnquiryInput): Promise<
   } catch (err: any) {
     const errorMsg = err?.message || String(err || 'Failed to generate vendor enquiry email.');
     console.error('[generateVendorEnquiry] error:', errorMsg);
-    return { success: false, error: errorMsg };
+    const friendly = formatGeminiUserError(err);
+    return { success: false, error: friendly.message, code: friendly.code };
   }
 }
 
@@ -122,7 +128,7 @@ export async function generateVendorEnquiry(input: VendorEnquiryInput): Promise<
 
 const prompt = ai.definePrompt({
   name: 'vendorEnquiryPrompt',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: VendorEnquiryInputSchema },
   output: { schema: VendorEnquiryOutputSchema },
   prompt: `
@@ -193,12 +199,15 @@ const generateVendorEnquiryFlow = ai.defineFlow(
   async (input) => {
     try {
       console.log('Generating vendor enquiry email for:', input.enquiryType, input.destination);
-      const { output, usage } = await prompt(input);
+      const { output, usage, modelUsed } = await callPromptWithResilience<
+        VendorEnquiryInput,
+        VendorEnquiryOutput
+      >(prompt, input);
 
       if (usage) {
         await logTokenUsage(
           'generateVendorEnquiryFlow',
-          'gemini-3.5-flash-lite',
+          modelUsed,
           usage.inputTokens || 0,
           usage.outputTokens || 0
         );

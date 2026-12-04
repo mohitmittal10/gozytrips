@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "seed:mock": "tsx scripts/seed-mock-trips.ts",
     "token:stats": "tsx scripts/token-usage-inspector.ts stats",
     "token:stats:7d": "tsx scripts/token-usage-inspector.ts stats --days 7",
     "token:stats:flow": "tsx scripts/token-usage-inspector.ts stats --flow",

@@ -47,8 +47,12 @@ function writeLocalJson(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore quota / storage errors
+    // Ignore storage quota and access errors.
   }
+}
+
+function archiveKey(itineraryKey?: string | null, userId?: string | null): string {
+  return `${userId ?? "guest"}:${itineraryKey ?? "session"}`;
 }
 
 interface PhotoArchiveState {
@@ -57,12 +61,16 @@ interface PhotoArchiveState {
   hasLoaded: boolean;
   loadedForKey: string | null;
   isLoading: boolean;
-
-  ensureLoaded: (itineraryKey?: string | null) => Promise<void>;
-  refresh: (itineraryKey?: string | null) => Promise<void>;
+  tableReady: boolean;
+  schemaReady: boolean;
+  ensureLoaded: (itineraryKey?: string | null, userId?: string | null) => Promise<void>;
+  refresh: (itineraryKey?: string | null, userId?: string | null) => Promise<void>;
   addPhotos: (incoming: ArchivedPhoto[]) => void;
-  createCategory: (rawName: string) => Promise<PhotoCollection | null>;
-  deleteCategory: (id: string) => Promise<void>;
+  createCategory: (rawName: string) => Promise<{
+    collection: PhotoCollection | null;
+    error?: string;
+  }>;
+  deleteCategory: (id: string) => Promise<{ ok: boolean; error?: string }>;
   savePhotoToCollection: (
     url: string,
     options: {
@@ -71,13 +79,10 @@ interface PhotoArchiveState {
       collection_name?: string | null;
       photoSeed?: Partial<ArchivedPhoto>;
     }
-  ) => Promise<void>;
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-// In-flight fetch deduplication so concurrent mounts share one request
-let _inflightFetch: Promise<void> | null = null;
-// Maps temporary optimistic collection IDs to server-persisted UUIDs
-const _pendingCollectionIds = new Map<string, Promise<string | null>>();
+let inflightFetch: Promise<void> | null = null;
 
 export const usePhotoArchiveStore = create<PhotoArchiveState>((set, get) => ({
   photos: [],
@@ -85,273 +90,254 @@ export const usePhotoArchiveStore = create<PhotoArchiveState>((set, get) => ({
   hasLoaded: false,
   loadedForKey: null,
   isLoading: false,
+  tableReady: true,
+  schemaReady: true,
 
-  ensureLoaded: async (itineraryKey) => {
-    const { hasLoaded, loadedForKey } = get();
-    const normalizedKey = itineraryKey ?? null;
-    // Fetch at most once per itinerary (or once per session if no key provided)
-    if (hasLoaded && (normalizedKey === null || loadedForKey === normalizedKey)) {
-      return;
-    }
-    await get().refresh(normalizedKey);
+  ensureLoaded: async (itineraryKey, userId) => {
+    const key = archiveKey(itineraryKey, userId);
+    if (get().hasLoaded && get().loadedForKey === key) return;
+    await get().refresh(itineraryKey, userId);
   },
 
-  refresh: async (itineraryKey) => {
-    if (_inflightFetch) {
-      return _inflightFetch;
-    }
+  refresh: async (itineraryKey, userId) => {
+    if (inflightFetch) return inflightFetch;
 
-    const normalizedKey = itineraryKey ?? get().loadedForKey ?? null;
-
-    // Immediately hydrate from localStorage so UI has zero-latency initial paint
+    const key = archiveKey(itineraryKey, userId);
     const localPhotos = readLocalJson<ArchivedPhoto[]>(LOCAL_PHOTOS_KEY, []);
-    const localCols = readLocalJson<PhotoCollection[]>(LOCAL_COLLECTIONS_KEY, []);
-    if (get().photos.length === 0 && (localPhotos.length > 0 || localCols.length > 0)) {
-      set({
-        photos: localPhotos,
-        collections: localCols,
-      });
+    const localCollections = readLocalJson<PhotoCollection[]>(LOCAL_COLLECTIONS_KEY, []);
+    if (get().photos.length === 0 && (localPhotos.length || localCollections.length)) {
+      set({ photos: localPhotos, collections: localCollections });
     }
-
     set({ isLoading: true });
 
-    _inflightFetch = (async () => {
+    inflightFetch = (async () => {
       try {
-        const [photosRes, colsRes] = await Promise.all([
+        const [photosResponse, collectionsResponse] = await Promise.all([
           fetch("/api/photos?limit=250"),
           fetch("/api/photos/collections"),
         ]);
+        const photosData = photosResponse.ok ? await photosResponse.json() : {};
+        const collectionsData = collectionsResponse.ok
+          ? await collectionsResponse.json()
+          : {};
+        const serverPhotos: ArchivedPhoto[] = photosData.photos || [];
+        const serverCollections: PhotoCollection[] = collectionsData.collections || [];
 
-        let serverPhotos: ArchivedPhoto[] = [];
-        if (photosRes.ok) {
-          const json = await photosRes.json();
-          serverPhotos = json.photos || [];
-        }
-
-        let mergedCols = localCols;
-        if (colsRes.ok) {
-          const colJson = await colsRes.json();
-          const serverCols: PhotoCollection[] = colJson.collections || [];
-          const colMap = new Map<string, PhotoCollection>();
-          for (const c of [...serverCols, ...localCols]) {
-            if (c?.id && !colMap.has(c.name.toLowerCase())) {
-              colMap.set(c.name.toLowerCase(), c);
-            }
-          }
-          mergedCols = Array.from(colMap.values());
-          writeLocalJson(LOCAL_COLLECTIONS_KEY, mergedCols);
-        }
-
-        // Merge & deduplicate by URL, preferring server state & any in-memory additions
-        const urlMap = new Map<string, ArchivedPhoto>();
-        for (const p of [...serverPhotos, ...get().photos, ...localPhotos]) {
-          if (p?.url && !urlMap.has(p.url)) {
-            urlMap.set(p.url, p);
+        const collectionMap = new Map<string, PhotoCollection>();
+        for (const collection of [...serverCollections, ...localCollections]) {
+          if (collection?.id && !collectionMap.has(collection.name.toLowerCase())) {
+            collectionMap.set(collection.name.toLowerCase(), collection);
           }
         }
-        const mergedPhotos = Array.from(urlMap.values());
+        const mergedCollections = Array.from(collectionMap.values());
 
+        const photoMap = new Map<string, ArchivedPhoto>();
+        for (const photo of [...serverPhotos, ...get().photos, ...localPhotos]) {
+          if (photo?.url && !photoMap.has(photo.url)) photoMap.set(photo.url, photo);
+        }
+        const mergedPhotos = Array.from(photoMap.values());
+
+        writeLocalJson(LOCAL_COLLECTIONS_KEY, mergedCollections);
+        writeLocalJson(LOCAL_PHOTOS_KEY, mergedPhotos.slice(0, 250));
         set({
           photos: mergedPhotos,
-          collections: mergedCols,
+          collections: mergedCollections,
           hasLoaded: true,
-          loadedForKey: normalizedKey,
+          loadedForKey: key,
           isLoading: false,
+          tableReady:
+            photosData.tableReady !== false && collectionsData.tableReady !== false,
+          schemaReady: photosData.schemaReady !== false,
         });
-      } catch (err) {
-        console.error("[PhotoArchiveStore] Failed to fetch archive:", err);
-        set({
-          hasLoaded: true,
-          loadedForKey: normalizedKey,
-          isLoading: false,
-        });
+      } catch (error) {
+        console.error("[PhotoArchiveStore] Failed to fetch archive:", error);
+        set({ hasLoaded: true, loadedForKey: key, isLoading: false });
       } finally {
-        _inflightFetch = null;
+        inflightFetch = null;
       }
     })();
 
-    return _inflightFetch;
+    return inflightFetch;
   },
 
   addPhotos: (incoming) => {
-    if (!incoming || incoming.length === 0) return;
-
+    if (!incoming?.length) return;
     set((state) => {
-      const existingUrls = new Set(state.photos.map((p) => p.url));
-      const fresh = incoming.filter((p) => p?.url && !existingUrls.has(p.url));
-      if (fresh.length === 0) return state;
-
-      const updated = [...fresh, ...state.photos];
-      writeLocalJson(LOCAL_PHOTOS_KEY, updated.slice(0, 250));
-      return { photos: updated };
+      const existingUrls = new Set(state.photos.map((photo) => photo.url));
+      const fresh = incoming.filter((photo) => photo?.url && !existingUrls.has(photo.url));
+      if (!fresh.length) return state;
+      const photos = [...fresh, ...state.photos];
+      writeLocalJson(LOCAL_PHOTOS_KEY, photos.slice(0, 250));
+      return { photos };
     });
   },
 
   createCategory: async (rawName) => {
     const name = rawName.trim();
-    if (!name) return null;
+    if (!name) return { collection: null, error: "Category name is required." };
 
     const existing = get().collections.find(
-      (c) => c.name.toLowerCase() === name.toLowerCase()
+      (collection) => collection.name.toLowerCase() === name.toLowerCase()
     );
-    if (existing) return existing;
+    if (existing) return { collection: existing };
 
-    const tempId = `temp-col-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const optimisticCol: PhotoCollection = {
-      id: tempId,
-      name,
-      created_at: new Date().toISOString(),
-    };
-
-    // Optimistic instant UI update
-    set((state) => {
-      const nextCols = [optimisticCol, ...state.collections];
-      writeLocalJson(LOCAL_COLLECTIONS_KEY, nextCols);
-      return { collections: nextCols };
-    });
-
-    const persistPromise = (async (): Promise<string | null> => {
-      try {
-        const res = await fetch("/api/photos/collections", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name }),
-        });
-        if (!res.ok) return tempId;
-        const json = await res.json();
-        const created: PhotoCollection | undefined = json.collection;
-        if (!created?.id) return tempId;
-
-        // Reconcile tempId -> real server UUID in collections and any photos assigned to it
-        set((state) => {
-          const nextCols = state.collections.map((c) =>
-            c.id === tempId ? created : c
-          );
-          const nextPhotos = state.photos.map((p) => {
-            const pColId = p.collection_id ?? p.metadata?.collection_id;
-            if (pColId !== tempId) return p;
-            return {
-              ...p,
-              collection_id: created.id,
-              metadata: { ...(p.metadata || {}), collection_id: created.id },
-            };
-          });
-          writeLocalJson(LOCAL_COLLECTIONS_KEY, nextCols);
-          writeLocalJson(LOCAL_PHOTOS_KEY, nextPhotos.slice(0, 250));
-          return { collections: nextCols, photos: nextPhotos };
-        });
-
-        return created.id;
-      } catch {
-        return tempId;
-      } finally {
-        _pendingCollectionIds.delete(tempId);
+    try {
+      const response = await fetch("/api/photos/collections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.collection?.id) {
+        return {
+          collection: null,
+          error: data.error || "Could not save category to database.",
+        };
       }
-    })();
 
-    _pendingCollectionIds.set(tempId, persistPromise);
-    const resolvedId = await persistPromise;
-    return get().collections.find((c) => c.id === resolvedId) || optimisticCol;
+      const collection = data.collection as PhotoCollection;
+      set((state) => {
+        const collections = [
+          collection,
+          ...state.collections.filter((item) => item.id !== collection.id),
+        ];
+        writeLocalJson(LOCAL_COLLECTIONS_KEY, collections);
+        return { collections };
+      });
+      return { collection };
+    } catch (error) {
+      return {
+        collection: null,
+        error: error instanceof Error ? error.message : "Could not save category.",
+      };
+    }
   },
 
   deleteCategory: async (id) => {
-    set((state) => {
-      const nextCols = state.collections.filter((c) => c.id !== id);
-      const nextPhotos = state.photos.map((p) => {
-        const pColId = p.collection_id ?? p.metadata?.collection_id;
-        if (pColId !== id) return p;
-        return {
-          ...p,
+    const previousCollections = get().collections;
+    const previousPhotos = get().photos;
+    const collections = previousCollections.filter((item) => item.id !== id);
+    const photos = previousPhotos.map((photo) => {
+      const photoCollectionId = photo.collection_id ?? photo.metadata?.collection_id;
+      if (photoCollectionId !== id) return photo;
+      return {
+        ...photo,
+        collection_id: null,
+        metadata: {
+          ...(photo.metadata || {}),
           collection_id: null,
-          metadata: { ...(p.metadata || {}), collection_id: null, collection_name: null },
-        };
-      });
-      writeLocalJson(LOCAL_COLLECTIONS_KEY, nextCols);
-      writeLocalJson(LOCAL_PHOTOS_KEY, nextPhotos.slice(0, 250));
-      return { collections: nextCols, photos: nextPhotos };
+          collection_name: null,
+        },
+      };
     });
+    set({ collections, photos });
+    writeLocalJson(LOCAL_COLLECTIONS_KEY, collections);
+    writeLocalJson(LOCAL_PHOTOS_KEY, photos.slice(0, 250));
 
-    if (!id.startsWith("temp-col-") && !id.startsWith("local-col-")) {
-      fetch(`/api/photos/collections?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      }).catch((err) => console.warn("[PhotoArchiveStore] Delete category error:", err));
+    try {
+      const response = await fetch(
+        `/api/photos/collections?id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        set({ collections: previousCollections, photos: previousPhotos });
+        writeLocalJson(LOCAL_COLLECTIONS_KEY, previousCollections);
+        writeLocalJson(LOCAL_PHOTOS_KEY, previousPhotos.slice(0, 250));
+        return { ok: false, error: data.error || "Database update failed." };
+      }
+      return { ok: true };
+    } catch (error) {
+      console.warn("[PhotoArchiveStore] Delete category error:", error);
+      set({ collections: previousCollections, photos: previousPhotos });
+      writeLocalJson(LOCAL_COLLECTIONS_KEY, previousCollections);
+      writeLocalJson(LOCAL_PHOTOS_KEY, previousPhotos.slice(0, 250));
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Database update failed.",
+      };
     }
   },
 
   savePhotoToCollection: async (url, options) => {
-    const current = get().photos.find((p) => p.url === url);
-    const nextBookmarked =
+    const previous = get().photos.find((photo) => photo.url === url);
+    const isBookmarked =
       options.is_bookmarked !== undefined
         ? options.is_bookmarked
         : Boolean(options.collection_id) ||
-          !Boolean(current?.is_bookmarked ?? current?.metadata?.is_bookmarked);
-
-    let nextCollectionId =
+          !Boolean(previous?.is_bookmarked ?? previous?.metadata?.is_bookmarked);
+    const collectionId =
       options.collection_id !== undefined
         ? options.collection_id
-        : (current?.collection_id ?? current?.metadata?.collection_id ?? null);
+        : (previous?.collection_id ?? previous?.metadata?.collection_id ?? null);
 
-    // Optimistic instant update (or insert if photo came from Search Sights)
-    set((state) => {
-      const exists = state.photos.some((p) => p.url === url);
-      const baseItem: ArchivedPhoto = exists
-        ? state.photos.find((p) => p.url === url)!
-        : {
-            id: `search-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            url,
-            title: options.photoSeed?.title || null,
-            destination: options.photoSeed?.destination || null,
-            search_term: options.photoSeed?.search_term || null,
-            source: options.photoSeed?.source || "generated",
-            created_at: new Date().toISOString(),
-            metadata: options.photoSeed?.metadata || {},
-          };
+    const basePhoto: ArchivedPhoto = previous || {
+      id: `search-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      url,
+      title: options.photoSeed?.title || null,
+      destination: options.photoSeed?.destination || null,
+      search_term: options.photoSeed?.search_term || null,
+      source: options.photoSeed?.source || "generated",
+      created_at: new Date().toISOString(),
+      metadata: options.photoSeed?.metadata || {},
+    };
+    const updatedPhoto: ArchivedPhoto = {
+      ...basePhoto,
+      is_bookmarked: isBookmarked,
+      collection_id: collectionId,
+      metadata: {
+        ...(basePhoto.metadata || {}),
+        is_bookmarked: isBookmarked,
+        collection_id: collectionId,
+        ...(options.collection_name !== undefined
+          ? { collection_name: options.collection_name }
+          : {}),
+      },
+    };
 
-      const updatedItem: ArchivedPhoto = {
-        ...baseItem,
-        is_bookmarked: nextBookmarked,
-        collection_id: nextCollectionId,
-        metadata: {
-          ...(baseItem.metadata || {}),
-          is_bookmarked: nextBookmarked,
-          collection_id: nextCollectionId,
-          ...(options.collection_name !== undefined
-            ? { collection_name: options.collection_name }
-            : {}),
-        },
-      };
+    const updateLocalPhoto = (photo: ArchivedPhoto | null) => {
+      set((state) => {
+        const photos = photo
+          ? state.photos.some((item) => item.url === url)
+            ? state.photos.map((item) => (item.url === url ? photo : item))
+            : [photo, ...state.photos]
+          : state.photos.filter((item) => item.url !== url);
+        writeLocalJson(LOCAL_PHOTOS_KEY, photos.slice(0, 250));
+        return { photos };
+      });
+    };
+    updateLocalPhoto(updatedPhoto);
 
-      const nextPhotos = exists
-        ? state.photos.map((p) => (p.url === url ? updatedItem : p))
-        : [updatedItem, ...state.photos];
-
-      writeLocalJson(LOCAL_PHOTOS_KEY, nextPhotos.slice(0, 250));
-      return { photos: nextPhotos };
-    });
-
-    // If the collection is still being created on the server, wait for its real UUID first
-    if (nextCollectionId && _pendingCollectionIds.has(nextCollectionId)) {
-      nextCollectionId = await _pendingCollectionIds.get(nextCollectionId)!;
-    }
-
-    const latest = get().photos.find((p) => p.url === url);
     try {
-      await fetch("/api/photos", {
+      const response = await fetch("/api/photos", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url,
-          is_bookmarked: nextBookmarked,
-          collection_id: nextCollectionId,
+          is_bookmarked: isBookmarked,
+          collection_id: collectionId,
           collection_name: options.collection_name,
-          title: latest?.title ?? options.photoSeed?.title,
-          destination: latest?.destination ?? options.photoSeed?.destination,
-          search_term: latest?.search_term ?? options.photoSeed?.search_term,
-          source: latest?.source ?? options.photoSeed?.source ?? "generated",
+          title: updatedPhoto.title,
+          destination: updatedPhoto.destination,
+          search_term: updatedPhoto.search_term,
+          source: updatedPhoto.source,
         }),
       });
-    } catch (err) {
-      console.warn("[PhotoArchiveStore] Failed to persist bookmark:", err);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        updateLocalPhoto(previous || null);
+        return { ok: false, error: data.error || "Failed to update database." };
+      }
+
+      if (data.schemaReady === false) set({ schemaReady: false });
+      if (data.photo?.id) updateLocalPhoto({ ...updatedPhoto, ...data.photo });
+      return { ok: true };
+    } catch (error) {
+      updateLocalPhoto(previous || null);
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Failed to update database.",
+      };
     }
   },
 }));

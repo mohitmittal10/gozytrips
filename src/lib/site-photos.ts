@@ -24,6 +24,12 @@ import {
     type EngineSelectionResponse,
     type EngineStopInput,
 } from './wikimedia-engine';
+import {
+    sanitizePhotoSearchTerm,
+    sanitizeSearchQueries,
+    stripTransitFromDescription,
+    stripTransitNoise,
+} from './photo-search-sanitizer';
 
 const USER_AGENT = 'GozyTrips/1.0 (https://gozytrips.com; travel-assistant@gozytrips.com)';
 
@@ -36,7 +42,7 @@ const USER_AGENT = 'GozyTrips/1.0 (https://gozytrips.com; travel-assistant@gozyt
 export function cleanTerm(rawTerm: string): string {
     if (!rawTerm) return '';
 
-    return rawTerm
+    const withoutActivityNoise = rawTerm
         // Remove parenthetical annotations: "(Day 1)", "(Optional)", "(Ticket required)"
         .replace(/\(.*?\)/g, '')
         // Remove day tags: "Day 1", "Day 02"
@@ -52,6 +58,8 @@ export function cleanTerm(rawTerm: string): string {
         // Normalize spaces
         .replace(/\s+/g, ' ')
         .trim();
+
+    return stripTransitNoise(withoutActivityNoise);
 }
 
 /**
@@ -59,11 +67,12 @@ export function cleanTerm(rawTerm: string): string {
  */
 export function cleanArea(rawArea?: string): string {
     if (!rawArea) return '';
-    return rawArea
+    const base = rawArea
         .replace(/\(.*?\)/g, '')
         .replace(/\bday\s*\d+\b/gi, '')
         .split(',')[0]
         .trim();
+    return sanitizePhotoSearchTerm(base, '');
 }
 
 // ─── Validation Helpers ────────────────────────────────────────────────────────
@@ -288,8 +297,9 @@ export async function searchSitePhotos(
     limit: number = 30,
     offset: number = 0
 ): Promise<string[]> {
-    const sanitizedTerm = cleanTerm(term);
     const sanitizedArea = cleanArea(fallbackArea);
+    const transitCleaned = sanitizePhotoSearchTerm(term, sanitizedArea);
+    const sanitizedTerm = cleanTerm(transitCleaned) || sanitizedArea;
     const wikiLimit = Math.min(limit, 10);
     const voyLimit = Math.min(limit, 10);
     const commonsLimit = Math.min(limit, 30);
@@ -378,14 +388,16 @@ export async function searchSitePhoto(
     fallbackArea?: string,
     dayIndex: number = 0
 ): Promise<string> {
-    const category = classifyActivityTerm(specificTerm);
+    const cleanFallbackArea = cleanArea(fallbackArea);
+    const effectiveTerm = sanitizePhotoSearchTerm(specificTerm, cleanFallbackArea);
+    const category = classifyActivityTerm(effectiveTerm || specificTerm);
 
-    // Skip encyclopedia API for mundane activities (food, generic transit, rest)
-    if (category === 'food' || category === 'rest' || category === 'transit_generic') {
-        return getTypedFallbackUrl(category, fallbackArea, dayIndex);
+    // Skip encyclopedia API for mundane activities (food, rest, or transit with no destination fallback)
+    if (category === 'food' || category === 'rest' || (category === 'transit_generic' && !cleanFallbackArea)) {
+        return getTypedFallbackUrl(category, cleanFallbackArea || fallbackArea, dayIndex);
     }
 
-    const photos = await searchSitePhotos(specificTerm, fallbackArea, 30);
+    const photos = await searchSitePhotos(effectiveTerm || cleanFallbackArea, cleanFallbackArea || fallbackArea, 30);
     if (photos.length > 0) {
         // Deterministically select from top relevant results to avoid duplicates across days
         const topPool = photos.slice(0, 3);
@@ -393,7 +405,7 @@ export async function searchSitePhoto(
     }
 
     // Ultimate fallback to destination & category pool
-    return getTypedFallbackUrl(category, fallbackArea, dayIndex);
+    return getTypedFallbackUrl(category, cleanFallbackArea || fallbackArea, dayIndex);
 }
 
 /**
@@ -493,20 +505,25 @@ function toEngineStopInput(
     index: number,
     plan: WikimediaQueryResult | null
 ): EngineStopInput {
-    const attraction = (
+    const city = sanitizePhotoSearchTerm(
+        plan?.location_context?.city || stop.city,
+        stop.destination_name || stop.itinerary_context
+    ) || null;
+    const locality = (plan?.location_context?.locality || stop.locality || '').trim() || null;
+    const region = (plan?.location_context?.region || stop.state_or_region || '').trim() || null;
+    const country = (plan?.location_context?.country || stop.country || '').trim() || null;
+    const fallbackDestination = city || sanitizePhotoSearchTerm(stop.destination_name || stop.itinerary_context, '');
+
+    const rawAttraction = (
         plan?.entity_name ||
         stop.attraction_name ||
         stop.stop_name ||
         stop.destination_name ||
         ''
     ).trim();
+    const attraction = sanitizePhotoSearchTerm(rawAttraction, fallbackDestination);
 
-    const city = (plan?.location_context?.city || stop.city || '').trim() || null;
-    const locality = (plan?.location_context?.locality || stop.locality || '').trim() || null;
-    const region = (plan?.location_context?.region || stop.state_or_region || '').trim() || null;
-    const country = (plan?.location_context?.country || stop.country || '').trim() || null;
-
-    const queries = plan?.search_queries?.length
+    const rawQueries = plan?.search_queries?.length
         ? [...plan.search_queries]
               .sort((a, b) => a.priority - b.priority)
               .map((q) => q.query)
@@ -516,6 +533,11 @@ function toEngineStopInput(
               [attraction, locality, city].filter(Boolean).join(' '),
               attraction,
           ].filter(Boolean);
+
+    const queries = sanitizeSearchQueries(
+        rawQueries,
+        [attraction || fallbackDestination, city, country].filter(Boolean).join(' ')
+    );
 
     const mergedAliases = Array.from(
         new Set([
@@ -528,9 +550,9 @@ function toEngineStopInput(
 
     return {
         stop_id: `stop_${index}_${safeIdPart}`,
-        attraction_name: attraction || `Stop ${index + 1}`,
-        destination_name: stop.destination_name || city,
-        stop_description: stop.stop_description || null,
+        attraction_name: attraction || fallbackDestination || `Stop ${index + 1}`,
+        destination_name: sanitizePhotoSearchTerm(stop.destination_name, fallbackDestination) || city,
+        stop_description: stripTransitFromDescription(stop.stop_description) || null,
         stop_category: stop.stop_category || plan?.entity_type || null,
         locality,
         city,
@@ -541,6 +563,7 @@ function toEngineStopInput(
         known_aliases: mergedAliases.length > 0 ? mergedAliases : null,
         local_name: stop.local_name || null,
         search_queries: queries,
+        force_refresh: Boolean(stop.force_refresh) || undefined,
     };
 }
 

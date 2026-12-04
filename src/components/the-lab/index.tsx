@@ -707,10 +707,12 @@ export default function TheLab() {
     form.reset(sanitizedValues as any);
 
     const feedback = feedbackPrompt || "Regenerated itinerary based on updated trip requirements.";
-    const res = await generate(sanitizedValues, feedback, sanitizedValues);
+    const res = await generate(sanitizedValues, feedback, sanitizedValues, currentTripId);
 
     if (res) {
-      setItinerary(res);
+      // Keep the loading state & progressive photo patches managed by generate()/patchDays()
+      // instead of overwriting them with raw `res`.
+      const latestItinerary = useLabStore.getState().itinerary || res;
 
       const formattedHotels = (sanitizedValues.hotels || hotels || []).map((h: any) => ({
         id: h.id,
@@ -730,7 +732,7 @@ export default function TheLab() {
       }));
 
       const savePayload = {
-        itinerary: res,
+        itinerary: latestItinerary,
         hotels: formattedHotels,
         flights,
         cabs,

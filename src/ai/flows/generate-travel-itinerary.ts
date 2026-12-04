@@ -9,6 +9,11 @@
  */
 
 import { ai } from '@/ai/genkit';
+import {
+  PRIMARY_GEMINI_MODEL,
+  callPromptWithResilience,
+  formatGeminiUserError,
+} from '@/ai/prompt-resilience';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { logTokenUsage } from '@/lib/token-tracker';
@@ -84,13 +89,13 @@ const TravelItineraryOutputSchema = z.object({
       meals: z.string().describe('Explicit meal plan and inclusions for this day (e.g. "Breakfast included at hotel", "Breakfast & Dinner included", "Breakfast at hotel; Lunch & Dinner at leisure").'),
       summary: z.string().optional().describe('A brief 1-sentence summary (maximum 20 words) for the Itinerary at a Glance section for this day.'),
       imageUrl: z.string().optional(),
-      imageSearchTerm: z.string().describe('A specific site or landmark search term for the day (noun phrase only, no verbs/actions, no hotel/room/accommodation terms, include city/region context), e.g., "Taj Mahal Agra", "Kerala houseboats Alleppey", "Munnar tea plantations".'),
+      imageSearchTerm: z.string().describe('A specific site, landmark, or destination cityscape search term for the day (noun phrase only, no verbs/actions, no hotel/room/accommodation terms, and NEVER use transit, transfer, travel, flight, train, bus, cab, airport, departure, arrival, return, or overnight terms — on travel/arrival/departure days use the destination landmark or skyline instead), e.g., "Taj Mahal Agra", "Kerala houseboats Alleppey", "Munnar tea plantations".'),
       timeline: z.array(
         z.object({
           time: z.string(),
           details: z.string().describe('Detailed activity description formatted strictly using readable bullet points (•) and sub-pointers (-). NEVER output as a continuous block paragraph.'),
           cost: z.number().optional().describe('Do NOT generate this field. Keep it undefined/null as the agent will input costs manually.'),
-          imageSearchTerm: z.string().optional().describe('A specific site or landmark search term for this activity (noun phrase only, no verbs/actions like "visit" or "eating", DO NOT use hotel/room/accommodation terms), e.g., "Mysore Palace facade", "local bazaar shopping market Delhi", "Hawa Mahal Jaipur".'),
+          imageSearchTerm: z.string().optional().describe('A specific site or landmark search term for this activity (noun phrase only, no verbs/actions like "visit" or "eating", DO NOT use hotel/room/accommodation or transit/transport/airport/transfer/return terms), e.g., "Mysore Palace facade", "local bazaar shopping market Delhi", "Hawa Mahal Jaipur".'),
         })
       ),
     })
@@ -188,10 +193,11 @@ export async function generateTravelItinerary(input: TravelItineraryInput): Prom
       console.error('Stack trace:', err.stack);
     }
     console.error('-----------------------------------------------------------');
+    const friendly = formatGeminiUserError(err);
     return {
       success: false,
-      error: errorMsg,
-      code: err?.code || 'SERVER_ERROR',
+      error: friendly.message,
+      code: friendly.code,
     };
   }
 }
@@ -199,7 +205,7 @@ export async function generateTravelItinerary(input: TravelItineraryInput): Prom
 
 const prompt = ai.definePrompt({
   name: 'travelItineraryPromptV4',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: TravelItineraryInputSchema },
   output: { schema: TravelItineraryOutputSchema },
   prompt: `
@@ -374,9 +380,10 @@ You are an expert travel planner and logistical engineer. Your job is to produce
   - IMAGE SEARCH TERMS (for Wikipedia & Site Photos):
     1. Must contain ONLY specific, concrete visual noun phrases (e.g. "Dashashwamedh Ghat Ganga Aarti", "Dhamek Stupa Sarnath Varanasi", "Kashi Vishwanath Temple corridor").
     2. ALWAYS include the city/destination name for context.
-    3. STRICTLY AVOID verbs and action words (no "visit", "exploring", "walking", "check in", "dining").
-    4. STRICTLY AVOID hotel, resort, room, or accommodation terms in imageSearchTerm.
-    5. No punctuation or symbols.
+    3. STRICTLY AVOID verbs and action words (no "visit", "exploring", "walking", "check in", "dining", "show", "change", "fetch", "use").
+    4. STRICTLY AVOID meta/photo words (no "photo", "photos", "image", "images", "picture", "pictures", "wallpaper", "4K", "HD", "aesthetic", "beautiful", "stunning") and hotel, resort, room, or accommodation terms in imageSearchTerm.
+    5. STRICTLY AVOID transit, transport, or logistics words (NO "transit", "transfer", "travel", "departure", "arrival", "return", "cab", "taxi", "bus", "train", "flight", "airport", "railway station", "highway", "check-out", "overnight"). On arrival, departure, or transit days, ALWAYS set imageSearchTerm to the destination's iconic landmark or cityscape (e.g. "Amber Fort Jaipur", "Jaipur Pink City", "Varanasi Ganga Ghats"), NEVER the transit leg.
+    6. No punctuation or symbols.
 
 ═══════════════════════════════════════════════════════
   RULE 8 — STRUCTURED READABLE FORMAT: POINTERS & SUB-POINTERS ONLY (NO PARAGRAPH BLOCKS)
@@ -465,6 +472,10 @@ You are an expert travel planner and logistical engineer. Your job is to produce
   {{feedback}}
   </user_feedback>
   Prioritise incorporating this feedback while maintaining hard constraints and logistical feasibility.
+  PHOTO & IMAGE KEYWORD RULE FOR FEEDBACK:
+  - If the user asks to change, update, show, or fetch photos/images/visuals (for specific days or the whole trip), you MUST update the corresponding day(s)' "imageSearchTerm" (and relevant timeline "imageSearchTerm"s) to the exact, canonical real-world landmark, monument, beach, lake, waterfall, or attraction name + city/region (e.g. "Dal Lake Srinagar", "Jal Mahal Jaipur", "Dudhsagar Falls Goa", "Rohtang Pass Manali").
+  - NEVER include prompt-meta words ("photo", "photos", "image", "images", "picture", "show", "change", "fetch", "beautiful", "HD", "4K") in "imageSearchTerm" — output ONLY clean Wikipedia/Wikimedia Commons-searchable place keywords.
+  - On any regeneration pass, always refresh every day's "imageSearchTerm" so it accurately matches that day's updated main highlight + destination city.
 {{/if}}
 
 ═══════════════════════════════════════════════════════
@@ -490,35 +501,6 @@ You are an expert travel planner and logistical engineer. Your job is to produce
   `,
 });
 
-async function callPromptWithFallback<I, O>(
-  promptFn: any,
-  input: I,
-  fallbackModelName: string = 'gemini-2.5-flash'
-): Promise<{ output: O; usage: any }> {
-  try {
-    return await promptFn(input);
-  } catch (error: any) {
-    const errorStr = String(error?.message || error || '').toUpperCase();
-    const isServiceUnavailable =
-      errorStr.includes('503') ||
-      errorStr.includes('UNAVAILABLE') ||
-      errorStr.includes('HIGH DEMAND') ||
-      errorStr.includes('LIMIT') ||
-      errorStr.includes('QUOTA');
-      
-    if (isServiceUnavailable) {
-      console.warn(`Primary model failed with temporary API error. Falling back to ${fallbackModelName}...`);
-      try {
-        return await promptFn(input, { model: googleAI.model(fallbackModelName) });
-      } catch (fallbackError) {
-        console.error(`Fallback model ${fallbackModelName} also failed:`, fallbackError);
-        throw error;
-      }
-    }
-    throw error;
-  }
-}
-
 const generateTravelItineraryFlow = ai.defineFlow(
   {
     name: 'generateTravelItineraryFlowV3',
@@ -528,19 +510,22 @@ const generateTravelItineraryFlow = ai.defineFlow(
   async input => {
     try {
       console.log('Starting itinerary generation for:', input.destinations);
-      const { output, usage } = await callPromptWithFallback<TravelItineraryInput, TravelItineraryOutput>(prompt, input);
+      const { output, usage, modelUsed } = await callPromptWithResilience<TravelItineraryInput, TravelItineraryOutput>(
+        prompt,
+        input
+      );
 
       // Log token usage if available
       if (usage) {
         await logTokenUsage(
           'generateTravelItineraryFlow',
-          'gemini-3.5-flash-lite',
+          modelUsed,
           usage.inputTokens || 0,
           usage.outputTokens || 0
         );
       }
 
-      console.log('Itinerary generation successful');
+      console.log(`Itinerary generation successful (model: ${modelUsed})`);
       return output!;
     } catch (error) {
       console.error('[generateTravelItinerary] failed:', error instanceof Error ? error.message : 'unknown');
@@ -582,13 +567,13 @@ const RegenerateDayOutputSchema = z.object({
   stayCity: z.string().optional().describe('The overnight stay city for this day (e.g. "Jaipur", "Agra", or "Departure / Home").'),
   meals: z.string().optional().describe('Explicit meal inclusions for this day (e.g. "Breakfast included at hotel").'),
   imageUrl: z.string().optional(),
-  imageSearchTerm: z.string().describe('A specific site or landmark search term (noun phrase only, no verbs, include city/region context) for this day\'s main highlight, e.g. "Amber Fort Jaipur".'),
+  imageSearchTerm: z.string().describe('A specific site, landmark, or destination cityscape search term (noun phrase only, no verbs, include city/region context, and NEVER use transit, transfer, airport, cab, departure, arrival, return, or overnight terms) for this day\'s main highlight, e.g. "Amber Fort Jaipur".'),
   timeline: z.array(
     z.object({
       time: z.string(),
       details: z.string().describe('Detailed activity description formatted strictly using readable bullet points (•) and sub-pointers (-). NEVER output as a continuous block paragraph.'),
       cost: z.number().optional().describe('Do NOT generate this field. Keep it undefined/null.'),
-      imageSearchTerm: z.string().optional().describe('A specific site or landmark search term (noun phrase only, no verbs) for this activity, e.g. "traditional Rajasthani restaurant Jaipur".'),
+      imageSearchTerm: z.string().optional().describe('A specific site or landmark search term (noun phrase only, no verbs, no transit/transfer/airport/return terms) for this activity, e.g. "traditional Rajasthani restaurant Jaipur".'),
     })
   ),
 });
@@ -597,7 +582,7 @@ export type RegenerateDayOutput = z.infer<typeof RegenerateDayOutputSchema>;
 
 const regenerateDayPrompt = ai.definePrompt({
   name: 'regenerateDayPromptV2',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: RegenerateDayInputSchema },
   output: { schema: RegenerateDayOutputSchema },
   prompt: `
@@ -642,7 +627,7 @@ Use this prompt to reshape this day's activities. For example, if the prompt say
   - DO NOT generate, calculate, or output any activity cost values. Leave all "cost" fields undefined/null.
   - Generate 3-5 logical timeline steps for the day with realistic pacing.
   - The "areaFocus" should remain evocative and highly specific to {{destinations}}.
-  - Output site/landmark search terms ("imageSearchTerm") that are concrete noun phrases only (no verbs/actions like "visit" or "check in"). Always append the destination/city name for context (e.g. "Amber Fort Jaipur" or "Vagator beach Goa"). Avoid vague terms.
+  - Output site/landmark search terms ("imageSearchTerm") that are concrete noun phrases only (no verbs/actions like "visit", "check in", "show", "change", "fetch", and no meta words like "photo", "image", "picture", "4K", "HD"). Always append the destination/city name for context (e.g. "Amber Fort Jaipur" or "Vagator beach Goa"). If <user_prompt> asks for specific photos/visuals/scenery, update "imageSearchTerm" to the exact canonical Wikipedia/Wikimedia landmark or natural site + city/region so the photo API fetches the matching image. NEVER include transit, transport, transfer, departure, arrival, return, airport, cab, or overnight words — use the destination's landmark or cityscape instead. Avoid vague terms.
 ═══════════════════════════════════════════════════════
   `,
 });
@@ -705,10 +690,11 @@ export async function regenerateItineraryDay(input: RegenerateDayInput): Promise
       console.error('Stack trace:', err.stack);
     }
     console.error('----------------------------------------------------------');
+    const friendly = formatGeminiUserError(err);
     return {
       success: false,
-      error: errorMsg,
-      code: err?.code || 'SERVER_ERROR',
+      error: friendly.message,
+      code: friendly.code,
     };
   }
 }
@@ -723,18 +709,21 @@ const regenerateItineraryDayFlow = ai.defineFlow(
   async input => {
     try {
       console.log('Starting day regeneration for day:', input.currentDayData.day);
-      const { output, usage } = await callPromptWithFallback<RegenerateDayInput, RegenerateDayOutput>(regenerateDayPrompt, input);
+      const { output, usage, modelUsed } = await callPromptWithResilience<RegenerateDayInput, RegenerateDayOutput>(
+        regenerateDayPrompt,
+        input
+      );
 
       if (usage) {
         await logTokenUsage(
           'regenerateItineraryDayFlow',
-          'gemini-3.5-flash-lite',
+          modelUsed,
           usage.inputTokens || 0,
           usage.outputTokens || 0
         );
       }
 
-      console.log('Day regeneration successful');
+      console.log(`Day regeneration successful (model: ${modelUsed})`);
       return output!;
     } catch (error) {
       console.error('------- AI DAY REGENERATION FAILED -------');

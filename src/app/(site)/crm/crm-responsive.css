@@ -364,9 +364,9 @@
 }
 
 /* =====================================================
-   Tablet Landscape  (min-width: 1025px)
+   Tablet Landscape  (min-width: 1024px)
    ===================================================== */
-@media (min-width: 1025px) {
+@media (min-width: 1024px) {
   .crm-layout {
     flex-direction: row;
     gap: 1.5rem;

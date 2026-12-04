@@ -4,11 +4,17 @@
  */
 
 import { ai } from '@/ai/genkit';
+import { PRIMARY_GEMINI_MODEL, callPromptWithResilience } from '@/ai/prompt-resilience';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { logTokenUsage } from '@/lib/token-tracker';
 import { sanitizeText } from '@/lib/security/input-sanitizer';
 import { checkRateLimit } from '@/lib/security/rate-limiter';
+import {
+  sanitizePhotoSearchTerm,
+  sanitizeSearchQueries,
+  stripTransitFromDescription,
+} from '@/lib/photo-search-sanitizer';
 
 // ── Schemas ───────────────────────────────────────────────────────────────────
 
@@ -27,6 +33,7 @@ export const WikimediaStopInputSchema = z.object({
   known_aliases: z.array(z.string().max(150)).max(10).nullable().optional(),
   local_name: z.string().max(200).nullable().optional(),
   itinerary_context: z.string().max(500).nullable().optional(),
+  force_refresh: z.boolean().optional(),
 });
 
 export type WikimediaStopInput = z.infer<typeof WikimediaStopInputSchema>;
@@ -73,7 +80,7 @@ export type WikimediaQueryResult = z.infer<typeof WikimediaQueryOutputSchema>;
 
 const wikimediaQueriesPrompt = ai.definePrompt({
   name: 'wikimediaQueriesPromptV1',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: WikimediaStopInputSchema },
   output: { schema: WikimediaQueryOutputSchema },
   prompt: `You are an expert geographical information researcher and Wikimedia Commons search-query specialist working for Wanderlabs, a global travel itinerary application.
@@ -147,12 +154,13 @@ DO:
 - Generate varied queries instead of rearranging the same words repeatedly.
 
 DO NOT:
-- Add generic terms like beautiful, stunning, amazing, aesthetic, HD, 4K, wallpaper or cinematic.
+- Add generic terms like beautiful, stunning, amazing, aesthetic, HD, 4K, wallpaper, cinematic, photo, photos, image, images, picture, pictures, pic, pics, or photography.
 - Generate AI image-generation prompts.
 - Add unrelated famous landmarks from the same city.
 - Confuse a city with a particular attraction.
 - Invent viewpoints or photography spots.
 - Add activities that do not depict the actual place.
+- Include transit, transport, or logistics words such as "transit", "transfer", "commute", "journey", "departure", "arrival", "return", "cab", "taxi", "bus", "train", "flight", "airport", "railway station", "highway", "check-in", "check-out", or "overnight" in entity_name or search_queries — always query the actual destination city or landmark instead.
 - Include the entire itinerary description as a query.
 - Use broad country-level keywords when a specific attraction name is available.
 - Treat nearby attractions as interchangeable.
@@ -185,11 +193,53 @@ export const generateWikimediaQueriesFlow = ai.defineFlow(
     outputSchema: WikimediaQueryOutputSchema,
   },
   async (input) => {
-    const result = await wikimediaQueriesPrompt(input);
+    const result = await callPromptWithResilience<WikimediaStopInput, WikimediaQueryResult>(
+      wikimediaQueriesPrompt,
+      input,
+      { maxPrimaryAttempts: 1 }
+    );
     const output = result.output;
 
     if (!output) {
       throw new Error('Failed to generate Wikimedia Commons search queries.');
+    }
+
+    const fallbackDest =
+      sanitizePhotoSearchTerm(
+        input.city || input.destination_name || input.attraction_name || input.stop_name,
+        input.itinerary_context
+      ) || '';
+
+    const cleanEntityName = sanitizePhotoSearchTerm(output.entity_name, fallbackDest);
+    if (cleanEntityName) {
+      output.entity_name = cleanEntityName;
+    }
+
+    const cleanLocationCity = sanitizePhotoSearchTerm(output.location_context?.city, fallbackDest);
+    if (output.location_context && cleanLocationCity) {
+      output.location_context.city = cleanLocationCity;
+    }
+
+    const cleanedQueryStrings = sanitizeSearchQueries(
+      output.search_queries.map((q) => q.query),
+      cleanEntityName || fallbackDest
+    );
+    const cleanedItems = output.search_queries
+      .map((item) => ({
+        ...item,
+        query: sanitizePhotoSearchTerm(item.query, ''),
+      }))
+      .filter((item) => item.query.length >= 2);
+
+    if (cleanedItems.length > 0) {
+      output.search_queries = cleanedItems;
+    } else if (cleanedQueryStrings.length > 0) {
+      output.search_queries = cleanedQueryStrings.map((q, idx) => ({
+        priority: Math.min(6, idx + 1),
+        query_type: idx === 0 ? 'exact_entity' : 'broader_fallback',
+        query: q,
+        purpose: 'Destination fallback after removing transit terms',
+      }));
     }
 
     // Preserve exact input coordinates if provided
@@ -206,7 +256,7 @@ export const generateWikimediaQueriesFlow = ai.defineFlow(
       try {
         await logTokenUsage(
           'generateWikimediaQueriesFlow',
-          'gemini-3.5-flash-lite',
+          result.modelUsed,
           result.usage.inputTokens || 0,
           result.usage.outputTokens || 0
         );
@@ -220,13 +270,31 @@ export const generateWikimediaQueriesFlow = ai.defineFlow(
 );
 
 export function sanitizeStopInput(input: WikimediaStopInput): WikimediaStopInput {
+  const fallbackDest = sanitizePhotoSearchTerm(
+    input.city || input.destination_name || input.itinerary_context,
+    input.itinerary_context
+  );
+  const cleanCity = input.city ? sanitizePhotoSearchTerm(input.city, fallbackDest) : null;
+  const cleanDest = input.destination_name
+    ? sanitizePhotoSearchTerm(input.destination_name, cleanCity || fallbackDest)
+    : null;
+  const cleanAttraction = input.attraction_name
+    ? sanitizePhotoSearchTerm(input.attraction_name, cleanCity || cleanDest || fallbackDest)
+    : null;
+  const cleanStopName = input.stop_name
+    ? sanitizePhotoSearchTerm(input.stop_name, cleanCity || cleanDest || fallbackDest)
+    : null;
+  const cleanDesc = input.stop_description
+    ? stripTransitFromDescription(sanitizeText(input.stop_description, 1500))
+    : null;
+
   return {
-    destination_name: input.destination_name ? sanitizeText(input.destination_name, 200) : null,
-    attraction_name: input.attraction_name ? sanitizeText(input.attraction_name, 200) : null,
-    stop_name: input.stop_name ? sanitizeText(input.stop_name, 200) : null,
-    stop_description: input.stop_description ? sanitizeText(input.stop_description, 1500) : null,
+    destination_name: cleanDest ? sanitizeText(cleanDest, 200) : null,
+    attraction_name: cleanAttraction ? sanitizeText(cleanAttraction, 200) : null,
+    stop_name: cleanStopName ? sanitizeText(cleanStopName, 200) : null,
+    stop_description: cleanDesc ? sanitizeText(cleanDesc, 1500) : null,
     stop_category: input.stop_category ? sanitizeText(input.stop_category, 100) : null,
-    city: input.city ? sanitizeText(input.city, 150) : null,
+    city: cleanCity ? sanitizeText(cleanCity, 150) : null,
     locality: input.locality ? sanitizeText(input.locality, 150) : null,
     state_or_region: input.state_or_region ? sanitizeText(input.state_or_region, 150) : null,
     country: input.country ? sanitizeText(input.country, 150) : null,
@@ -237,6 +305,7 @@ export function sanitizeStopInput(input: WikimediaStopInput): WikimediaStopInput
       : null,
     local_name: input.local_name ? sanitizeText(input.local_name, 200) : null,
     itinerary_context: input.itinerary_context ? sanitizeText(input.itinerary_context, 500) : null,
+    force_refresh: Boolean(input.force_refresh) || undefined,
   };
 }
 

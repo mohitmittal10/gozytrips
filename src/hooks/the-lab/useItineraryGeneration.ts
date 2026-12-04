@@ -11,6 +11,12 @@ import { usePhotoArchiveStore } from "@/store/photoArchiveStore";
 import { format } from "date-fns";
 import type { TheLabFormValues, TripMetadata } from "@/types/the-lab";
 import { formatTitleCase } from "@/components/pdf/utils";
+import {
+  containsTransitNoise,
+  pickVerifiedImageFromSelection,
+  sanitizePhotoSearchTerm,
+  stripTransitFromDescription,
+} from "@/lib/photo-search-sanitizer";
 
 /** Preloads an image URL in the browser (with timeout) so the skeleton transitions smoothly to a painted photo. */
 function preloadBrowserImage(url: string, timeoutMs: number = 2500): Promise<void> {
@@ -30,6 +36,20 @@ function preloadBrowserImage(url: string, timeoutMs: number = 2500): Promise<voi
   });
 }
 
+function applyDayPatches(
+  current: TravelItineraryOutput | null,
+  patches: Array<{ dayIndex: number; fields: Record<string, unknown> }>
+): TravelItineraryOutput | null {
+  if (!current || patches.length === 0) return current;
+  return {
+    ...current,
+    itinerary: current.itinerary.map((day, idx) => {
+      const patch = patches.find((p) => p.dayIndex === idx);
+      return patch ? { ...day, ...patch.fields } : day;
+    }),
+  };
+}
+
 export function useItineraryGeneration() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [itinerary, setItinerary] = useState<TravelItineraryOutput | null>(null);
@@ -41,19 +61,15 @@ export function useItineraryGeneration() {
    */
   const patchDays = useCallback(
     (patches: Array<{ dayIndex: number; fields: Record<string, unknown> }>) => {
-      setItinerary((prev) => {
-        if (!prev) return prev;
-        const updated = {
-          ...prev,
-          itinerary: prev.itinerary.map((day, idx) => {
-            const patch = patches.find((p) => p.dayIndex === idx);
-            return patch ? { ...day, ...patch.fields } : day;
-          }),
-        };
-        // Mirror to Zustand so autosave fires with the latest image URLs
-        useLabStore.getState().setItinerary(updated as any);
-        return updated;
-      });
+      setItinerary((prev) => applyDayPatches(prev, patches));
+
+      // Mirror to Zustand outside React's state updater so Zustand subscribers
+      // are never notified synchronously during a component render pass.
+      const storeItinerary = useLabStore.getState().itinerary as TravelItineraryOutput | null;
+      const nextStoreItinerary = applyDayPatches(storeItinerary, patches);
+      if (nextStoreItinerary && nextStoreItinerary !== storeItinerary) {
+        useLabStore.getState().setItinerary(nextStoreItinerary as any);
+      }
     },
     []
   );
@@ -152,10 +168,12 @@ export function useItineraryGeneration() {
         stop_description: string | null;
         city: string | null;
         itinerary_context: string | null;
+        force_refresh?: boolean;
       }>,
       dayAreaNames: string[],
       daySearchTerms: (string | undefined)[],
-      tripId?: string | null
+      tripId?: string | null,
+      previousImageUrls?: Array<string | undefined>
     ) => {
       try {
         // 1. Single batched query-planning call across all itinerary days
@@ -176,10 +194,11 @@ export function useItineraryGeneration() {
           plannedStops.map(async (engineStop, dayIdx) => {
             try {
               const res = await resolveSingleItineraryStopImage(engineStop);
-              const verifiedUrl =
-                res?.status === "selected"
-                  ? res.selected_image?.thumbnail_url || res.selected_image?.image_url
-                  : undefined;
+              const picked = pickVerifiedImageFromSelection(
+                res,
+                previousImageUrls?.[dayIdx]
+              );
+              const verifiedUrl = picked.url;
 
               if (verifiedUrl) {
                 await preloadBrowserImage(verifiedUrl);
@@ -194,9 +213,9 @@ export function useItineraryGeneration() {
                     ...(res
                       ? {
                           imageStatus: res.status,
-                          imageConfidence: res.selected_image?.confidence ?? null,
-                          imageScore: res.selected_image?.score ?? null,
-                          imageAttribution: res.attribution ?? null,
+                          imageConfidence: picked.confidence,
+                          imageScore: picked.score,
+                          imageAttribution: picked.attribution,
                         }
                       : {}),
                   },
@@ -274,7 +293,8 @@ export function useItineraryGeneration() {
     async (
       values: TheLabFormValues,
       feedback?: string,
-      tripMetadata?: TripMetadata | null
+      tripMetadata?: TripMetadata | null,
+      tripId?: string | null
     ) => {
       console.log(
         "[useItineraryGeneration] generate called. values:",
@@ -386,7 +406,7 @@ export function useItineraryGeneration() {
         );
 
         if (!res.success) {
-          console.error(
+          console.warn(
             `[useItineraryGeneration] Generation failed${res.code ? ` [${res.code}]` : ""}:`,
             res.error
           );
@@ -492,22 +512,41 @@ export function useItineraryGeneration() {
         // ── PROGRESSIVE IMAGE LOADING ──────────────────────────────────────────
         // Mark every day as imageLoading=true so the timeline renders with skeletons
         // immediately while images are fetched asynchronously in the background.
-        const daySearchTerms = result.itinerary.map(
-          (day) => day.imageSearchTerm || day.areaFocus
-        );
-        const dayAreaNames = result.itinerary.map((day) => day.areaFocus);
-        const dayStops = result.itinerary.map((day) => ({
-          destination_name: effectiveValues.destinations || day.areaFocus,
-          attraction_name: day.imageSearchTerm || day.areaFocus,
-          stop_name: day.areaFocus,
-          stop_description:
-            day.timeline?.map((t) => t.details).join("; ").slice(0, 600) || null,
-          city:
-            day.stayCity && !/transit|return/i.test(day.stayCity)
+        const isRegeneration = Boolean(feedback && feedback.trim());
+        const previousImageUrls = isRegeneration
+          ? ((useLabStore.getState().itinerary as any)?.itinerary || []).map(
+              (d: any) => d?.imageUrl as string | undefined
+            )
+          : undefined;
+
+        const destinationFallback = effectiveValues.destinations || "";
+        const dayStops = result.itinerary.map((day) => {
+          const cleanCity =
+            day.stayCity && !containsTransitNoise(day.stayCity)
               ? day.stayCity
-              : effectiveValues.destinations || day.areaFocus,
-          itinerary_context: effectiveValues.destinations || null,
-        }));
+              : destinationFallback;
+          const fallbackForDay = cleanCity || destinationFallback;
+          const cleanTerm = sanitizePhotoSearchTerm(
+            day.imageSearchTerm || day.areaFocus,
+            fallbackForDay
+          );
+          const cleanAreaName =
+            sanitizePhotoSearchTerm(day.areaFocus, fallbackForDay) || fallbackForDay;
+          return {
+            destination_name: destinationFallback || cleanAreaName,
+            attraction_name: cleanTerm || cleanAreaName || destinationFallback,
+            stop_name: cleanAreaName,
+            stop_description:
+              stripTransitFromDescription(
+                day.timeline?.map((t) => t.details).join("; ") || ""
+              ).slice(0, 600) || null,
+            city: cleanCity || cleanAreaName || null,
+            itinerary_context: destinationFallback || null,
+            force_refresh: isRegeneration || undefined,
+          };
+        });
+        const daySearchTerms = dayStops.map((s) => s.attraction_name);
+        const dayAreaNames = dayStops.map((s) => s.stop_name);
 
         // Stamp every day with imageLoading: true before surfacing the itinerary
         const resultWithLoadingState = {
@@ -526,7 +565,13 @@ export function useItineraryGeneration() {
         // receives `result` and can call saveNow / switch tabs right away.
         // We pass a callback-style tripId resolver: the caller (onSubmit) will
         // call saveNow and then may invoke patchTripId if the final DB id differs.
-        fetchImagesAsync(dayStops, dayAreaNames, daySearchTerms, null);
+        fetchImagesAsync(
+          dayStops,
+          dayAreaNames,
+          daySearchTerms,
+          tripId ?? null,
+          previousImageUrls
+        );
 
         return result;
       } catch (err) {

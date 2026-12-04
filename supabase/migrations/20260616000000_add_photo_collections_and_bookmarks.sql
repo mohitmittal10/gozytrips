@@ -49,3 +49,11 @@ CREATE INDEX IF NOT EXISTS idx_photo_archive_user_bookmarked
 
 CREATE INDEX IF NOT EXISTS idx_photo_archive_user_collection
     ON public.photo_archive (user_id, collection_id);
+
+-- Backfill any pre-migration bookmarks stored inside metadata JSONB
+UPDATE public.photo_archive
+SET is_bookmarked = true
+WHERE is_bookmarked = false
+  AND lower(COALESCE(metadata->>'is_bookmarked', 'false')) = 'true';
+
+NOTIFY pgrst, 'reload schema';

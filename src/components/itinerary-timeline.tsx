@@ -17,6 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import UniqueLoading from "@/components/ui/morph-loading";
 import { regenerateItineraryDay } from "@/ai/flows/generate-travel-itinerary";
 import {
+  containsTransitNoise,
+  pickVerifiedImageFromSelection,
+  sanitizePhotoSearchTerm,
+  stripTransitFromDescription,
+} from "@/lib/photo-search-sanitizer";
+import {
   DndContext,
   closestCenter,
   KeyboardSensor,
@@ -452,23 +458,37 @@ const ItineraryTimeline = ({
       let newImageUrl: string | undefined = undefined;
       let imageResultMeta: Record<string, any> = {};
       try {
-        const searchTerm = result.imageSearchTerm || result.areaFocus;
+        const cleanCity =
+          result.stayCity && !containsTransitNoise(result.stayCity)
+            ? result.stayCity
+            : tripDestinations;
+        const cleanAreaFocus =
+          sanitizePhotoSearchTerm(result.areaFocus, cleanCity) || cleanCity;
+        const searchTerm = sanitizePhotoSearchTerm(
+          result.imageSearchTerm || result.areaFocus,
+          cleanCity
+        );
         const [imgRes] = await fetchVerifiedItineraryStopImages([{
-          destination_name: result.areaFocus,
-          attraction_name: searchTerm,
-          stop_name: result.areaFocus,
-          stop_description: result.timeline?.map((t: any) => t.details).join("; ").slice(0, 600) || null,
-          city: result.stayCity || result.areaFocus,
+          destination_name: tripDestinations || cleanAreaFocus,
+          attraction_name: searchTerm || cleanAreaFocus,
+          stop_name: cleanAreaFocus,
+          stop_description:
+            stripTransitFromDescription(
+              result.timeline?.map((t: any) => t.details).join("; ") || ""
+            ).slice(0, 600) || null,
+          city: cleanCity || cleanAreaFocus,
+          force_refresh: true,
         }]);
-        if (imgRes?.status === 'selected' && imgRes.selected_image) {
-          newImageUrl = imgRes.selected_image.thumbnail_url || imgRes.selected_image.image_url;
+        const picked = pickVerifiedImageFromSelection(imgRes, targetDay.imageUrl);
+        if (picked.url) {
+          newImageUrl = picked.url;
         }
         if (imgRes) {
           imageResultMeta = {
             imageStatus: imgRes.status,
-            imageConfidence: imgRes.selected_image?.confidence ?? null,
-            imageScore: imgRes.selected_image?.score ?? null,
-            imageAttribution: imgRes.attribution ?? null,
+            imageConfidence: picked.confidence,
+            imageScore: picked.score,
+            imageAttribution: picked.attribution,
           };
         }
       } catch (imgErr) {
@@ -913,12 +933,12 @@ const ItineraryTimeline = ({
                                   {uploadingDayIndex === dayIndex ? (
                                     <div className="flex flex-col items-center gap-1.5">
                                       <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                                      <span className="text-[9px] text-slate-800 dark:text-white/90 font-medium tracking-wide">Updating…</span>
+                                      <span className="text-[9px] text-white/90 font-medium tracking-wide drop-shadow">Updating…</span>
                                     </div>
                                   ) : (
                                     <>
-                                      <Camera className="w-5 h-5 text-slate-900 dark:text-white drop-shadow" />
-                                      <span className="text-[10px] text-slate-900 dark:text-white font-medium mt-1">Change</span>
+                                      <Camera className="w-5 h-5 text-white drop-shadow" />
+                                      <span className="text-[10px] text-white font-medium mt-1 drop-shadow">Change</span>
                                     </>
                                   )}
                                 </button>

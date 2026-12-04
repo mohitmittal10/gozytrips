@@ -37,7 +37,7 @@ CREATE POLICY "Users can view their own and global photos"
 DROP POLICY IF EXISTS "Users can insert their own photos" ON public.photo_archive;
 CREATE POLICY "Users can insert their own photos"
     ON public.photo_archive FOR INSERT
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    WITH CHECK (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "Users can update their own photos" ON public.photo_archive;
 CREATE POLICY "Users can update their own photos"

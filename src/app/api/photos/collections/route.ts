@@ -9,6 +9,21 @@ export interface PhotoCollectionItem {
   created_at: string;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMissingTableError(error: any, tableName: string): boolean {
+  if (!error) return false;
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    (typeof error.message === "string" &&
+      error.message.includes(tableName) &&
+      (error.message.includes("schema cache") ||
+        error.message.includes("does not exist")))
+  );
+}
+
 /**
  * GET /api/photos/collections
  * Lists all user-created photo categories/collections.
@@ -16,10 +31,16 @@ export interface PhotoCollectionItem {
 export async function GET() {
   try {
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ collections: [], tableReady: true });
+      return NextResponse.json({
+        collections: [],
+        tableReady: true,
+        userId: null,
+      });
     }
 
     const admin = createAdminClient();
@@ -30,17 +51,34 @@ export async function GET() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      if (error.code === "PGRST205" || error.message?.includes("photo_collections")) {
-        return NextResponse.json({ collections: [], tableReady: false });
+      if (isMissingTableError(error, "photo_collections")) {
+        return NextResponse.json({
+          collections: [],
+          tableReady: false,
+          userId: user.id,
+        });
       }
       console.error("[GET /api/photos/collections] Query error:", error);
-      return NextResponse.json({ collections: [], error: error.message, tableReady: false });
+      return NextResponse.json({
+        collections: [],
+        error: error.message,
+        tableReady: false,
+        userId: user.id,
+      });
     }
 
-    return NextResponse.json({ collections: data || [], tableReady: true });
+    return NextResponse.json({
+      collections: data || [],
+      tableReady: true,
+      userId: user.id,
+    });
   } catch (err: any) {
     console.error("[GET /api/photos/collections] Unexpected error:", err);
-    return NextResponse.json({ collections: [], error: err.message, tableReady: false });
+    return NextResponse.json({
+      collections: [],
+      error: err.message,
+      tableReady: false,
+    });
   }
 }
 
@@ -52,7 +90,9 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return NextResponse.json(
@@ -65,7 +105,10 @@ export async function POST(request: Request) {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
 
     if (!name) {
-      return NextResponse.json({ error: "Category name is required." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Category name is required." },
+        { status: 400 }
+      );
     }
 
     if (name.length > 60) {
@@ -78,24 +121,20 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data, error } = await (admin as any)
       .from("photo_collections")
-      .upsert(
-        { user_id: user.id, name },
-        { onConflict: "user_id,name" }
-      )
+      .upsert({ user_id: user.id, name }, { onConflict: "user_id,name" })
       .select("*")
       .single();
 
     if (error) {
-      if (error.code === "PGRST205" || error.message?.includes("photo_collections")) {
-        return NextResponse.json({
-          collection: {
-            id: `local-col-${Date.now()}`,
-            user_id: user.id,
-            name,
-            created_at: new Date().toISOString(),
+      if (isMissingTableError(error, "photo_collections")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_collections does not exist yet. Run the photo collections SQL migration in Supabase.",
+            pendingMigration: true,
           },
-          pendingMigration: true,
-        });
+          { status: 503 }
+        );
       }
       console.error("[POST /api/photos/collections] Upsert error:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -118,7 +157,9 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -127,10 +168,48 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id")?.trim();
     if (!id) {
-      return NextResponse.json({ error: "Collection id is required." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Collection id is required." },
+        { status: 400 }
+      );
+    }
+
+    if (!UUID_RE.test(id)) {
+      return NextResponse.json(
+        { error: "Invalid collection id." },
+        { status: 400 }
+      );
     }
 
     const admin = createAdminClient();
+
+    // Clear stale metadata collection references on the user's photos first
+    const { data: affectedPhotos } = await (admin as any)
+      .from("photo_archive")
+      .select("id, metadata")
+      .eq("user_id", user.id)
+      .eq("collection_id", id);
+
+    if (Array.isArray(affectedPhotos) && affectedPhotos.length > 0) {
+      await Promise.all(
+        affectedPhotos.map((row: any) =>
+          (admin as any)
+            .from("photo_archive")
+            .update({
+              collection_id: null,
+              metadata: {
+                ...(row.metadata || {}),
+                collection_id: null,
+                collection_name: null,
+              },
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", row.id)
+            .eq("user_id", user.id)
+        )
+      );
+    }
+
     const { error } = await (admin as any)
       .from("photo_collections")
       .delete()
@@ -138,8 +217,15 @@ export async function DELETE(request: Request) {
       .eq("user_id", user.id);
 
     if (error) {
-      if (error.code === "PGRST205" || error.message?.includes("photo_collections")) {
-        return NextResponse.json({ success: true, pendingMigration: true });
+      if (isMissingTableError(error, "photo_collections")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_collections does not exist yet. Run the photo collections SQL migration in Supabase.",
+            pendingMigration: true,
+          },
+          { status: 503 }
+        );
       }
       console.error("[DELETE /api/photos/collections] Delete error:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });

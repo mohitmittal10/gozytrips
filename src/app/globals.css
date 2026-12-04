@@ -644,7 +644,7 @@
    completely eliminating horizontal layout shifts across all pages.
    ───────────────────────────────────────────────────────────── */
 html {
-  overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: scroll !important;
   scrollbar-gutter: stable;
 }

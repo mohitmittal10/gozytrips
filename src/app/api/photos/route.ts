@@ -14,6 +14,46 @@ export interface PhotoArchiveItem {
   collection_id?: string | null;
   metadata?: any;
   created_at: string;
+  updated_at?: string;
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMissingTableError(error: any, tableName: string): boolean {
+  if (!error) return false;
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    (typeof error.message === "string" &&
+      error.message.includes(tableName) &&
+      (error.message.includes("schema cache") ||
+        error.message.includes("does not exist")))
+  );
+}
+
+function isMissingColumnError(error: any): boolean {
+  if (!error) return false;
+  return error.code === "42703" || error.code === "PGRST204";
+}
+
+function applyCommonFilters(
+  query: any,
+  filters: { source?: string; destination?: string; q?: string }
+) {
+  let next = query;
+  if (filters.source) {
+    next = next.eq("source", filters.source);
+  }
+  if (filters.destination) {
+    next = next.ilike("destination", `%${filters.destination}%`);
+  }
+  if (filters.q) {
+    next = next.or(
+      `title.ilike.%${filters.q}%,search_term.ilike.%${filters.q}%,destination.ilike.%${filters.q}%`
+    );
+  }
+  return next;
 }
 
 /**
@@ -30,10 +70,15 @@ export async function GET(request: Request) {
     const bookmarkedOnly = searchParams.get("bookmarked") === "true";
     const collectionId = searchParams.get("collectionId")?.trim() || "";
     const sort = searchParams.get("sort")?.trim() || "newest";
-    const limit = Math.min(Math.max(1, parseInt(searchParams.get("limit") || "100", 10)), 300);
+    const limit = Math.min(
+      Math.max(1, parseInt(searchParams.get("limit") || "100", 10)),
+      300
+    );
 
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     const admin = createAdminClient();
     let query = (admin as any)
@@ -50,59 +95,134 @@ export async function GET(request: Request) {
       query = query.is("user_id", null);
     }
 
-    if (source) {
-      query = query.eq("source", source);
-    }
-
-    if (destination) {
-      query = query.ilike("destination", `%${destination}%`);
-    }
-
-    if (q) {
-      query = query.or(`title.ilike.%${q}%,search_term.ilike.%${q}%,destination.ilike.%${q}%`);
-    }
+    query = applyCommonFilters(query, { source, destination, q });
 
     const { data, error } = await query;
 
     if (error) {
-      // If table has not been created yet in Supabase, return graceful empty list
-      if (error.code === "PGRST205" || error.message?.includes("photo_archive")) {
-        return NextResponse.json({ photos: [], tableReady: false });
+      if (isMissingTableError(error, "photo_archive")) {
+        return NextResponse.json({
+          photos: [],
+          tableReady: false,
+          schemaReady: false,
+          userId: user?.id ?? null,
+        });
       }
       console.error("[GET /api/photos] Query error:", error);
-      return NextResponse.json({ photos: [], error: error.message, tableReady: false });
+      return NextResponse.json({
+        photos: [],
+        error: error.message,
+        tableReady: false,
+        schemaReady: false,
+        userId: user?.id ?? null,
+      });
     }
 
-    let photos: PhotoArchiveItem[] = data || [];
+    let combinedRows: PhotoArchiveItem[] = data || [];
+    let schemaReady = true;
+
+    // Also fetch all of this user's bookmarked photos separately so older bookmarks
+    // are never pushed out when total archived photos exceed `limit`.
+    if (user?.id) {
+      let bookmarkQuery = (admin as any)
+        .from("photo_archive")
+        .select(
+          "id, user_id, url, title, destination, search_term, source, is_bookmarked, collection_id, metadata, created_at, updated_at"
+        )
+        .eq("user_id", user.id)
+        .eq("is_bookmarked", true)
+        .order("updated_at", { ascending: false })
+        .limit(300);
+
+      bookmarkQuery = applyCommonFilters(bookmarkQuery, {
+        source,
+        destination,
+        q,
+      });
+
+      const { data: bookmarkRows, error: bookmarkErr } = await bookmarkQuery;
+      if (bookmarkErr) {
+        if (isMissingColumnError(bookmarkErr)) {
+          schemaReady = false;
+        } else {
+          console.warn(
+            "[GET /api/photos] Bookmarks query warning:",
+            bookmarkErr
+          );
+        }
+      } else if (Array.isArray(bookmarkRows) && bookmarkRows.length > 0) {
+        combinedRows = [...bookmarkRows, ...combinedRows];
+      }
+    }
+
+    // Deduplicate by URL, always preferring the user's own row over global (user_id = null) rows
+    const dedupedByUrl = new Map<string, PhotoArchiveItem>();
+    for (const row of combinedRows) {
+      if (!row?.url) continue;
+      const prev = dedupedByUrl.get(row.url);
+      if (!prev) {
+        dedupedByUrl.set(row.url, row);
+      } else if (
+        user?.id &&
+        row.user_id === user.id &&
+        prev.user_id !== user.id
+      ) {
+        dedupedByUrl.set(row.url, row);
+      }
+    }
+
+    let photos: PhotoArchiveItem[] = Array.from(dedupedByUrl.values());
 
     if (bookmarkedOnly) {
-      photos = photos.filter((p) => Boolean(p.is_bookmarked ?? p.metadata?.is_bookmarked));
+      photos = photos.filter((p) =>
+        Boolean(p.is_bookmarked ?? p.metadata?.is_bookmarked)
+      );
     }
 
     if (collectionId) {
       photos = photos.filter(
-        (p) => (p.collection_id ?? p.metadata?.collection_id ?? null) === collectionId
+        (p) =>
+          (p.collection_id ?? p.metadata?.collection_id ?? null) ===
+          collectionId
       );
     }
 
     if (sort === "score_desc") {
       photos.sort(
-        (a, b) => Number(b.metadata?.score ?? -1) - Number(a.metadata?.score ?? -1)
+        (a, b) =>
+          Number(b.metadata?.score ?? -1) - Number(a.metadata?.score ?? -1)
       );
     } else if (sort === "score_asc") {
       photos.sort(
-        (a, b) => Number(a.metadata?.score ?? 999) - Number(b.metadata?.score ?? 999)
+        (a, b) =>
+          Number(a.metadata?.score ?? 999) - Number(b.metadata?.score ?? 999)
       );
     } else if (sort === "destination") {
       photos.sort((a, b) =>
-        (a.destination || a.title || "").localeCompare(b.destination || b.title || "")
+        (a.destination || a.title || "").localeCompare(
+          b.destination || b.title || ""
+        )
+      );
+    } else {
+      photos.sort((a, b) =>
+        (b.created_at || "").localeCompare(a.created_at || "")
       );
     }
 
-    return NextResponse.json({ photos, tableReady: true });
+    return NextResponse.json({
+      photos,
+      tableReady: true,
+      schemaReady,
+      userId: user?.id ?? null,
+    });
   } catch (err: any) {
     console.error("[GET /api/photos] Unexpected error:", err);
-    return NextResponse.json({ photos: [], error: err.message, tableReady: false });
+    return NextResponse.json({
+      photos: [],
+      error: err.message,
+      tableReady: false,
+      schemaReady: false,
+    });
   }
 }
 
@@ -114,10 +234,15 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized: You must be logged in to save photos." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized: You must be logged in to save photos." },
+        { status: 401 }
+      );
     }
 
     const body = await request.json();
@@ -127,24 +252,36 @@ export async function POST(request: Request) {
       ? body.photos
       : [body];
 
-    const validItems = rawList
-      .filter((item: any) => item && typeof item.url === "string" && item.url.trim().length > 0)
-      .map((item: any) => ({
+    const dedupedItems = new Map<string, any>();
+    for (const item of rawList) {
+      if (!item || typeof item.url !== "string" || !item.url.trim()) continue;
+      const url = item.url.trim();
+      if (dedupedItems.has(url)) continue;
+      dedupedItems.set(url, {
         user_id: user.id,
-        url: item.url.trim(),
+        url,
         title: item.title?.trim() || item.searchTerm?.trim() || null,
         destination: item.destination?.trim() || null,
-        search_term: item.searchTerm?.trim() || item.search_term?.trim() || null,
+        search_term:
+          item.searchTerm?.trim() || item.search_term?.trim() || null,
         source: item.source === "uploaded" ? "uploaded" : "generated",
         metadata: {
           ...(item.metadata || {}),
-          ...(item.is_selected !== undefined ? { is_selected: !!item.is_selected } : {}),
-          ...(item.day_index !== undefined ? { day_index: item.day_index } : {}),
+          ...(item.is_selected !== undefined
+            ? { is_selected: !!item.is_selected }
+            : {}),
+          ...(item.day_index !== undefined
+            ? { day_index: item.day_index }
+            : {}),
           ...(item.trip_id !== undefined ? { trip_id: item.trip_id } : {}),
-          ...(item.commons_title !== undefined ? { commonsTitle: item.commons_title } : {}),
+          ...(item.commons_title !== undefined
+            ? { commonsTitle: item.commons_title }
+            : {}),
         },
-      }));
+      });
+    }
 
+    const validItems = Array.from(dedupedItems.values());
     if (validItems.length === 0) {
       return NextResponse.json({ success: true, count: 0 });
     }
@@ -156,30 +293,44 @@ export async function POST(request: Request) {
       .select("id, url");
 
     if (error) {
-      if (error.code === "PGRST205" || error.message?.includes("photo_archive")) {
-        // Table not migrated yet; gracefully ack
-        return NextResponse.json({ success: true, count: 0, pendingMigration: true });
+      if (isMissingTableError(error, "photo_archive")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_archive does not exist yet. Run the photo archive SQL migration in Supabase.",
+            pendingMigration: true,
+          },
+          { status: 503 }
+        );
       }
       console.error("[POST /api/photos] Upsert error:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, count: data?.length || validItems.length });
+    return NextResponse.json({
+      success: true,
+      count: data?.length || validItems.length,
+    });
   } catch (err: any) {
     console.error("[POST /api/photos] Unexpected error:", err);
-    return NextResponse.json({ error: err.message || "Failed to save photos" }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || "Failed to save photos" },
+      { status: 500 }
+    );
   }
 }
 
 /**
  * PATCH /api/photos
  * Updates bookmark state or assigns a photo to a user-created collection/category.
- * Body: { url: string, is_bookmarked?: boolean, collection_id?: string | null, collection_name?: string | null }
+ * Body: { url: string, is_bookmarked?: boolean, collection_id?: string | null, collection_name?: string | null, ... }
  */
 export async function PATCH(request: Request) {
   try {
     const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return NextResponse.json(
@@ -191,61 +342,184 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const url = typeof body?.url === "string" ? body.url.trim() : "";
     if (!url) {
-      return NextResponse.json({ error: "Photo url is required." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Photo url is required." },
+        { status: 400 }
+      );
     }
 
     const admin = createAdminClient();
-    const { data: existing, error: fetchErr } = await (admin as any)
+    let hasBookmarkColumns = true;
+
+    let { data: existing, error: fetchErr } = await (admin as any)
       .from("photo_archive")
       .select("id, metadata, is_bookmarked, collection_id")
       .eq("user_id", user.id)
       .eq("url", url)
       .maybeSingle();
 
-    if (fetchErr && fetchErr.code !== "42703" && fetchErr.code !== "PGRST204") {
-      if (fetchErr.code === "PGRST205" || fetchErr.message?.includes("photo_archive")) {
-        return NextResponse.json({ success: true, pendingMigration: true });
+    if (isMissingTableError(fetchErr, "photo_archive")) {
+      return NextResponse.json(
+        {
+          error:
+            "Database table photo_archive does not exist yet. Run the photo archive SQL migration in Supabase.",
+          pendingMigration: true,
+        },
+        { status: 503 }
+      );
+    }
+
+    if (isMissingColumnError(fetchErr)) {
+      hasBookmarkColumns = false;
+      const fallbackFetch = await (admin as any)
+        .from("photo_archive")
+        .select("id, metadata")
+        .eq("user_id", user.id)
+        .eq("url", url)
+        .maybeSingle();
+
+      if (isMissingTableError(fallbackFetch.error, "photo_archive")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_archive does not exist yet. Run the photo archive SQL migration in Supabase.",
+            pendingMigration: true,
+          },
+          { status: 503 }
+        );
       }
+
+      if (fallbackFetch.error) {
+        console.error(
+          "[PATCH /api/photos] Fallback fetch error:",
+          fallbackFetch.error
+        );
+        return NextResponse.json(
+          { error: fallbackFetch.error.message },
+          { status: 500 }
+        );
+      }
+      existing = fallbackFetch.data;
+    } else if (fetchErr) {
+      console.error("[PATCH /api/photos] Fetch error:", fetchErr);
+      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
     }
 
     const nextBookmarked =
       body.is_bookmarked !== undefined
         ? Boolean(body.is_bookmarked)
         : Boolean(existing?.is_bookmarked ?? existing?.metadata?.is_bookmarked);
-    const nextCollectionId =
+
+    const rawCollectionId =
       body.collection_id !== undefined
         ? body.collection_id
-        : (existing?.collection_id ?? existing?.metadata?.collection_id ?? null);
+        : existing?.collection_id ?? existing?.metadata?.collection_id ?? null;
+
+    const nextCollectionId: string | null =
+      typeof rawCollectionId === "string" && rawCollectionId.trim().length > 0
+        ? rawCollectionId.trim()
+        : null;
+
+    let resolvedCollectionName: string | null =
+      nextCollectionId === null
+        ? null
+        : typeof body.collection_name === "string"
+        ? body.collection_name.trim() || null
+        : existing?.metadata?.collection_name ?? null;
+
+    if (nextCollectionId !== null) {
+      if (!UUID_RE.test(nextCollectionId)) {
+        return NextResponse.json(
+          { error: "Invalid category ID. Please refresh and try again." },
+          { status: 400 }
+        );
+      }
+
+      const { data: colRow, error: colErr } = await (admin as any)
+        .from("photo_collections")
+        .select("id, name")
+        .eq("id", nextCollectionId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (isMissingTableError(colErr, "photo_collections")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_collections does not exist yet. Run the photo collections SQL migration in Supabase.",
+            pendingMigration: true,
+          },
+          { status: 503 }
+        );
+      }
+
+      if (colErr) {
+        console.error("[PATCH /api/photos] Collection lookup error:", colErr);
+        return NextResponse.json({ error: colErr.message }, { status: 500 });
+      }
+
+      if (!colRow) {
+        return NextResponse.json(
+          { error: "Selected category was not found for this account." },
+          { status: 404 }
+        );
+      }
+
+      resolvedCollectionName = colRow.name;
+    }
+
+    const incomingMeta =
+      body.metadata &&
+      typeof body.metadata === "object" &&
+      !Array.isArray(body.metadata)
+        ? body.metadata
+        : {};
+
+    const existingMeta =
+      existing?.metadata &&
+      typeof existing.metadata === "object" &&
+      !Array.isArray(existing.metadata)
+        ? existing.metadata
+        : {};
 
     const nextMetadata = {
-      ...(existing?.metadata || {}),
+      ...incomingMeta,
+      ...existingMeta,
       is_bookmarked: nextBookmarked,
       collection_id: nextCollectionId,
-      ...(body.collection_name !== undefined ? { collection_name: body.collection_name } : {}),
+      collection_name: resolvedCollectionName,
     };
 
-    const updatePayload: Record<string, any> = {
-      is_bookmarked: nextBookmarked,
-      collection_id: nextCollectionId,
-      metadata: nextMetadata,
-    };
-
+    const nowIso = new Date().toISOString();
     let updateRes: any;
 
     if (existing) {
-      updateRes = await (admin as any)
-        .from("photo_archive")
-        .update(updatePayload)
-        .eq("user_id", user.id)
-        .eq("url", url)
-        .select("*")
-        .maybeSingle();
-
-      // Fallback if new columns haven't been migrated yet: persist inside metadata JSONB
-      if (updateRes.error && (updateRes.error.code === "42703" || updateRes.error.code === "PGRST204")) {
+      if (hasBookmarkColumns) {
         updateRes = await (admin as any)
           .from("photo_archive")
-          .update({ metadata: nextMetadata })
+          .update({
+            is_bookmarked: nextBookmarked,
+            collection_id: nextCollectionId,
+            metadata: nextMetadata,
+            updated_at: nowIso,
+          })
+          .eq("user_id", user.id)
+          .eq("url", url)
+          .select("*")
+          .maybeSingle();
+
+        if (updateRes.error && isMissingColumnError(updateRes.error)) {
+          hasBookmarkColumns = false;
+        }
+      }
+
+      if (!hasBookmarkColumns) {
+        updateRes = await (admin as any)
+          .from("photo_archive")
+          .update({
+            metadata: nextMetadata,
+            updated_at: nowIso,
+          })
           .eq("user_id", user.id)
           .eq("url", url)
           .select("*")
@@ -255,28 +529,46 @@ export async function PATCH(request: Request) {
       const insertBase = {
         user_id: user.id,
         url,
-        title: typeof body.title === "string" ? body.title.trim() || null : null,
-        destination: typeof body.destination === "string" ? body.destination.trim() || null : null,
-        search_term: typeof body.search_term === "string" ? body.search_term.trim() || null : null,
-        source: body.source === "uploaded" ? "uploaded" : "generated",
+        title:
+          typeof body.title === "string" ? body.title.trim() || null : null,
+        destination:
+          typeof body.destination === "string"
+            ? body.destination.trim() || null
+            : null,
+        search_term:
+          typeof body.search_term === "string"
+            ? body.search_term.trim() || null
+            : null,
+        source:
+          body.source === "uploaded"
+            ? "uploaded"
+            : body.source === "manual"
+            ? "manual"
+            : "generated",
         metadata: nextMetadata,
+        updated_at: nowIso,
       };
 
-      updateRes = await (admin as any)
-        .from("photo_archive")
-        .upsert(
-          {
-            ...insertBase,
-            is_bookmarked: nextBookmarked,
-            collection_id: nextCollectionId,
-          },
-          { onConflict: "user_id,url" }
-        )
-        .select("*")
-        .maybeSingle();
+      if (hasBookmarkColumns) {
+        updateRes = await (admin as any)
+          .from("photo_archive")
+          .upsert(
+            {
+              ...insertBase,
+              is_bookmarked: nextBookmarked,
+              collection_id: nextCollectionId,
+            },
+            { onConflict: "user_id,url" }
+          )
+          .select("*")
+          .maybeSingle();
 
-      // Fallback if new columns haven't been migrated yet
-      if (updateRes.error && (updateRes.error.code === "42703" || updateRes.error.code === "PGRST204")) {
+        if (updateRes.error && isMissingColumnError(updateRes.error)) {
+          hasBookmarkColumns = false;
+        }
+      }
+
+      if (!hasBookmarkColumns) {
         updateRes = await (admin as any)
           .from("photo_archive")
           .upsert(insertBase, { onConflict: "user_id,url" })
@@ -286,16 +578,33 @@ export async function PATCH(request: Request) {
     }
 
     if (updateRes.error) {
-      if (updateRes.error.code === "PGRST205" || updateRes.error.message?.includes("photo_archive")) {
-        return NextResponse.json({ success: true, pendingMigration: true });
+      if (isMissingTableError(updateRes.error, "photo_archive")) {
+        return NextResponse.json(
+          {
+            error:
+              "Database table photo_archive does not exist yet. Run the photo archive SQL migration in Supabase.",
+            pendingMigration: true,
+          },
+          { status: 503 }
+        );
       }
       console.error("[PATCH /api/photos] Update error:", updateRes.error);
-      return NextResponse.json({ error: updateRes.error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: updateRes.error.message },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ success: true, photo: updateRes.data });
+    return NextResponse.json({
+      success: true,
+      photo: updateRes.data,
+      schemaReady: hasBookmarkColumns,
+    });
   } catch (err: any) {
     console.error("[PATCH /api/photos] Unexpected error:", err);
-    return NextResponse.json({ error: err.message || "Failed to update photo" }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || "Failed to update photo" },
+      { status: 500 }
+    );
   }
 }

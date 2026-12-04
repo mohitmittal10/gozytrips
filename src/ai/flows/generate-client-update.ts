@@ -8,6 +8,11 @@
  */
 
 import { ai } from '@/ai/genkit';
+import {
+  PRIMARY_GEMINI_MODEL,
+  callPromptWithResilience,
+  formatGeminiUserError,
+} from '@/ai/prompt-resilience';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { logTokenUsage } from '@/lib/token-tracker';
@@ -102,7 +107,8 @@ export async function generateSuggestionsWithEmails(
   } catch (err: any) {
     const errorMsg = err?.message || String(err || 'Failed to generate client update suggestions.');
     console.error('[generateSuggestionsWithEmails] error:', errorMsg);
-    return { success: false, error: errorMsg };
+    const friendly = formatGeminiUserError(err);
+    return { success: false, error: friendly.message, code: friendly.code };
   }
 }
 
@@ -132,7 +138,8 @@ export async function generateClientUpdateEmail(
   } catch (err: any) {
     const errorMsg = err?.message || String(err || 'Failed to generate email.');
     console.error('[generateClientUpdateEmail] error:', errorMsg);
-    return { success: false, error: errorMsg };
+    const friendly = formatGeminiUserError(err);
+    return { success: false, error: friendly.message, code: friendly.code };
   }
 }
 
@@ -144,7 +151,7 @@ export { generateSuggestionsWithEmails as generateUpdateSuggestions };
 
 const combinedPrompt = ai.definePrompt({
   name: 'clientUpdateCombinedPrompt',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: ClientUpdateContextSchema },
   output: { schema: CombinedOutputSchema },
   prompt: `Travel agent AI. Trip context:
@@ -162,7 +169,7 @@ Rules: id=kebab-case, title≤40ch, preview≤80ch, subject≤80ch, body≤800ch
 
 const redoEmailPrompt = ai.definePrompt({
   name: 'clientUpdateRedoEmailPrompt',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: ClientUpdateContextSchema.extend({ suggestionTitle: z.string() }) },
   output: { schema: SingleEmailOutputSchema },
   prompt: `Travel agent email. Plain text, warm, professional. Subject≤80ch, body≤800ch.
@@ -182,11 +189,14 @@ const combinedFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      const { output, usage } = await combinedPrompt(input);
+      const { output, usage, modelUsed } = await callPromptWithResilience<
+        ClientUpdateContext,
+        CombinedSuggestionsOutput
+      >(combinedPrompt, input);
       if (usage) {
         await logTokenUsage(
           'generateCombinedSuggestionsFlow',
-          'gemini-3.5-flash-lite',
+          modelUsed,
           usage.inputTokens || 0,
           usage.outputTokens || 0
         );
@@ -213,11 +223,14 @@ const redoEmailFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      const { output, usage } = await redoEmailPrompt(input);
+      const { output, usage, modelUsed } = await callPromptWithResilience<
+        ClientUpdateContext & { suggestionTitle: string },
+        ClientUpdateEmailOutput
+      >(redoEmailPrompt, input);
       if (usage) {
         await logTokenUsage(
           'generateRedoEmailFlow',
-          'gemini-3.5-flash-lite',
+          modelUsed,
           usage.inputTokens || 0,
           usage.outputTokens || 0
         );

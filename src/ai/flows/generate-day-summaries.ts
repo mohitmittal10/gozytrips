@@ -7,6 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
+import { PRIMARY_GEMINI_MODEL, callPromptWithResilience } from '@/ai/prompt-resilience';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/security/rate-limiter';
@@ -47,7 +48,7 @@ export type GenerateDaySummariesOutput = z.infer<typeof GenerateDaySummariesOutp
 
 const daySummariesPrompt = ai.definePrompt({
   name: 'daySummariesPromptV1',
-  model: googleAI.model('gemini-3.5-flash-lite'),
+  model: googleAI.model(PRIMARY_GEMINI_MODEL),
   input: { schema: GenerateDaySummariesInputSchema },
   output: { schema: GenerateDaySummariesOutputSchema },
   prompt: `
@@ -80,7 +81,10 @@ const generateDaySummariesFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      const { output } = await daySummariesPrompt(input);
+      const { output } = await callPromptWithResilience<
+        GenerateDaySummariesInput,
+        GenerateDaySummariesOutput
+      >(daySummariesPrompt, input);
       if (!output || !Array.isArray(output.summaries)) {
         // Return empty strings as fallback — the UI has its own fallback chain
         return { summaries: input.days.map(() => '') };

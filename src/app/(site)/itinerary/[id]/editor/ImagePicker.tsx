@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { searchSiteCandidatePhotos } from "@/ai/flows/fetch-itinerary-images";
 import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
-import { Search, Upload, Link as LinkIcon, Loader2, X, Check, FolderArchive, RefreshCw } from "lucide-react";
+import { Search, Upload, Link as LinkIcon, Loader2, X, Check, FolderArchive, RefreshCw, Bookmark } from "lucide-react";
 
 interface ImagePickerProps {
     open: boolean;
@@ -19,6 +19,8 @@ interface ArchivedPhoto {
     title?: string | null;
     destination?: string | null;
     source?: string;
+    is_bookmarked?: boolean;
+    metadata?: { is_bookmarked?: boolean; [key: string]: any } | null;
 }
 
 export function ImagePicker({
@@ -40,29 +42,23 @@ export function ImagePicker({
     const [archivePhotos, setArchivePhotos] = useState<ArchivedPhoto[]>([]);
     const [loadingArchive, setLoadingArchive] = useState(false);
     const [archiveSearch, setArchiveSearch] = useState("");
+    const [archiveSavedOnly, setArchiveSavedOnly] = useState(false);
 
     const fetchArchive = useCallback(async () => {
         setLoadingArchive(true);
         try {
-            const res = await fetch("/api/photos?limit=60");
-            let serverList: ArchivedPhoto[] = [];
+            const res = await fetch("/api/photos?limit=250", { cache: "no-store" });
             if (res.ok) {
                 const data = await res.json();
-                serverList = data.photos || [];
-            }
-            let localList: ArchivedPhoto[] = [];
-            if (typeof window !== "undefined") {
-                try {
-                    localList = JSON.parse(localStorage.getItem("gozy_local_photo_archive") || "[]");
-                } catch {}
-            }
-            const map = new Map<string, ArchivedPhoto>();
-            for (const p of [...localList, ...serverList]) {
-                if (p?.url && !map.has(p.url)) {
-                    map.set(p.url, p);
+                const serverList: ArchivedPhoto[] = data.photos || [];
+                const map = new Map<string, ArchivedPhoto>();
+                for (const p of serverList) {
+                    if (p?.url && !map.has(p.url)) {
+                        map.set(p.url, p);
+                    }
                 }
+                setArchivePhotos(Array.from(map.values()));
             }
-            setArchivePhotos(Array.from(map.values()));
         } catch (e) {
             console.error("Failed to load archive:", e);
         } finally {
@@ -120,6 +116,8 @@ export function ImagePicker({
     if (!open) return null;
 
     const filteredArchive = archivePhotos.filter((p) => {
+        const isBookmarked = Boolean(p.is_bookmarked ?? p.metadata?.is_bookmarked);
+        if (archiveSavedOnly && !isBookmarked) return false;
         if (!archiveSearch.trim()) return true;
         const q = archiveSearch.toLowerCase();
         return (
@@ -208,6 +206,19 @@ export function ImagePicker({
                                     className="flex-1 bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-primary transition-colors"
                                 />
                                 <button
+                                    type="button"
+                                    onClick={() => setArchiveSavedOnly((v) => !v)}
+                                    className={`px-2.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                                        archiveSavedOnly
+                                            ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300"
+                                            : "border-slate-300 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                                    }`}
+                                    title="Show bookmarked photos only"
+                                >
+                                    <Bookmark size={13} className={archiveSavedOnly ? "fill-current" : ""} />
+                                    Saved
+                                </button>
+                                <button
                                     onClick={fetchArchive}
                                     className="p-2 border border-slate-300 dark:border-zinc-800 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400"
                                     title="Refresh"
@@ -223,7 +234,9 @@ export function ImagePicker({
                                 </div>
                             ) : filteredArchive.length > 0 ? (
                                 <div className="grid grid-cols-3 gap-2.5 max-h-[350px] overflow-y-auto pr-1">
-                                    {filteredArchive.map((item, idx) => (
+                                    {filteredArchive.map((item, idx) => {
+                                        const isBookmarked = Boolean(item.is_bookmarked ?? item.metadata?.is_bookmarked);
+                                        return (
                                         <div
                                             key={item.id || idx}
                                             onClick={() => setSelectedUrl(item.url)}
@@ -240,13 +253,19 @@ export function ImagePicker({
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                                 loading="lazy"
                                             />
+                                            {isBookmarked && (
+                                                <div className="absolute top-2 left-2 bg-amber-500 text-white rounded-full p-1 shadow-md">
+                                                    <Bookmark size={10} className="fill-current" />
+                                                </div>
+                                            )}
                                             {selectedUrl === item.url && (
                                                 <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 shadow-md">
                                                     <Check size={12} />
                                                 </div>
                                             )}
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             ) : (
                                 <div className="text-center py-12 text-slate-500 text-xs">

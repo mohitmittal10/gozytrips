@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
-  Hotel, Plane, Plus, Minus, Trash2, Star, ChevronDown, X, Camera, Car, Bus, Minimize2, Maximize2, AlertCircle, AlertTriangle, Calculator, Receipt, Coins, DollarSign, CheckCircle2, Check
+  Hotel, Plane, Plus, Minus, Trash2, Star, ChevronDown, X, Camera, Car, Bus, Minimize2, Maximize2, AlertCircle, AlertTriangle, Calculator, Receipt, Coins, DollarSign, CheckCircle2, Check, Calendar
 } from "lucide-react";
 import { CustomTabs } from "@/components/ui/custom-tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   validateLogisticsEntry,
   isEntryCompleteForExport,
@@ -113,12 +116,15 @@ const uid = () => `hf-${Date.now()}-${++_idCounter}`;
  * Hotels loaded from the DB or from the form wizard (pre-generation) can arrive
  * without an id, which makes id-based delete / update operations unreliable.
  */
-export const getHotelDays = (h: Partial<HotelInfo> | undefined | null): number[] => {
-  if (!h) return [];
-  if (Array.isArray(h.dayIndices)) return h.dayIndices;
-  if (typeof h.dayIndex === "number" && h.dayIndex >= 0) return [h.dayIndex];
+const getAssignedDays = (entry: { dayIndex?: number; dayIndices?: number[] } | undefined | null): number[] => {
+  if (!entry) return [];
+  if (Array.isArray(entry.dayIndices)) return entry.dayIndices;
+  if (typeof entry.dayIndex === "number" && entry.dayIndex >= 0) return [entry.dayIndex];
   return [];
 };
+
+export const getHotelDays = (h: Partial<HotelInfo> | undefined | null): number[] =>
+  getAssignedDays(h);
 
 export const normalizeHotels = (arr: HotelInfo[]): HotelInfo[] =>
   arr.map((h) => {
@@ -257,7 +263,20 @@ function DayMultiPicker({ selectedDays, onChange, totalDays, label = "Select Day
   // When provided, DayMultiPicker will NOT call onChange for that day.
   onClaimDay?: (dayIndex: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [conflictPending, setConflictPending] = useState<{ dayIndex: number; existingHotelName: string } | null>(null);
+
+  const validSelectedDays = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          selectedDays.filter(
+            (d) => typeof d === "number" && d >= 0 && (totalDays <= 0 || d < totalDays)
+          )
+        )
+      ).sort((a, b) => a - b),
+    [selectedDays, totalDays]
+  );
 
   const doToggle = (idx: number, proceedClaim = false) => {
     if (proceedClaim && onClaimDay) {
@@ -266,7 +285,7 @@ function DayMultiPicker({ selectedDays, onChange, totalDays, label = "Select Day
       onClaimDay(idx);
       return;
     }
-    const current = new Set(selectedDays);
+    const current = new Set(validSelectedDays);
     if (current.has(idx)) {
       current.delete(idx);
     } else {
@@ -276,60 +295,206 @@ function DayMultiPicker({ selectedDays, onChange, totalDays, label = "Select Day
   };
 
   const handleDayClick = (i: number) => {
-    if (selectedDays.includes(i)) {
+    if (validSelectedDays.includes(i)) {
+      setConflictPending(null);
       doToggle(i);
       return;
     }
     const ownerLabel = occupiedInfo?.get(i);
     if (ownerLabel) {
       setConflictPending({ dayIndex: i, existingHotelName: ownerLabel });
+      setOpen(false);
     } else {
+      setConflictPending(null);
       doToggle(i);
     }
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 space-y-3 relative">
+    <div className="space-y-1.5 relative">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold text-slate-600 dark:text-gray-400 uppercase tracking-wider">{label}</span>
-        <span className="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md">
-          {selectedDays.length} Day{selectedDays.length !== 1 ? 's' : ''}
+        <label className="text-[11px] uppercase tracking-wider text-slate-600 dark:text-gray-400 font-semibold flex items-center gap-1.5">
+          <span>{label}</span>
+        </label>
+        <span className="text-[11px] font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md">
+          {validSelectedDays.length} Day{validSelectedDays.length !== 1 ? "s" : ""}
         </span>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {Array.from({ length: totalDays }, (_, i) => {
-          const isSelected = selectedDays.includes(i);
-          const isOccupied = !isSelected && !!occupiedInfo?.has(i);
-          const isPending = conflictPending?.dayIndex === i;
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => handleDayClick(i)}
+
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            disabled={totalDays <= 0}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={label}
+            className={cn(
+              "the-lab-input w-full min-h-9 px-3 py-1.5 rounded-lg border text-sm flex items-center justify-between gap-2 text-left transition-all",
+              totalDays <= 0
+                ? "opacity-60 cursor-not-allowed"
+                : "cursor-pointer hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/25",
+              open && "ring-2 ring-primary/25"
+            )}
+          >
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+              {validSelectedDays.length === 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-gray-400 text-xs sm:text-sm">
+                  <Calendar className="w-3.5 h-3.5 opacity-70 shrink-0" />
+                  <span>{totalDays > 0 ? "Select days from dropdown..." : "No days available"}</span>
+                </span>
+              ) : (
+                validSelectedDays.map((d) => (
+                  <span
+                    key={d}
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-primary/15 text-primary border border-primary/25"
+                  >
+                    Day {d + 1}
+                  </span>
+                ))
+              )}
+            </div>
+            <ChevronDown
               className={cn(
-                "px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all duration-150 select-none flex items-center gap-1",
-                isSelected
-                  ? "bg-primary text-white border-primary shadow-sm shadow-primary/30 cursor-pointer hover:bg-primary/85"
-                  : isOccupied
-                    ? isPending
-                      ? "bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-400/50 cursor-pointer ring-1 ring-amber-400/30"
-                      : "bg-amber-500/10 dark:bg-amber-500/8 text-amber-600 dark:text-amber-300/70 border-amber-500/30 dark:border-amber-500/20 cursor-pointer hover:bg-amber-500/20 dark:hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-500/50 dark:hover:border-amber-500/40"
-                    : "bg-[#EFECE5] dark:bg-white/5 text-slate-600 dark:text-gray-400 border-slate-300/60 dark:border-white/10 hover:border-primary/40 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-[#EFECE5]/80 dark:hover:bg-white/8 cursor-pointer"
+                "w-4 h-4 shrink-0 text-slate-500 dark:text-zinc-400 transition-transform duration-200",
+                open && "rotate-180 text-primary"
               )}
-            >
-              Day {i + 1}
-              {isOccupied && (
-                <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-amber-500/30 text-[7px] font-black text-amber-300">!</span>
-              )}
-              {isSelected && <Check className="w-2.5 h-2.5 text-current opacity-70" />}
-            </button>
-          );
-        })}
-      </div>
+            />
+          </button>
+        </PopoverTrigger>
+
+        <PopoverContent
+          align="start"
+          sideOffset={6}
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className="w-[var(--radix-popover-trigger-width)] p-0 rounded-xl border border-slate-300/70 dark:border-white/15 bg-white dark:bg-[#141417] text-slate-900 dark:text-zinc-200 shadow-2xl z-[100] pointer-events-auto overflow-hidden"
+        >
+          {totalDays <= 0 ? (
+            <div className="px-3 py-4 text-center text-xs text-slate-500 dark:text-zinc-400">
+              No itinerary days available yet.
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03]">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">
+                  {validSelectedDays.length} of {totalDays} selected
+                </span>
+                <div className="flex items-center gap-2.5">
+                  {(!occupiedInfo || occupiedInfo.size === 0) && validSelectedDays.length < totalDays && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConflictPending(null);
+                        onChange(Array.from({ length: totalDays }, (_, idx) => idx));
+                      }}
+                      className="text-[11px] font-semibold text-primary hover:text-primary/80 transition-colors cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                  )}
+                  {validSelectedDays.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConflictPending(null);
+                        onChange([]);
+                      }}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-rose-500 dark:text-zinc-400 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                role="listbox"
+                aria-multiselectable="true"
+                aria-label={label}
+                className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 custom-scrollbar"
+              >
+                {Array.from({ length: totalDays }, (_, i) => {
+                  const isSelected = validSelectedDays.includes(i);
+                  const ownerLabel = !isSelected ? occupiedInfo?.get(i) : undefined;
+                  const isOccupied = !!ownerLabel;
+                  const isPending = conflictPending?.dayIndex === i;
+
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => handleDayClick(i)}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none text-left",
+                        isSelected
+                          ? "bg-primary/10 text-primary font-semibold dark:bg-primary/15 dark:text-primary"
+                          : isPending
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : isOccupied
+                              ? "text-amber-700 dark:text-amber-300/90 hover:bg-amber-500/10"
+                              : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={cn(
+                            "w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors",
+                            isSelected
+                              ? "bg-primary border-primary text-white"
+                              : isOccupied
+                                ? "border-amber-500/60 bg-amber-500/10 text-amber-500 dark:text-amber-400"
+                                : "border-slate-300 dark:border-white/25 bg-transparent"
+                          )}
+                        >
+                          {isSelected ? (
+                            <Check className="w-3 h-3 stroke-[2.5]" />
+                          ) : isOccupied ? (
+                            <AlertCircle className="w-2.5 h-2.5" />
+                          ) : null}
+                        </span>
+                        <span className="font-semibold">Day {i + 1}</span>
+                      </div>
+
+                      {isOccupied && ownerLabel ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 max-w-[180px] truncate"
+                          title={`Assigned to ${ownerLabel}`}
+                        >
+                          <span className="truncate">{ownerLabel}</span>
+                        </span>
+                      ) : isSelected ? (
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">
+                          Selected
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02]">
+                <span className="text-[10px] text-slate-500 dark:text-zinc-500">
+                  Click days to select multiple
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="text-[11px] font-semibold text-primary hover:text-primary/80 px-2 py-0.5 rounded hover:bg-primary/10 transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
 
       {/* Same Day Hotel Warning Modal / Confirmation Banner */}
       {conflictPending !== null && (
-        <div className="mt-3 p-4 rounded-2xl bg-[#EFECE5] dark:bg-zinc-950/90 border border-amber-500/25 text-xs space-y-3 animate-in fade-in zoom-in-95 duration-200 shadow-2xl backdrop-blur-2xl">
+        <div className="mt-2 p-4 rounded-2xl bg-[#EFECE5] dark:bg-zinc-950/90 border border-amber-500/25 text-xs space-y-3 animate-in fade-in zoom-in-95 duration-200 shadow-2xl backdrop-blur-2xl">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 shrink-0">
               <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
@@ -618,7 +783,7 @@ function FlightCard({ flight, totalDays, onChange, onDelete, isCollapsed, allFli
   allFlights?: FlightInfo[];
 }) {
   const [touched, setTouched] = useState(false);
-  const selectedDays = flight.dayIndices ?? [flight.dayIndex];
+  const selectedDays = getAssignedDays(flight);
 
   const validation = validateLogisticsEntry(flight, "flight");
   const isComplete = validation.isValid;
@@ -762,7 +927,7 @@ function CabCard({ cab, totalDays, onChange, onDelete, isCollapsed, allCabs = []
   allCabs?: CabInfo[];
 }) {
   const [touched, setTouched] = useState(false);
-  const selectedDays = cab.dayIndices ?? [cab.dayIndex];
+  const selectedDays = getAssignedDays(cab);
 
   const validation = validateLogisticsEntry(cab, "cab");
   const isComplete = validation.isValid;
@@ -872,7 +1037,7 @@ function BusCard({ bus, totalDays, onChange, onDelete, isCollapsed, allBuses = [
   allBuses?: BusInfo[];
 }) {
   const [touched, setTouched] = useState(false);
-  const selectedDays = bus.dayIndices ?? [bus.dayIndex];
+  const selectedDays = getAssignedDays(bus);
 
   const validation = validateLogisticsEntry(bus, "bus");
   const isComplete = validation.isValid;

@@ -42,9 +42,21 @@ const TOKEN_PRICING = {
     input: Number(process.env.TOKEN_PRICE_FLASH_LITE_INPUT ?? 0.3 / 1_000_000),
     output: Number(process.env.TOKEN_PRICE_FLASH_LITE_OUTPUT ?? 2.5 / 1_000_000),
   },
+  'gemini-3.1-flash-lite': {
+    input: Number(process.env.TOKEN_PRICE_31_FLASH_LITE_INPUT ?? 0.25 / 1_000_000),
+    output: Number(process.env.TOKEN_PRICE_31_FLASH_LITE_OUTPUT ?? 1.5 / 1_000_000),
+  },
+  'gemini-3.6-flash': {
+    input: Number(process.env.TOKEN_PRICE_FLASH_INPUT ?? 0.75 / 1_000_000),
+    output: Number(process.env.TOKEN_PRICE_FLASH_OUTPUT ?? 3.75 / 1_000_000),
+  },
   'gemini-3.8-flash': {
     input: Number(process.env.TOKEN_PRICE_FLASH_INPUT ?? 0.75 / 1_000_000),
     output: Number(process.env.TOKEN_PRICE_FLASH_OUTPUT ?? 3.75 / 1_000_000),
+  },
+  'gemini-4-hydrogen': {
+    input: Number(process.env.TOKEN_PRICE_HYDROGEN_INPUT ?? 1.5 / 1_000_000),
+    output: Number(process.env.TOKEN_PRICE_HYDROGEN_OUTPUT ?? 7.5 / 1_000_000),
   },
   'gemini-2.5-flash-lite': {
     input: Number(process.env.TOKEN_PRICE_FLASH_LITE_INPUT ?? 0.1 / 1_000_000),

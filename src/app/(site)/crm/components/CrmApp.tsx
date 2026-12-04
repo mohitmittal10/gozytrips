@@ -51,7 +51,7 @@ export function CrmApp() {
                 <div className="crm-layout">
                     {/* Glassmorphism Icon Sidebar */}
                     <div className={cn(
-                        "hidden lg:flex flex-col shrink-0 sticky top-16 self-start transition-all duration-300 z-40",
+                        "hidden lg:flex flex-col shrink-0 sticky top-[5.5rem] self-start transition-all duration-300 z-40",
                         isSidebarExpanded ? "w-64" : "w-16"
                     )}>
                         <div className={cn(
@@ -97,7 +97,7 @@ export function CrmApp() {
                     </div>
 
                     {/* Mobile Navigation */}
-                    <div className="lg:hidden block sticky top-14 z-30 mb-2 -mx-2 bg-[#EFECE5]/90 dark:bg-black/90 backdrop-blur-md">
+                    <div className="lg:hidden block sticky top-[57px] sm:top-[65px] z-30 mb-2 -mx-2 bg-[#EFECE5]/90 dark:bg-black/90 backdrop-blur-md">
                         <div className="premium-nav-mask px-4 relative overflow-hidden">
                             <div className="flex overflow-x-auto crm-nav-scroll py-4 gap-2 no-scrollbar">
                                 {[

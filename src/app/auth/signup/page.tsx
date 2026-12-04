@@ -87,25 +87,52 @@ export default function SignUp() {
       }
 
       if (data.user) {
-        const { error: profileError } = await supabase.from('user_profiles').insert([
-          {
-            id: data.user.id,
-            email: values.email,
-            full_name: values.fullName,
-          },
-        ]);
-
-        if (profileError) {
-          console.error('Profile creation error:', profileError);
+        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          toast({
+            title: 'Account already exists',
+            description: 'An account with this email already exists. Please sign in instead.',
+            variant: 'destructive',
+          });
+          router.push('/auth/login');
+          return;
         }
 
-        setHasFailedSubmit(false);
-        toast({
-          title: 'Success!',
-          description: 'Account created successfully. Redirecting...',
-        });
+        // Only sync user_profiles from the client when an active session exists.
+        // When email confirmation is required, data.session is null (anon role) so RLS
+        // blocks client writes; the handle_new_user DB trigger creates the profile row.
+        if (data.session) {
+          const { error: profileError } = await supabase.from('user_profiles').upsert(
+            {
+              id: data.user.id,
+              email: values.email,
+              full_name: values.fullName,
+            },
+            { onConflict: 'id', ignoreDuplicates: true }
+          );
 
-        router.push('/the-lab');
+          if (profileError) {
+            console.warn(
+              'Profile sync warning:',
+              profileError.message || profileError.code || String(profileError)
+            );
+          }
+
+          setHasFailedSubmit(false);
+          toast({
+            title: 'Success!',
+            description: 'Account created successfully. Redirecting...',
+          });
+
+          router.push('/the-lab');
+        } else {
+          setHasFailedSubmit(false);
+          toast({
+            title: 'Check your email',
+            description: 'Account created! Please confirm your email address before signing in.',
+          });
+
+          router.push('/auth/login');
+        }
       }
     } catch (error) {
       toast({
