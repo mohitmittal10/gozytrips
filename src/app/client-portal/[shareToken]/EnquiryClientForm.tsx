@@ -8,8 +8,9 @@ import {
   ChevronLeft, ChevronRight, Check, Plane, Train, Bus, Car, Ship,
   Star, Heart, Mountain, Utensils, Camera, Palmtree, Backpack,
   DollarSign, MessageSquare, Clock
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { GlassDatePicker } from "@/components/ui/glass-date-picker";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const TRIP_TYPES: { value: TripType; label: string; icon: React.ReactNode; desc: string }[] = [
@@ -77,10 +78,11 @@ interface Props {
   formMeta: PublicEnquiryFormMeta;
   shareToken: string;
   isGuest?: boolean;
+  isPreview?: boolean;
   onSubmitted: (responseId?: string) => void;
 }
 
-export function EnquiryClientForm({ formMeta, shareToken, isGuest, onSubmitted }: Props) {
+export function EnquiryClientForm({ formMeta, shareToken, isGuest, isPreview, onSubmitted }: Props) {
   const supabase = createClient();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -126,7 +128,7 @@ export function EnquiryClientForm({ formMeta, shareToken, isGuest, onSubmitted }
     );
 
   // Step validation
-  const contactValid = hasAuthUser || (clientEmail.trim().includes("@") && clientName.trim().length >= 2);
+  const contactValid = isPreview || hasAuthUser || (clientEmail.trim().includes("@") && clientName.trim().length >= 2);
   const stepValid = [
     startingLocation.trim().length >= 2 && destinations.trim().length >= 2,
     startDate && endDate && new Date(endDate) > new Date(startDate),
@@ -137,6 +139,10 @@ export function EnquiryClientForm({ formMeta, shareToken, isGuest, onSubmitted }
   const canProceed = stepValid[step];
 
   const handleSubmit = async () => {
+    if (isPreview) {
+      onSubmitted("preview");
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -245,22 +251,22 @@ export function EnquiryClientForm({ formMeta, shareToken, isGuest, onSubmitted }
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className={LabelClass}><Calendar className="inline w-3 h-3 mr-1" />Start Date <span className="text-red-400">*</span></label>
-                <input
-                  type="date"
+                <GlassDatePicker
                   value={startDate}
-                  min={new Date().toISOString().split("T")[0]}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className={cn(InputClass, "[color-scheme:light] dark:[color-scheme:dark]")}
+                  onChange={setStartDate}
+                  minDate={new Date()}
+                  placeholder="Select start date"
+                  className={cn(InputClass, "hover:bg-slate-200/60 dark:hover:bg-black/50")}
                 />
               </div>
               <div>
                 <label className={LabelClass}><Calendar className="inline w-3 h-3 mr-1" />End Date <span className="text-red-400">*</span></label>
-                <input
-                  type="date"
+                <GlassDatePicker
                   value={endDate}
-                  min={startDate || new Date().toISOString().split("T")[0]}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className={cn(InputClass, "[color-scheme:light] dark:[color-scheme:dark]")}
+                  onChange={setEndDate}
+                  minDate={startDate || new Date()}
+                  placeholder="Select end date"
+                  className={cn(InputClass, "hover:bg-slate-200/60 dark:hover:bg-black/50")}
                 />
               </div>
             </div>

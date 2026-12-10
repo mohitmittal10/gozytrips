@@ -38,7 +38,7 @@ import {
   Plus,
   Trash2,
   AlertTriangle,
-} from "lucide-react";
+} from "@/components/icons";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -921,7 +921,7 @@ export function PhotoSelectDialog({
                   </div>
                 ) : (
                   <>
-                    <div className="w-14 h-14 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex items-center justify-center text-primary shadow-sm">
+                    <div className="w-14 h-14 rounded-2xl bg-white dark:bg-zinc-900 flex items-center justify-center text-primary shadow-sm">
                       <CloudUpload className="w-7 h-7" />
                     </div>
                     <div className="text-center">

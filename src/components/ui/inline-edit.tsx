@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Pencil } from "lucide-react";
+import { Pencil } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface InlineEditProps {

@@ -1,5 +1,5 @@
 import React from "react";
-import { Archive, Compass } from "lucide-react";
+import { Archive, Compass } from "@/components/icons";
 import { cn, getAvatarColor } from "@/lib/utils";
 
 interface ArchiveViewProps {
@@ -33,7 +33,7 @@ export const ArchiveView = ({
                     {archivedClients.map(client => (
                         <div
                             key={client.id}
-                            className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl p-4 hover:bg-white/[0.06] transition-all cursor-pointer group"
+                            className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl p-4 transition-all cursor-pointer group"
                             onClick={() => setSelectedClient(client)}
                         >
                             <div className="flex items-center gap-3 mb-3 text-slate-900 dark:text-white">

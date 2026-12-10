@@ -1,6 +1,6 @@
 import type { ReferenceOption } from '@/hooks/use-reference-options';
 
-export type PdfTheme = 'classic' | 'editorial' | 'minimalist' | 'dark' | 'corporate' | 'desert' | 'tropical' | 'luxury';
+export type PdfTheme = 'classic' | 'editorial' | 'minimalist' | 'dark' | 'corporate' | 'desert' | 'tropical' | 'luxury' | 'magazine' | 'journal';
 
 export const DEFAULT_PDF_THEME_OPTIONS: Array<{ value: PdfTheme; label: string }> = [
     { value: 'classic', label: 'Classic' },
@@ -11,6 +11,8 @@ export const DEFAULT_PDF_THEME_OPTIONS: Array<{ value: PdfTheme; label: string }
     { value: 'desert', label: 'Desert' },
     { value: 'tropical', label: 'Tropical' },
     { value: 'luxury', label: 'Luxury' },
+    { value: 'magazine', label: 'Magazine' },
+    { value: 'journal', label: 'Travel Journal' },
 ];
 
 export const getMergedPdfThemeOptions = (

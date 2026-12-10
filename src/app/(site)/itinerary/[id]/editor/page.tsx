@@ -14,7 +14,7 @@ import { filterCompleteEntriesForExport } from "@/lib/validation/logistics-valid
 import { ImagePicker } from "./ImagePicker";
 import { FloatingToolbar } from "./FloatingToolbar";
 import { StructuralControls } from "./StructuralControls";
-import { Edit3, Check } from "lucide-react";
+import { Edit3, Check } from "@/components/icons";
 import { cleanHtmlToBulletText, cleanSimpleFieldText, sanitizeItineraryObject } from "@/lib/sanitize-itinerary-html";
 
 // ─────────────────────────────────────────────────────────────
@@ -166,7 +166,18 @@ function cleanActivityText(str: string): string {
     let prev = "";
     while (cleaned !== prev) {
         prev = cleaned;
-        cleaned = cleaned.replace(/^\s*(?:\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?\s*[-–—•]?\s*)+/gi, "").trim();
+        const bulletMatch = cleaned.match(/^(\s*[•●]\s*)/);
+        if (bulletMatch) {
+            const rest = cleaned
+                .slice(bulletMatch[0].length)
+                .replace(/^\s*(?:\d{1,2}:\d{2}\s*(?:AM|PM)?(?:\s*(?:-|–|—|to)\s*\d{1,2}:\d{2}\s*(?:AM|PM)?)?\s*[:\-–—•]?\s*)+/gi, "")
+                .trim();
+            cleaned = rest ? `${bulletMatch[0]}${rest}` : "";
+        } else {
+            cleaned = cleaned
+                .replace(/^\s*(?:\d{1,2}:\d{2}\s*(?:AM|PM)?(?:\s*(?:-|–|—|to)\s*\d{1,2}:\d{2}\s*(?:AM|PM)?)?\s*[:\-–—•]?\s*)+/gi, "")
+                .trim();
+        }
     }
     return cleaned;
 }

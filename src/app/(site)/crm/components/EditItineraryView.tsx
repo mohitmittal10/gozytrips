@@ -7,14 +7,12 @@ import {
     Eye,
     Trash2,
     Search,
-    RefreshCw,
     Pencil,
     CalendarDays,
     Users,
-    Filter,
     ChevronLeft,
     ChevronRight,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
@@ -22,6 +20,10 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/auth-context";
+import { getStatusBadgeClasses, getStatusLabel } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
+import { FilterToggleButton, ScrollDockToolbar } from "@/components/crm/ScrollDockToolbar";
+import { StitchIcon } from "@/components/pdf/logistics-helpers";
 import {
     Select,
     SelectContent,
@@ -86,19 +88,9 @@ function formatDate(dateStr: string | null): string {
 
 function statusClasses(
     status: string,
-    statuses: { value: string; label: string; metadata?: any }[]
+    _statuses: { value: string; label: string; metadata?: any }[]
 ): string {
-    const s = status.toLowerCase();
-    const opt = statuses.find((o) => o.value === s);
-    if (opt?.metadata?.bgColor) {
-        return `${opt.metadata.bgColor} ${opt.metadata.color ? `text-${opt.metadata.color}-400` : "text-purple-400"}`;
-    }
-    if (s === "booked" || s === "confirmed") return "bg-green-500/10 text-green-400";
-    if (s === "sent") return "bg-blue-500/10 text-blue-400";
-    if (s === "proposed") return "bg-cyan-500/10 text-cyan-400";
-    if (s === "rejected") return "bg-red-500/10 text-red-400";
-    if (s === "completed") return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
-    return "bg-purple-500/10 text-purple-400";
+    return getStatusBadgeClasses(status);
 }
 
 export const EditItineraryView = ({
@@ -172,7 +164,8 @@ export const EditItineraryView = ({
     /** Apply local search + status filter */
     const filtered = itineraries.filter((row) => {
         const matchesStatus =
-            statusFilter === "all" || row.status.toLowerCase() === statusFilter;
+            statusFilter === "all" ||
+            normalizeItineraryStatus(row.status) === normalizeItineraryStatus(statusFilter);
 
         const q = searchQuery.trim().toLowerCase();
         const matchesSearch =
@@ -208,64 +201,164 @@ export const EditItineraryView = ({
     return (
         <div className="mt-4 space-y-4">
             {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-            <div className="flex flex-col sm:flex-row gap-3">
-                {/* Search */}
-                <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 dark:text-zinc-400 pointer-events-none" />
-                    <Input
-                        placeholder="Search by title, destination, client…"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-10 h-10 bg-slate-200 dark:bg-black/40 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-600 dark:text-zinc-400 focus-visible:ring-primary/40 rounded-xl text-sm"
-                    />
-                </div>
+            <ScrollDockToolbar
+                dockId="crm-itineraries-toolbar"
+                hasFilters
+                activeFilterCount={statusFilter !== "all" ? 1 : 0}
+            >
+                {({ mode, inputRef, tabFocusable, filtersExpanded, toggleFilters, activeFilterCount }) => {
+                    const tabIndex = tabFocusable ? undefined : -1;
+                    const isCompact = mode === "docked";
+                    const controlHeight = isCompact ? "h-9 sm:h-10" : "h-10";
+                    const buttonWidth = isCompact ? "w-9 sm:w-10" : "w-10";
 
-                {/* Status filter */}
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full sm:w-[160px] h-10 bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white rounded-xl text-sm">
-                        <Filter className="w-3.5 h-3.5 mr-2 text-slate-600 dark:text-zinc-400" />
-                        <SelectValue placeholder="All Statuses" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
-                        <SelectItem value="all">All Statuses</SelectItem>
-                        {itineraryStatuses.length > 0 ? (
-                            itineraryStatuses.map((opt) => (
-                                <SelectItem key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </SelectItem>
-                            ))
-                        ) : (
-                            <>
-                                <SelectItem value="draft">Draft</SelectItem>
-                                <SelectItem value="proposed">Proposed</SelectItem>
-                                <SelectItem value="sent">Sent</SelectItem>
-                                <SelectItem value="booked">Booked</SelectItem>
-                                <SelectItem value="rejected">Rejected</SelectItem>
-                                <SelectItem value="completed">Completed</SelectItem>
-                            </>
-                        )}
-                    </SelectContent>
-                </Select>
+                    const renderStatusSelect = (triggerClassName: string) => (
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger
+                                tabIndex={tabIndex}
+                                aria-label="Filter itineraries by status"
+                                className={triggerClassName}
+                            >
+                                <StitchIcon
+                                    name="filter_list"
+                                    size={15}
+                                    className="mr-1.5 text-primary shrink-0"
+                                />
+                                <SelectValue placeholder="All Statuses" />
+                            </SelectTrigger>
+                            <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
+                                <SelectItem value="all">All Statuses</SelectItem>
+                                {getNormalizedItineraryStatusOptions(itineraryStatuses).map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    );
 
-                {/* Refresh */}
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fetchItineraries(true)}
-                    disabled={isRefreshing || loading}
-                    className="h-10 px-3 border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white rounded-xl shrink-0"
-                    title="Refresh list"
-                >
-                    <RefreshCw className={cn("w-4 h-4", (isRefreshing || loading) && "animate-spin")} />
-                </Button>
+                    return (
+                        <div
+                            className={cn(
+                                !isCompact &&
+                                    "bg-white/70 dark:bg-white/[0.035] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl p-2.5 sm:p-3 shadow-[0_6px_28px_rgba(15,23,42,0.05)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+                            )}
+                        >
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                {/* Search */}
+                                <div className="group relative flex-1 min-w-[180px]">
+                                    <StitchIcon
+                                        name="search"
+                                        size={18}
+                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
+                                    />
+                                    <Input
+                                        ref={inputRef}
+                                        tabIndex={tabIndex}
+                                        placeholder="Search by title, destination, client…"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className={cn(
+                                            "pl-10 pr-9 rounded-xl text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                            controlHeight,
+                                            isCompact
+                                                ? "bg-white/85 dark:bg-white/[0.06] border-slate-200/90 dark:border-white/10"
+                                                : "bg-slate-100/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10"
+                                        )}
+                                    />
+                                    {searchQuery && (
+                                        <button
+                                            type="button"
+                                            tabIndex={tabIndex}
+                                            onClick={() => setSearchQuery("")}
+                                            aria-label="Clear search"
+                                            title="Clear search"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                        >
+                                            <StitchIcon name="close" size={15} />
+                                        </button>
+                                    )}
+                                </div>
 
-                {/* New itinerary shortcut */}
-                <Link href="/the-lab">
-                    <Button className="h-10 px-4 aurora-gradient text-slate-900 dark:text-white rounded-xl text-sm font-bold hover:brightness-110 transition-all flex items-center gap-2 border-none whitespace-nowrap">
-                        <Plus className="w-4 h-4" /> New
-                    </Button>
-                </Link>
-            </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {/* Refresh (icon-only) */}
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        tabIndex={tabIndex}
+                                        onClick={() => fetchItineraries(true)}
+                                        disabled={isRefreshing || loading}
+                                        className={cn(
+                                            "p-0 bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 rounded-xl shrink-0 cursor-pointer transition-all",
+                                            controlHeight,
+                                            buttonWidth
+                                        )}
+                                        aria-label="Refresh itineraries"
+                                        title="Refresh itineraries"
+                                    >
+                                        <StitchIcon
+                                            name="refresh"
+                                            size={18}
+                                            className={cn(
+                                                "text-primary",
+                                                (isRefreshing || loading) && "animate-spin"
+                                            )}
+                                        />
+                                    </Button>
+
+                                    {/* New itinerary shortcut (icon-only) */}
+                                    <Link href="/the-lab" tabIndex={tabIndex}>
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            tabIndex={tabIndex}
+                                            aria-label="New Itinerary"
+                                            title="New Itinerary"
+                                            className={cn(
+                                                "p-0 aurora-gradient text-slate-900 dark:text-white rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center border-none cursor-pointer",
+                                                controlHeight,
+                                                buttonWidth
+                                            )}
+                                        >
+                                            <StitchIcon name="add" size={19} />
+                                        </Button>
+                                    </Link>
+
+                                    <FilterToggleButton
+                                        expanded={filtersExpanded}
+                                        onToggle={toggleFilters}
+                                        activeCount={activeFilterCount}
+                                        tabFocusable={tabFocusable}
+                                        className={controlHeight}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Expanded Status Filter row */}
+                            {filtersExpanded && (
+                                <div className="mt-2.5 pt-2.5 border-t border-slate-200/70 dark:border-white/[0.07] flex flex-wrap items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    {renderStatusSelect("w-full sm:w-[190px] h-9 bg-white/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white rounded-xl text-xs font-medium")}
+                                    {statusFilter !== "all" && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            tabIndex={tabIndex}
+                                            onClick={() => setStatusFilter("all")}
+                                            aria-label="Clear filter"
+                                            title="Clear filter"
+                                            className="h-9 w-9 p-0 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded-xl cursor-pointer transition-colors"
+                                        >
+                                            <StitchIcon name="filter_alt_off" size={16} />
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    );
+                }}
+            </ScrollDockToolbar>
 
             {/* Row count */}
             <p className="text-xs text-slate-600 dark:text-zinc-400 font-medium">
@@ -323,7 +416,7 @@ export const EditItineraryView = ({
                         )}
                     </div>
                 ) : (
-                    <div className="divide-y divide-white/5 max-h-[65vh] overflow-y-auto">
+                    <div className="divide-y divide-white/5">
                         {paginatedItineraries.map((trip) => {
                             const title = trip.title?.trim() || "Untitled Trip";
                             const destination = trip.destinations?.trim() || null;
@@ -332,9 +425,7 @@ export const EditItineraryView = ({
                                 (trip.adult_pax ?? 0) +
                                 (trip.child_pax ?? 0) +
                                 (trip.infant_pax ?? 0);
-                            const statusLabel =
-                                itineraryStatuses.find((o) => o.value === trip.status.toLowerCase())
-                                    ?.label ?? trip.status;
+                            const statusLabel = getStatusLabel(trip.status, itineraryStatuses);
 
                             return (
                                 <div
@@ -342,7 +433,7 @@ export const EditItineraryView = ({
                                     className="flex items-center gap-3 p-4 hover:bg-white/[0.04] transition-colors group"
                                 >
                                     {/* Icon */}
-                                    <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                                    <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                                         <Compass className="w-4 h-4 text-primary" />
                                     </div>
 
@@ -454,11 +545,11 @@ export const EditItineraryView = ({
                     </p>
                     <div className="flex items-center gap-2">
                         <Button
-                            variant="outline"
+                            variant="ghost"
                             size="icon"
                             onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                             disabled={currentPage === 1}
-                            className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 transition-all cursor-pointer disabled:cursor-not-allowed"
+                            className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 transition-all cursor-pointer disabled:cursor-not-allowed"
                             title="Previous page"
                         >
                             <ChevronLeft className="w-4 h-4" />
@@ -498,11 +589,11 @@ export const EditItineraryView = ({
                         </div>
 
                         <Button
-                            variant="outline"
+                            variant="ghost"
                             size="icon"
                             onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                             disabled={currentPage === totalPages}
-                            className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 transition-all cursor-pointer disabled:cursor-not-allowed"
+                            className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 transition-all cursor-pointer disabled:cursor-not-allowed"
                             title="Next page"
                         >
                             <ChevronRight className="w-4 h-4" />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "@/components/icons";
 import { useForm } from 'react-hook-form';
 
 import { AuthLayout } from '@/components/auth/auth-layout';

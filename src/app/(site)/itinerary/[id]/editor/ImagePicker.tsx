@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { searchSiteCandidatePhotos } from "@/ai/flows/fetch-itinerary-images";
 import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
-import { Search, Upload, Link as LinkIcon, Loader2, X, Check, FolderArchive, RefreshCw, Bookmark } from "lucide-react";
+import { Search, Upload, Link as LinkIcon, Loader2, X, Check, FolderArchive, RefreshCw, Bookmark } from "@/components/icons";
 
 interface ImagePickerProps {
     open: boolean;
@@ -220,7 +220,7 @@ export function ImagePicker({
                                 </button>
                                 <button
                                     onClick={fetchArchive}
-                                    className="p-2 border border-slate-300 dark:border-zinc-800 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400"
+                                    className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400"
                                     title="Refresh"
                                 >
                                     <RefreshCw size={14} className={loadingArchive ? "animate-spin" : ""} />
@@ -338,7 +338,7 @@ export function ImagePicker({
                     {/* UPLOAD TAB */}
                     {tab === "upload" && (
                         <div className="flex flex-col items-center justify-center py-12 px-4 border-2 border-dashed border-slate-300 dark:border-zinc-800 hover:border-slate-400 dark:hover:border-zinc-700 rounded-2xl gap-3 transition-colors bg-slate-50/50 dark:bg-transparent">
-                            <div className="w-12 h-12 rounded-xl bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-zinc-300">
+                            <div className="w-12 h-12 rounded-xl bg-white dark:bg-zinc-900 flex items-center justify-center text-slate-700 dark:text-zinc-300">
                                 <Upload size={22} />
                             </div>
                             <div className="text-center">

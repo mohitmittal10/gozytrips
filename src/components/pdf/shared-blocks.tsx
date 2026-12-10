@@ -1,7 +1,7 @@
 import React from 'react';
 import type { HotelInfo, FlightInfo } from '@/components/hotel-flight-editor';
 import { glassStyles } from './styles';
-import { PdfFlightIcon, PdfPinIcon } from './pdf-icons';
+import { StitchIcon } from './logistics-helpers';
 
 export type PdfLogisticsBlockStyle = {
     useGlass?: boolean;
@@ -29,7 +29,7 @@ export const PdfFlightBlock = ({ flight, accentColor, textColor, styleVariant }:
             border: styleVariant.border,
         }}
     >
-        <PdfFlightIcon size={18} color={styleVariant.titleColor || accentColor} />
+        <StitchIcon name="flight" size={18} color={styleVariant.titleColor || accentColor} />
         <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: 'bold', color: styleVariant.titleColor || accentColor, fontSize: '13px' }}>{flight.airline} {flight.flightNumber}</span>
@@ -61,14 +61,52 @@ export const PdfFlightBlock = ({ flight, accentColor, textColor, styleVariant }:
     </div>
 );
 
+export function expandHotelStays(hotel: HotelInfo): { dayIndex: number; nights: number }[] {
+    const rawDays = Array.isArray(hotel.dayIndices)
+        ? hotel.dayIndices
+        : (typeof hotel.dayIndex === 'number' && hotel.dayIndex >= 0 ? [hotel.dayIndex] : []);
+    const uniqueDays = Array.from(new Set(rawDays.filter((d) => typeof d === 'number' && d >= 0))).sort((a, b) => a - b);
+
+    if (uniqueDays.length === 0) {
+        return [];
+    }
+
+    const entryTotalNights = typeof hotel.nights === 'number' && hotel.nights > 0
+        ? hotel.nights
+        : uniqueDays.length;
+
+    if (uniqueDays.length === 1) {
+        return [{ dayIndex: uniqueDays[0], nights: entryTotalNights }];
+    }
+
+    const base = Math.floor(entryTotalNights / uniqueDays.length);
+    const rem = entryTotalNights % uniqueDays.length;
+    return uniqueDays.map((d, idx) => ({
+        dayIndex: d,
+        nights: base + (idx < rem ? 1 : 0),
+    }));
+}
+
+export function sumStayNights(stays?: { dayIndex: number; nights: number }[], fallbackNights?: number): number {
+    if (Array.isArray(stays) && stays.length > 0) {
+        return stays.reduce((sum, s) => sum + (typeof s.nights === 'number' ? s.nights : 1), 0);
+    }
+    return typeof fallbackNights === 'number' && fallbackNights > 0 ? fallbackNights : 0;
+}
+
+export function getTotalHotelNights(groupedHotels: GroupedHotel[]): number {
+    return (groupedHotels || []).reduce(
+        (sum, h) => sum + sumStayNights(h.stays, h.nights),
+        0
+    );
+}
+
 export const PdfHotelBlock = ({ hotel, accentColor, textColor, styleVariant }: { hotel: HotelInfo & { stays?: { dayIndex: number; nights: number }[] }; accentColor: string; textColor: string; styleVariant: PdfLogisticsBlockStyle }) => {
     const validImages = hotel.imageUrls ? hotel.imageUrls.filter(url => url && url.trim().length > 0) : [];
     const hasImages = validImages.length > 0;
     const isSingleImage = validImages.length === 1;
-    const rawDays = Array.isArray(hotel.dayIndices) ? hotel.dayIndices : (typeof hotel.dayIndex === 'number' && hotel.dayIndex >= 0 ? [hotel.dayIndex] : []);
-    const validDays = rawDays.filter(d => d >= 0);
-    const staysList = hotel.stays || (validDays.length ? validDays.map(d => ({ dayIndex: d, nights: hotel.nights || 1 })) : (typeof hotel.dayIndex === 'number' && hotel.dayIndex >= 0 ? [{ dayIndex: hotel.dayIndex, nights: hotel.nights || 1 }] : []));
-    const totalNights = staysList.reduce((sum, s) => sum + s.nights, 0);
+    const staysList = hotel.stays || expandHotelStays(hotel);
+    const totalNights = sumStayNights(staysList, hotel.nights);
     const staysLabel = staysList.map(s => `Day ${s.dayIndex + 1}`).join(', ');
 
     return (
@@ -113,7 +151,7 @@ export const PdfHotelBlock = ({ hotel, accentColor, textColor, styleVariant }: {
                         </h4>
                         {hotel.address && (
                             <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: textColor, opacity: 0.8, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <PdfPinIcon size={13} color={textColor} />
+                                <StitchIcon name="location_on" size={13} color={textColor} />
                                 <span>{hotel.address}</span>
                             </p>
                         )}
@@ -150,24 +188,74 @@ export type GroupedHotel = HotelInfo & {
     stays: { dayIndex: number; nights: number }[];
 };
 
+export function extractHotelImageUrls(hotel: any): string[] {
+    if (!hotel || typeof hotel !== 'object') return [];
+    const urls: string[] = [];
+
+    const pushUrl = (item: any) => {
+        if (!item) return;
+        if (typeof item === 'string') {
+            const trimmed = item.trim();
+            if (trimmed) urls.push(trimmed);
+            return;
+        }
+        if (typeof item === 'object') {
+            const candidate = item.url || item.src || item.imageUrl || item.image_url;
+            if (typeof candidate === 'string' && candidate.trim()) {
+                urls.push(candidate.trim());
+            }
+        }
+    };
+
+    const rawCandidates = [hotel.imageUrls, hotel.image_urls, hotel.images, hotel.photos];
+    rawCandidates.forEach((raw) => {
+        if (!raw) return;
+        if (Array.isArray(raw)) {
+            raw.forEach(pushUrl);
+        } else if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+            if (!trimmed) return;
+            if (trimmed.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) parsed.forEach(pushUrl);
+                } catch {
+                    pushUrl(trimmed);
+                }
+            } else {
+                pushUrl(trimmed);
+            }
+        }
+    });
+
+    pushUrl(hotel.imageUrl);
+    pushUrl(hotel.image_url);
+
+    return Array.from(new Set(urls));
+}
+
 export function groupHotelsByName(hotels: HotelInfo[]): GroupedHotel[] {
     const groupedMap: { [name: string]: GroupedHotel } = {};
 
     (hotels || []).forEach((h) => {
         const key = (h.name || "Untitled Hotel").trim().toLowerCase();
-        // Expand dayIndices (multi-day hotel selection) into individual stay records
-        const rawDays = Array.isArray(h.dayIndices) ? h.dayIndices : (typeof h.dayIndex === 'number' && h.dayIndex >= 0 ? [h.dayIndex] : []);
-        const days = rawDays.filter(d => d >= 0);
-        const staysForEntry = days.map(d => ({ dayIndex: d, nights: h.nights || 1 }));
+        // Expand dayIndices (multi-day hotel selection) without duplicating total entry nights per day
+        const staysForEntry = expandHotelStays(h);
+        const entryImages = extractHotelImageUrls(h);
 
         if (!groupedMap[key]) {
-            groupedMap[key] = { ...h, stays: staysForEntry };
+            groupedMap[key] = { ...h, imageUrls: entryImages, stays: staysForEntry };
         } else {
             staysForEntry.forEach(s => {
                 if (!groupedMap[key].stays.find(existing => existing.dayIndex === s.dayIndex)) {
                     groupedMap[key].stays.push(s);
                 }
             });
+            if (entryImages.length > 0) {
+                groupedMap[key].imageUrls = Array.from(
+                    new Set([...(groupedMap[key].imageUrls || []), ...entryImages])
+                );
+            }
             if (h.bookingRef && groupedMap[key].bookingRef !== h.bookingRef) {
                 groupedMap[key].bookingRef = groupedMap[key].bookingRef
                     ? `${groupedMap[key].bookingRef}, ${h.bookingRef}`
@@ -178,16 +266,18 @@ export function groupHotelsByName(hotels: HotelInfo[]): GroupedHotel[] {
 
     Object.values(groupedMap).forEach(g => {
         g.stays.sort((a, b) => a.dayIndex - b.dayIndex);
+        g.nights = sumStayNights(g.stays, g.nights);
     });
 
     return Object.values(groupedMap);
 }
 
 export function formatHotelStays(stays: { dayIndex: number; nights: number }[]): string {
-    const totalNights = stays.reduce((sum, s) => sum + s.nights, 0);
-    const uniqueNights = [...new Set(stays.map(s => s.nights))];
-    const nightsPerDay = uniqueNights.length === 1 ? `${uniqueNights[0]}N each` : `${totalNights}N total`;
+    const totalNights = sumStayNights(stays);
     const staysLabel = stays.map(s => `Day ${s.dayIndex + 1}`).join(', ');
-    return `${staysLabel} (${nightsPerDay})`;
+    if (!staysLabel) {
+        return totalNights > 0 ? `${totalNights} ${totalNights === 1 ? 'Night' : 'Nights'}` : '';
+    }
+    return totalNights > 0 ? `${staysLabel} (${totalNights}N)` : staysLabel;
 }
 

@@ -4,6 +4,10 @@ import { useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/auth-context";
 import type { TravelItineraryOutput } from "@/ai/flows/generate-travel-itinerary";
+import {
+  normalizeItineraryStatus,
+  syncLeadWorkflowStatusFromItinerary,
+} from "@/services/itinerary";
 
 // Need to duplicate part of SavedItinerary since it's not exported globally
 export interface ClientItinerary {
@@ -83,7 +87,7 @@ export function useClientItineraries(clientId: string) {
         ...rest
       };
       
-      if (status) payload.status = status;
+      if (status) payload.status = normalizeItineraryStatus(status);
       if (selected_theme) payload.selected_theme = selected_theme;
       if (title) payload.title = title;
       if (start_date) payload.start_date = start_date;
@@ -98,6 +102,10 @@ export function useClientItineraries(clientId: string) {
         .single();
 
       if (error) throw error;
+
+      if (payload.status) {
+        await syncLeadWorkflowStatusFromItinerary(itineraryId, payload.status, supabase);
+      }
       
       const updatedItin = data as ClientItinerary;
       setItineraries(prev => prev.map(i => i.id === itineraryId ? updatedItin : i));

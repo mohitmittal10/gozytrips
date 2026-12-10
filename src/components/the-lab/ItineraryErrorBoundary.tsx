@@ -1,7 +1,7 @@
 // Catches rendering errors for individual tabs to prevent nuking the whole view
 import React, { Component, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle } from "@/components/icons";
 
 interface Props {
   children: ReactNode;

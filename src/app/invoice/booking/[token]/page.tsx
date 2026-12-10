@@ -14,7 +14,7 @@ import {
     Phone,
     Mail,
     Train,
-} from "lucide-react";
+} from "@/components/icons";
 
 export const revalidate = 0;
 

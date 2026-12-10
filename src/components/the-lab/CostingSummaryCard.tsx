@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useCallback, useEffect } from "react";
-import { Users, Info, Printer, Copy, Check, FileText, RefreshCw } from "lucide-react";
+import { Users, Info, Printer, Copy, Check, FileText, RefreshCw } from "@/components/icons";
 import { type Currency } from "@/types/pricing";
 import { type TripFinancial } from "@/types/financial";
 import { buildInvoiceLineItems } from "@/services/financial";
@@ -415,7 +415,7 @@ export function CostingSummaryCard({
                 aria-label="Copy costing breakdown"
                 onClick={handleCopySummary}
                 title={isCopied ? "Copied!" : "Copy Summary Breakdown"}
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer border border-slate-200 dark:border-white/10 shrink-0"
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer shrink-0"
                 type="button"
               >
                 {isCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4 text-slate-400 dark:text-zinc-500" />}
@@ -442,7 +442,7 @@ export function CostingSummaryCard({
             {adultPax > 0 && (
               <div className="flex items-center justify-between py-1">
                 <div className="flex items-center gap-2.5 text-slate-700 dark:text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-zinc-300 shadow-2xs shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-zinc-300 shadow-2xs shrink-0">
                     <Users className="w-4 h-4" />
                   </div>
                   <div>
@@ -466,7 +466,7 @@ export function CostingSummaryCard({
             {childPax > 0 && (
               <div className="flex items-center justify-between py-1 border-t border-slate-200/60 dark:border-white/[0.06] mt-1 pt-1.5">
                 <div className="flex items-center gap-2.5 text-slate-700 dark:text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-amber-500 shadow-2xs shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 flex items-center justify-center text-amber-500 shadow-2xs shrink-0">
                     <Users className="w-4 h-4 text-amber-500" />
                   </div>
                   <div>
@@ -490,7 +490,7 @@ export function CostingSummaryCard({
             {infantPax > 0 && (
               <div className="flex items-center justify-between py-1 border-t border-slate-200/60 dark:border-white/[0.06] mt-1 pt-1.5">
                 <div className="flex items-center gap-2.5 text-slate-700 dark:text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-sky-500 shadow-2xs shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 flex items-center justify-center text-sky-500 shadow-2xs shrink-0">
                     <Users className="w-4 h-4 text-sky-500" />
                   </div>
                   <div>
@@ -621,9 +621,9 @@ export function CostingSummaryCard({
 
             <div className="flex items-center gap-2">
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="w-9 h-9 rounded-xl border-slate-300 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 cursor-pointer shadow-sm transition-all"
+                className="w-9 h-9 rounded-xl bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 cursor-pointer transition-all"
                 onClick={handleRefreshInvoice}
                 title="Refresh Invoice"
               >

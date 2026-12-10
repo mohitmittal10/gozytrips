@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTripFinances } from '@/lib/hooks/use-trip-finances';
 import { SavedItinerary } from './trip-card';
-import { Trash2, ExternalLink, Plus } from 'lucide-react';
+import { Trash2, ExternalLink, Plus } from "@/components/icons";
 import UniqueLoading from './ui/morph-loading';
 import { useToast } from '@/hooks/use-toast';
 import { createClient } from '@/lib/supabase/client';

@@ -10,7 +10,7 @@ import {
   Check,
   Star,
   ChevronRight,
-} from "lucide-react";
+} from "@/components/icons";
 import { Area, AreaChart, CartesianGrid } from "recharts";
 import {
   ChartConfig,

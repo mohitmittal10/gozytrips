@@ -7,7 +7,7 @@ import {
   Sparkles, Send, MessageCirclePlus, CheckCircle2,
   Clock, Wallet, Pencil, RefreshCw, ChevronDown, ChevronUp,
   Copy, Check
-} from "lucide-react";
+} from "@/components/icons";
 import UniqueLoading from "./ui/morph-loading";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";

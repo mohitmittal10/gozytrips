@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -50,6 +50,7 @@ export interface GlassCalendarProps extends Omit<React.HTMLAttributes<HTMLDivEle
   onDateSelect?: (date: Date) => void;
   className?: string;
   minDate?: Date;
+  maxDate?: Date;
   initialViewMode?: "monthly";
 }
 
@@ -70,7 +71,7 @@ const WEEKDAY_NAMES = ["S", "M", "T", "W", "T", "F", "S"];
 
 // --- MAIN COMPONENT ---
 export const GlassCalendar = React.forwardRef<HTMLDivElement, GlassCalendarProps>(
-  ({ className, selectedDate: propSelectedDate, onDateSelect, minDate, ...props }, ref) => {
+  ({ className, selectedDate: propSelectedDate, onDateSelect, minDate, maxDate, ...props }, ref) => {
     const getInitialMonth = () => {
       if (propSelectedDate) return propSelectedDate;
       if (minDate) return minDate;
@@ -120,10 +121,16 @@ export const GlassCalendar = React.forwardRef<HTMLDivElement, GlassCalendarProps
     }, [currentMonth, selectedDate, propSelectedDate]);
 
     const isDateDisabled = (date: Date) => {
-      if (!minDate) return false;
       const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-      const min = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()).getTime();
-      return d < min;
+      if (minDate) {
+        const min = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()).getTime();
+        if (d < min) return true;
+      }
+      if (maxDate) {
+        const max = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()).getTime();
+        if (d > max) return true;
+      }
+      return false;
     };
 
     const handleDateClick = (date: Date) => {
@@ -142,12 +149,21 @@ export const GlassCalendar = React.forwardRef<HTMLDivElement, GlassCalendarProps
       return lastDayTime < minDateTime;
     }, [currentMonth, minDate]);
 
+    const isNextDisabled = React.useMemo(() => {
+      if (!maxDate) return false;
+      const nextMonth = addMonths(currentMonth, 1);
+      const firstDayOfNextMonth = new Date(nextMonth.getFullYear(), nextMonth.getMonth(), 1).getTime();
+      const maxDateTime = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()).getTime();
+      return firstDayOfNextMonth > maxDateTime;
+    }, [currentMonth, maxDate]);
+
     const handlePrev = () => {
       if (isPrevDisabled) return;
       setCurrentMonth((prev) => subMonths(prev, 1));
     };
 
     const handleNext = () => {
+      if (isNextDisabled) return;
       setCurrentMonth((prev) => addMonths(prev, 1));
     };
 
@@ -191,7 +207,8 @@ export const GlassCalendar = React.forwardRef<HTMLDivElement, GlassCalendarProps
             <button
               type="button"
               onClick={handleNext}
-              className="p-1.5 rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              disabled={isNextDisabled}
+              className="p-1.5 rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
               aria-label="Next Month"
             >
               <ChevronRight className="h-4 w-4" />

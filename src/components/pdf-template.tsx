@@ -16,6 +16,8 @@ import { CorporateTheme } from './pdf/themes/corporate-theme';
 import { DesertTheme, DesertFooter } from './pdf/themes/desert-theme';
 import { TropicalTheme } from './pdf/themes/tropical-theme';
 import { LuxuryTheme } from './pdf/themes/luxury-theme';
+import { MagazineTheme } from './pdf/themes/magazine-theme';
+import { JournalTheme } from './pdf/themes/journal-theme';
 import { defaultPricingConfig } from '@/types/pricing';
 import { filterCompleteEntriesForExport } from '@/lib/validation/logistics-validation';
 
@@ -105,6 +107,12 @@ export const PdfTemplate = ({ itinerary, title, clientName, userProfile, agencyS
             break;
         case 'luxury':
             ThemeComponent = <LuxuryTheme {...themeProps} />;
+            break;
+        case 'magazine':
+            ThemeComponent = <MagazineTheme {...themeProps} />;
+            break;
+        case 'journal':
+            ThemeComponent = <JournalTheme {...themeProps} />;
             break;
         case 'classic':
         default:

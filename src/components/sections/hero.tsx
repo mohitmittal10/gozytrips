@@ -17,7 +17,7 @@ import {
   Mail,
   CreditCard,
   Sparkles
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RippleButton } from "@/components/ui/multi-type-ripple-buttons";
@@ -419,7 +419,7 @@ const Hero = () => {
                         <div className="relative z-10 h-full flex flex-col justify-between">
                             <div>
                                 <div className="flex items-center gap-2 mb-6">
-                                    <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center overflow-hidden">
+                                    <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center overflow-hidden">
                                         <AnimatedLogo isLoading={true} size="sm" className="text-indigo-400 scale-[0.7]" />
                                     </div>
                                     <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Synthesis Engine</span>

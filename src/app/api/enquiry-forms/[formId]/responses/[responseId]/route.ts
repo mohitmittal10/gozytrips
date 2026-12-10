@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateItineraryStatus } from "@/services/itinerary/ItineraryService";
+import {
+  itineraryToLeadWorkflowStatus,
+  leadWorkflowToItineraryStatus,
+} from "@/services/itinerary/status-taxonomy";
+import { sanitizeText } from "@/lib/security/input-sanitizer";
 
 // GET /api/enquiry-forms/[formId]/responses/[responseId]
 // Used by the client dashboard to fetch their own submission data
@@ -76,22 +81,81 @@ export async function PATCH(
     const body = await request.json();
     const updates: Record<string, any> = {};
 
+    if (body.status !== undefined) {
+      const allowedStatus = ["pending", "viewed", "converted", "archived"];
+      if (!allowedStatus.includes(body.status)) {
+        return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+      }
+      updates.status = body.status;
+      if (body.status === "viewed") {
+        updates.viewed_at = new Date().toISOString();
+      }
+    }
     if (body.agent_note !== undefined) {
-      updates.agent_note = body.agent_note || null;
+      updates.agent_note = body.agent_note ? sanitizeText(String(body.agent_note), 2000) : null;
       updates.agent_note_updated_at = new Date().toISOString();
     }
     if (body.itinerary_share_url !== undefined) {
-      updates.itinerary_share_url = body.itinerary_share_url || null;
+      const rawUrl = body.itinerary_share_url ? String(body.itinerary_share_url).trim() : "";
+      if (rawUrl && !/^(\/|https?:\/\/)/i.test(rawUrl)) {
+        return NextResponse.json({ error: "Share URL must start with http://, https://, or /" }, { status: 400 });
+      }
+      updates.itinerary_share_url = rawUrl || null;
     }
     if (body.workflow_status !== undefined) {
-      const allowed = ["submitted", "under_review", "itinerary_ready", "booked"];
-      if (!allowed.includes(body.workflow_status)) {
+      const normalizedWf = itineraryToLeadWorkflowStatus(String(body.workflow_status));
+      const allowed = [
+        "submitted",
+        "under_review",
+        "itinerary_ready",
+        "booked",
+        "rejected",
+        "completed",
+      ];
+      if (!normalizedWf || !allowed.includes(normalizedWf)) {
         return NextResponse.json({ error: "Invalid workflow_status" }, { status: 400 });
       }
-      updates.workflow_status = body.workflow_status;
+      updates.workflow_status = normalizedWf;
     }
-    // Agent can manually link a Lab itinerary (or update the link)
+
+    const admin = createAdminClient();
+    let linkedItineraryToSync: { id: string; status: string | null; client_id: string | null } | null = null;
+    let existingResponseMeta: { client_id: string | null; workflow_status: string | null } | null = null;
+
     if (body.converted_itinerary_id !== undefined) {
+      const { data: respRow } = await (admin as any)
+        .from("client_enquiry_responses")
+        .select("client_id, workflow_status")
+        .eq("id", responseId)
+        .eq("form_id", formId)
+        .maybeSingle();
+      existingResponseMeta = respRow || null;
+
+      if (body.converted_itinerary_id) {
+        const { data: ownedItin } = await supabase
+          .from("itineraries")
+          .select("id, status, client_id")
+          .eq("id", body.converted_itinerary_id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (!ownedItin) {
+          return NextResponse.json({ error: "Itinerary not found" }, { status: 404 });
+        }
+        linkedItineraryToSync = ownedItin;
+
+        // If linking an existing itinerary without explicitly overriding workflow_status,
+        // keep both sides aligned immediately.
+        if (updates.workflow_status === undefined) {
+          const itinStatus = (ownedItin.status || "draft").toLowerCase();
+          if (itinStatus !== "draft") {
+            const mappedWf = itineraryToLeadWorkflowStatus(itinStatus);
+            if (mappedWf) updates.workflow_status = mappedWf;
+          } else if (existingResponseMeta?.workflow_status && existingResponseMeta.workflow_status !== "submitted") {
+            // Preserve progressed lead stage and sync it down to the draft itinerary below
+            updates.workflow_status = existingResponseMeta.workflow_status;
+          }
+        }
+      }
       updates.converted_itinerary_id = body.converted_itinerary_id || null;
     }
     // Agent explicitly pushes itinerary to client dashboard
@@ -106,7 +170,19 @@ export async function PATCH(
       return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    // Backfill itineraries.client_id when linking a client-less itinerary from Leads
+    if (
+      linkedItineraryToSync &&
+      !linkedItineraryToSync.client_id &&
+      existingResponseMeta?.client_id
+    ) {
+      await (admin as any)
+        .from("itineraries")
+        .update({ client_id: existingResponseMeta.client_id })
+        .eq("id", linkedItineraryToSync.id)
+        .eq("user_id", user.id);
+    }
+
     const { data: updated, error: updateError } = await (admin as any)
       .from("client_enquiry_responses")
       .update(updates)
@@ -116,15 +192,18 @@ export async function PATCH(
       .single();
 
     if (updateError || !updated) {
+      if (updateError?.code === "23514") {
+        return NextResponse.json(
+          { error: "Database workflow_status constraint needs migration for Rejected/Completed." },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: "Update failed" }, { status: 500 });
     }
 
     // Synchronize status back to itineraries table if converted_itinerary_id exists
     if (updated.converted_itinerary_id && updates.workflow_status) {
-      let itineraryStatus = "draft";
-      if (updates.workflow_status === "under_review") itineraryStatus = "proposed";
-      else if (updates.workflow_status === "itinerary_ready") itineraryStatus = "sent";
-      else if (updates.workflow_status === "booked") itineraryStatus = "booked";
+      const itineraryStatus = leadWorkflowToItineraryStatus(updates.workflow_status);
 
       try {
         await updateItineraryStatus(updated.converted_itinerary_id, itineraryStatus, admin as any, user.id);

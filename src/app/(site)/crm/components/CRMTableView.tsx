@@ -3,7 +3,7 @@ import {
     Search, RefreshCw, ListFilter, Download, Columns3, 
     ArrowRight, Clock, Compass, ChevronLeft, ChevronRight, 
     Save, X, Users, List, LayoutGrid 
-} from "lucide-react";
+} from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions } from "@/services/itinerary";
 
 interface CRMTableViewProps {
     activeTab: 'dashboard' | 'clients' | 'trips' | 'bookings' | 'timeline' | 'finance' | 'settings' | 'archive' | 'enquiry' | 'edit-itinerary' | 'data-import';
@@ -116,18 +117,9 @@ export const CRMTableView = (props: CRMTableViewProps) => {
                             <SelectValue placeholder="Set Status..." />
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-[#1a1a2e] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
-                            {itineraryStatuses.length > 0 ? (
-                                itineraryStatuses.map(opt => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                ))
-                            ) : (
-                                <>
-                                    <SelectItem value="draft">Draft</SelectItem>
-                                    <SelectItem value="proposed">Proposed</SelectItem>
-                                    <SelectItem value="sent">Sent</SelectItem>
-                                    <SelectItem value="booked">Booked</SelectItem>
-                                </>
-                            )}
+                            {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
                         </SelectContent>
                     </Select>
                     <Button variant="outline" size="sm" className="h-8 border-slate-300 dark:border-white/10 bg-white/70 dark:bg-transparent text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10 text-xs font-medium" onClick={handleExportCSV}>

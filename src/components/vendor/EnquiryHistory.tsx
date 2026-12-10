@@ -4,7 +4,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { History, Trash2 } from "lucide-react";
+import { History, Trash2 } from "@/components/icons";
 import { VendorEnquiry } from "@/types/vendor-enquiry";
 import UniqueLoading from "../ui/morph-loading";
 
@@ -92,8 +92,8 @@ export function EnquiryHistory({ enquiries, isLoading, onLoad, onDelete }: Enqui
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
-                    className="h-8 w-8 p-0 border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                    variant="ghost"
+                    className="h-8 w-8 p-0 text-slate-600 dark:text-zinc-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                     onClick={() => onDelete(enq.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

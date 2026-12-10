@@ -1,12 +1,23 @@
-import React from 'react';
+"use client";
+
+import React, { useState, useEffect } from 'react';
 import type { ThemeProps } from './classic-theme';
 import { DEFAULT_CURRENCY } from '@/types/pricing';
 import { formatCurrency } from '@/lib/utils/currency';
-import { getTotalBudget, getCoverImage, getDayImage, formatTitleCase, formatDate, resolveAboutPlace, renderFormattedText } from '../utils';
+import { getTotalBudget, getCoverImage, getDayImage, formatTitleCase, formatDate, resolveAboutPlace, renderFormattedText, renderActivityText } from '../utils';
 import { PdfDaywiseIndex } from '../pages';
-import { groupHotelsByName, formatHotelStays } from '../shared-blocks';
+import { groupHotelsByName, extractHotelImageUrls, getTotalHotelNights, type GroupedHotel } from '../shared-blocks';
 import { calcPricingFromBaseCost, calcItemClientPrice } from '@/services/financial';
-import { PdfHotelIcon, PdfFlightIcon, PdfCabIcon, PdfBusIcon, PdfPhoneIcon, PdfMailIcon, PdfGlobeIcon, PdfUserIcon, PdfCalendarIcon, PdfPinIcon, PdfCheckIcon, PdfCrossIcon } from '../pdf-icons';
+import {
+    StitchIcon,
+    getValidDayNumbers,
+    formatDaySpan,
+    formatStayChipLabel,
+    calculateDuration,
+    parseAirportDisplay,
+} from '../logistics-helpers';
+import { AgencyLogoPlaque } from '../agency-brand';
+import { resolveAgencyBankDetails, PdfBankPaymentCards } from '../bank-details';
 
 const parseList = (text?: any): string[] => {
     if (!text) return [];
@@ -49,7 +60,14 @@ const getAgencyDetails = (agent: ThemeProps["agent"]) => {
 const getAgencyNarrative = (agent: ThemeProps["agent"]) =>
     agent.agentBio || "Available to curate, confirm, and coordinate every element of your journey.";
 
-export const DesertFooter = ({ agent, agencySettings, clientName }: { agent: ThemeProps["agent"], agencySettings?: any, clientName?: string }) => (
+export const DesertFooter = ({ agent, agencySettings, clientName, itinerary }: { agent: ThemeProps["agent"], agencySettings?: any, clientName?: string, itinerary?: ThemeProps["itinerary"] }) => {
+    const bankDetailsObj = resolveAgencyBankDetails({
+        agencySettings,
+        agent,
+        itinerary,
+        companyName: agent.companyName,
+    });
+    return (
     <section
         data-pdf-section="footer"
         style={{
@@ -74,6 +92,20 @@ export const DesertFooter = ({ agent, agencySettings, clientName }: { agent: The
                 position: "relative",
                 overflow: "hidden"
             }}>
+                {(agent.logoUrl || agent.companyName) && (
+                    <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
+                        <AgencyLogoPlaque
+                            theme="desert"
+                            logoUrl={agent.logoUrl}
+                            companyName={agent.companyName}
+                            accentColor={agent.primaryColor}
+                            maxHeight={42}
+                            maxWidth={140}
+                            monogramSize={36}
+                            padding="8px 14px"
+                        />
+                    </div>
+                )}
                 <h2 style={{ margin: "0 0 12px 0", fontSize: "32px", color: "#ffffff", fontWeight: 500, letterSpacing: "-0.5px" }}>
                      {agent.companyName}
                 </h2>
@@ -85,17 +117,17 @@ export const DesertFooter = ({ agent, agencySettings, clientName }: { agent: The
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "16px", marginBottom: "36px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
                     {agent.agentPhone && (
                         <div style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: "999px", padding: "10px 22px", fontSize: "14px", fontWeight: 600, color: "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
-                            <PdfPhoneIcon size={14} color="#ffffff" /> <span>{agent.agentPhone}</span>
+                            <StitchIcon name="phone" size={14} color="#ffffff" /> <span>{agent.agentPhone}</span>
                         </div>
                     )}
                     {agent.agentEmail && (
                         <div style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: "999px", padding: "10px 22px", fontSize: "14px", fontWeight: 600, color: "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
-                            <PdfMailIcon size={14} color="#ffffff" /> <span>{agent.agentEmail}</span>
+                            <StitchIcon name="mail" size={14} color="#ffffff" /> <span>{agent.agentEmail}</span>
                         </div>
                     )}
                     {agent.agentWebsite && (
                         <div style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: "999px", padding: "10px 22px", fontSize: "14px", fontWeight: 600, color: "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
-                            <PdfGlobeIcon size={14} color="#ffffff" /> <span>{agent.agentWebsite}</span>
+                            <StitchIcon name="language" size={14} color="#ffffff" /> <span>{agent.agentWebsite}</span>
                         </div>
                     )}
                 </div>
@@ -104,32 +136,25 @@ export const DesertFooter = ({ agent, agencySettings, clientName }: { agent: The
                     Curated by {agent.agentName}
                 </div>
                 
-                {(agencySettings?.bankAccountNumber || agencySettings?.gstNumber || agencySettings?.upiId) && (
-                    <div style={{ marginTop: "36px", paddingTop: "36px", borderTop: "1px solid rgba(255,255,255,0.12)", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "24px", textAlign: "left", color: "#ffffff", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                        {agencySettings?.bankAccountNumber && (
-                            <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: "16px", padding: "18px 20px", border: "1px solid rgba(255,255,255,0.08)" }}>
-                                <p style={{ margin: "0 0 8px 0", fontSize: "10px", textTransform: "uppercase", letterSpacing: "2px", color: "#ea580c", fontWeight: 800 }}>Bank Account</p>
-                                <p style={{ margin: "0 0 4px 0", fontSize: "14px", fontWeight: 700 }}>{agencySettings?.bankName || 'Bank Details'}</p>
-                                <p style={{ margin: "0 0 2px 0", fontSize: "12px", color: "rgba(255,255,255,0.8)" }}>ACC: <span style={{ fontWeight: 600 }}>{agencySettings?.bankAccountNumber}</span></p>
-                                {agencySettings?.bankIfscCode && (
-                                    <p style={{ margin: 0, fontSize: "12px", color: "rgba(255,255,255,0.8)" }}>IFSC: <span style={{ fontWeight: 600 }}>{agencySettings?.bankIfscCode}</span></p>
-                                )}
-                            </div>
-                        )}
-                        {agencySettings?.gstNumber && (
-                            <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: "16px", padding: "18px 20px", border: "1px solid rgba(255,255,255,0.08)" }}>
-                                <p style={{ margin: "0 0 8px 0", fontSize: "10px", textTransform: "uppercase", letterSpacing: "2px", color: "#ea580c", fontWeight: 800 }}>Tax Information</p>
-                                <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "rgba(255,255,255,0.7)" }}>GST Number:</p>
-                                <p style={{ margin: 0, fontSize: "13px", fontWeight: 700 }}>{agencySettings?.gstNumber}</p>
-                            </div>
-                        )}
-                        {agencySettings?.upiId && (
-                            <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: "16px", padding: "18px 20px", border: "1px solid rgba(255,255,255,0.08)" }}>
-                                <p style={{ margin: "0 0 8px 0", fontSize: "10px", textTransform: "uppercase", letterSpacing: "2px", color: "#ea580c", fontWeight: 800 }}>UPI Payment</p>
-                                <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "rgba(255,255,255,0.7)" }}>Pay directly to:</p>
-                                <p style={{ margin: 0, fontSize: "13px", fontWeight: 700 }}>{agencySettings?.upiId}</p>
-                            </div>
-                        )}
+                {bankDetailsObj.hasBankData && (
+                    <div style={{ marginTop: "36px", paddingTop: "36px", borderTop: "1px solid rgba(255,255,255,0.12)", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
+                        <PdfBankPaymentCards
+                            details={bankDetailsObj}
+                            config={{
+                                cardStyle: {
+                                    background: "rgba(0,0,0,0.22)",
+                                    borderRadius: "16px",
+                                    padding: "18px 20px",
+                                    border: "1px solid rgba(255,255,255,0.1)",
+                                },
+                                eyebrowColor: "#fb923c",
+                                labelColor: "rgba(254, 215, 170, 0.7)",
+                                valueColor: "#ffffff",
+                                dividerColor: "rgba(255,255,255,0.12)",
+                                showIcons: true,
+                                companyName: agent.companyName,
+                            }}
+                        />
                     </div>
                 )}
                 
@@ -139,7 +164,8 @@ export const DesertFooter = ({ agent, agencySettings, clientName }: { agent: The
             </div>
         </div>
     </section>
-);
+    );
+};
 
 export const DesertTheme = ({
     itinerary, title, clientName, agencySettings, agent, hotels = [], flights = [], cabs = [], buses = [], pricing, baseCost = 0, finalTotal = 0, showTimestamps = true, inclusions, exclusions, termsAndConditions, cancellationPolicy, paymentMethods, daySummaries, aboutPlace, isHtmlEditor = false
@@ -165,6 +191,50 @@ export const DesertTheme = ({
     const paymentMethodsList = parseList(paymentMethods);
     const cancellationPolicyList = parseList(cancellationPolicy);
     const termsAndConditionsList = parseList(termsAndConditions);
+
+    const groupedHotels = groupHotelsByName(hotels);
+    const totalDays = Array.isArray(itinerary.itinerary) ? itinerary.itinerary.length : 0;
+    const totalHotelNights = getTotalHotelNights(groupedHotels);
+    const hasHotels = groupedHotels.length > 0;
+    const hasTransit = flights.length > 0 || cabs.length > 0 || buses.length > 0;
+
+    const directFlightsCount = flights.filter((f) => f.flightType !== 'connecting' && !f.connectingDepartureAirport).length;
+    const connectingFlightsCount = flights.length - directFlightsCount;
+    const flightSummaryText = flights.length === 0
+        ? ''
+        : connectingFlightsCount === 0
+            ? `${flights.length} Direct ${flights.length === 1 ? 'Flight' : 'Flights'}`
+            : directFlightsCount === 0
+                ? `${flights.length} Connecting ${flights.length === 1 ? 'Flight' : 'Flights'}`
+                : `${flights.length} Flights (${directFlightsCount} Direct • ${connectingFlightsCount} Connecting)`;
+
+    const groundSummaryParts: string[] = [];
+    if (cabs.length > 0) groundSummaryParts.push(`${cabs.length} ${cabs.length === 1 ? 'Cab' : 'Cabs'}`);
+    if (buses.length > 0) groundSummaryParts.push(`${buses.length} ${buses.length === 1 ? 'Coach' : 'Coaches'}`);
+    const groundSummaryText = groundSummaryParts.join(' • ');
+
+    const f0Origin = flights.length > 0 ? parseAirportDisplay(flights[0]?.departureAirport).code : '';
+    const f0Dest = flights.length > 0 ? parseAirportDisplay(flights[0]?.arrivalAirport).code : '';
+    const lastDest = flights.length > 0
+        ? parseAirportDisplay(flights[flights.length - 1]?.connectingArrivalAirport || flights[flights.length - 1]?.arrivalAirport).code
+        : '';
+    const corridorLabel = flights.length > 1 && f0Origin && f0Dest && f0Origin === lastDest && f0Origin !== f0Dest
+        ? `${f0Origin} ⇄ ${f0Dest}`
+        : (f0Origin && f0Dest && f0Origin !== f0Dest ? `${f0Origin} → ${f0Dest}` : '');
+
+    const kpiCount = (hasHotels ? 1 : 0) + (flights.length > 0 ? 1 : 0) + (groundSummaryText ? 1 : 0);
+
+    const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+    useEffect(() => {
+        if (!lightbox) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLightbox(null);
+            if (e.key === 'ArrowRight') setLightbox((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null);
+            if (e.key === 'ArrowLeft') setLightbox((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [lightbox]);
 
     return (
         <div className="desert-wrap" style={{ fontFamily: "'Noto Serif', 'Georgia', serif", backgroundColor: "#fdfcfb", color: "#131314", width: "100%", margin: 0, padding: 0 }}>
@@ -221,22 +291,267 @@ export const DesertTheme = ({
                 .desert-wrap .payment-table th:nth-child(2) { width: 20%; }
                 .desert-wrap .payment-table th:nth-child(3) { width: 20%; }
                 .desert-wrap .payment-table th:nth-child(4) { width: 20%; }
+
+                /* Stitch Desert Sandstone PDF Logistics Styling */
+                .desert-wrap .desert-label {
+                    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+                    font-size: 10px;
+                    font-weight: 600;
+                    letter-spacing: 2.5px;
+                    text-transform: uppercase;
+                }
+                .desert-wrap .desert-mono {
+                    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-mono), monospace;
+                    font-variant-numeric: tabular-nums;
+                }
+                .desert-wrap .desert-card {
+                    background: #ffffff;
+                    border: 1px solid #f3e8d8;
+                    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+                    border-radius: 16px;
+                }
+                .desert-wrap .desert-feature {
+                    background: #ffffff;
+                    border: 1px solid #f3e8d8;
+                    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+                    border-radius: 22px;
+                }
+                .desert-wrap .desert-hero-arch {
+                    background: #433429;
+                    color: #fdf8f0;
+                    border-radius: 22px;
+                    padding: 28px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 20px;
+                    box-shadow: 0 10px 30px rgba(67, 52, 41, 0.12);
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                }
+                .desert-wrap .desert-hero-kpi-grid {
+                    padding-top: 16px;
+                    border-top: 1px solid rgba(180, 139, 99, 0.3);
+                    display: grid;
+                    gap: 12px;
+                }
+                .desert-wrap .desert-hero-kpi-card {
+                    border-radius: 12px;
+                    background: rgba(255, 255, 255, 0.05);
+                    padding: 10px 16px;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    min-width: 0;
+                }
+                .desert-wrap .desert-stays-band {
+                    background: #fcfaf7;
+                    border: 1px solid #f3e8d8;
+                    border-radius: 22px;
+                    padding: 24px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 20px;
+                }
+                .desert-wrap .desert-secondary-grid {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 16px;
+                    align-items: stretch;
+                }
+                .desert-wrap .desert-bento-grid {
+                    position: relative;
+                    display: grid;
+                    overflow: hidden;
+                    background: #f3e8d8;
+                }
+                .desert-wrap .desert-bento-grid.is-featured {
+                    height: 208px;
+                    border-radius: 14px;
+                    gap: 8px;
+                }
+                .desert-wrap .desert-bento-grid.is-secondary {
+                    height: 160px;
+                    border-radius: 12px;
+                    gap: 6px;
+                }
+                .desert-wrap .desert-bento-grid.bento-1 {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: 1fr;
+                }
+                .desert-wrap .desert-bento-grid.bento-2 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-rows: 1fr;
+                }
+                .desert-wrap .desert-bento-grid.bento-3 {
+                    grid-template-columns: repeat(12, minmax(0, 1fr));
+                    grid-template-rows: repeat(2, minmax(0, 1fr));
+                }
+                .desert-wrap .desert-bento-cell {
+                    position: relative;
+                    overflow: hidden;
+                    width: 100%;
+                    height: 100%;
+                    min-width: 0;
+                    min-height: 0;
+                }
+                .desert-wrap .desert-bento-cell.span-7-2 {
+                    grid-column: span 7 / span 7;
+                    grid-row: span 2 / span 2;
+                }
+                .desert-wrap .desert-bento-cell.span-5-1 {
+                    grid-column: span 5 / span 5;
+                    grid-row: span 1 / span 1;
+                }
+                .desert-wrap .desert-bento-cell.span-2-1 {
+                    grid-column: span 2 / span 2;
+                }
+                .desert-wrap .desert-bento-btn {
+                    border: 0;
+                    padding: 0;
+                    background: transparent;
+                    cursor: pointer;
+                    display: block;
+                }
+                .desert-wrap .desert-bento-cell img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                }
+                .desert-wrap .desert-stay-chip {
+                    padding: 4px 12px;
+                    border-radius: 9999px;
+                    background: #fff7ed;
+                    border: 1px solid #ffedd5;
+                    color: #c2410c;
+                    line-height: 1.4;
+                }
+                .desert-wrap .desert-photo-pill {
+                    position: absolute;
+                    bottom: 10px;
+                    right: 10px;
+                    padding: 4px 10px;
+                    border-radius: 9999px;
+                    background: rgba(67, 52, 41, 0.85);
+                    color: #ffffff;
+                    line-height: 1.4;
+                    pointer-events: none;
+                }
+                .desert-wrap .desert-transit-grid {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 16px;
+                    align-items: stretch;
+                }
+                .desert-wrap .desert-transit-grid.is-single {
+                    grid-template-columns: 1fr;
+                }
+                .desert-wrap .desert-transit-item-span-2 {
+                    grid-column: span 2 / span 2;
+                }
+                .desert-wrap .desert-flight-route-box {
+                    background: #fcfaf7;
+                    border: 1px solid #f3e8d8;
+                    border-radius: 12px;
+                    padding: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .desert-wrap .desert-flight-footer {
+                    background: #fff7ed;
+                    border-top: 1px dashed #efe5d8;
+                    padding: 10px 16px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                }
+                .desert-wrap .desert-ground-card {
+                    background: #fdf8f0;
+                    border: 1px solid #f5e6d3;
+                    border-radius: 16px;
+                    padding: 16px;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    gap: 10px;
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                }
+                .desert-wrap .desert-lightbox {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 9999;
+                    background: rgba(42, 30, 22, 0.92);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 24px;
+                }
+                .desert-wrap .desert-lightbox-inner {
+                    position: relative;
+                    max-width: 960px;
+                    width: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 12px;
+                    align-items: center;
+                }
+                .desert-wrap .desert-lightbox-img {
+                    max-width: 100%;
+                    max-height: 78vh;
+                    object-fit: contain;
+                    border-radius: 14px;
+                    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+                }
+                .desert-wrap .desert-lightbox-bar {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    width: 100%;
+                    color: #fdf8f0;
+                    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+                    font-size: 13px;
+                }
+                .desert-wrap .desert-lightbox-btn {
+                    background: rgba(255, 255, 255, 0.12);
+                    border: 1px solid rgba(255, 255, 255, 0.22);
+                    color: #ffffff;
+                    border-radius: 8px;
+                    padding: 6px 12px;
+                    cursor: pointer;
+                    font-size: 12px;
+                    font-weight: 600;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                }
                 `}
             </style>
             <section data-pdf-section="cover" style={{ ...PAGE_STYLE, background: "#fdfcfb", margin: 0, padding: 0, marginTop: 0, paddingTop: 0 }}>
                 <div style={{ position: "relative", height: "620px", overflow: "hidden", margin: 0, padding: 0, marginTop: 0, paddingTop: 0 }}>
-                    <img src={getCoverImage(itinerary)} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} crossOrigin="anonymous" />
-                    <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)" }} />
-                    {/* Agency logo stamp — top right (logo only) */}
-                    <div style={{ position: "absolute", top: "32px", right: "64px", zIndex: 10, display: "flex", alignItems: "center", background: "rgba(255,255,255,0.92)", backdropFilter: "blur(8px)", borderRadius: "12px", padding: "10px 16px", boxShadow: "0 8px 32px rgba(0,0,0,0.18)" }}>
-                        {agent.logoUrl ? (
-                            <img src={agent.logoUrl} alt={agent.companyName} crossOrigin="anonymous" style={{ maxHeight: "44px", maxWidth: "140px", objectFit: "contain", display: "block" }} />
-                        ) : (
-                            <div style={{ padding: "4px 8px", color: "#111827", fontWeight: 800, fontSize: "14px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", textTransform: "uppercase" }}>
-                                {agent.companyName}
-                            </div>
-                        )}
-                    </div>
+                    {getCoverImage(itinerary) ? (
+                        <img src={getCoverImage(itinerary)} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} crossOrigin="anonymous" />
+                    ) : null}
+                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(42,30,22,0.55) 0%, rgba(0,0,0,0.22) 45%, rgba(28,18,12,0.72) 100%)" }} />
+                    {/* Agency brand stamp — top right */}
+                    {(agent.logoUrl || agent.companyName) && (
+                        <div style={{ position: "absolute", top: "32px", right: "64px", zIndex: 10 }}>
+                            <AgencyLogoPlaque
+                                theme="desert"
+                                logoUrl={agent.logoUrl}
+                                companyName={agent.companyName}
+                                accentColor={agent.primaryColor}
+                                showName={Boolean(agent.companyName)}
+                                maxHeight={38}
+                                maxWidth={128}
+                                monogramSize={30}
+                                padding="8px 14px"
+                            />
+                        </div>
+                    )}
                     <div style={{ position: "absolute", left: "64px", right: "64px", bottom: "72px", color: "#ffffff" }}>
                         <h1 data-field="itinerary.title" style={{ margin: "0 0 24px 0", fontSize: "64px", lineHeight: "0.98", fontWeight: 500, letterSpacing: "-0.8px" }}>
                             {title}
@@ -250,10 +565,10 @@ export const DesertTheme = ({
                 <div data-pdf-section="quick-stats" style={{ background: "#ffffff", borderBottom: "1px solid #f3f4f6", padding: "42px 64px" }}>
                     <div style={{ display: "flex", gap: "20px" }}>
                         {[
-                            clientName ? { label: "Guest / Client", value: clientName, icon: <PdfUserIcon size={18} color="#ea580c" /> } : null,
-                            { label: "Duration", value: `${days} Days / ${nights}`, icon: <PdfCalendarIcon size={18} color="#ea580c" /> },
+                            clientName ? { label: "Guest / Client", value: clientName, icon: <StitchIcon name="person" size={18} color="#ea580c" /> } : null,
+                            { label: "Duration", value: `${days} Days / ${nights}`, icon: <StitchIcon name="calendar_today" size={18} color="#ea580c" /> },
                             { label: "Total Budget", value: totalBudget, icon: <span style={{ fontSize: "16px", fontWeight: 700 }}>₹</span> },
-                            { label: "Location", value: destination, icon: <PdfPinIcon size={18} color="#ea580c" /> },
+                            { label: "Location", value: destination, icon: <StitchIcon name="location_on" size={18} color="#ea580c" /> },
                         ].filter(Boolean).map((item: any, index) => (
                             <div key={index} style={{ flex: 1, display: "flex", alignItems: "center", gap: "14px" }}>
                                 <div style={{ width: "44px", height: "44px", borderRadius: "999px", background: "#fff7ed", border: "1px solid #ffedd5", display: "flex", alignItems: "center", justifyContent: "center", color: "#ea580c", fontSize: "16px", fontWeight: 700, flexShrink: 0 }}>
@@ -275,12 +590,27 @@ export const DesertTheme = ({
 
             <section data-pdf-section="agency-details" style={{ ...PAGE_STYLE, background: "#ffffff", padding: "88px 64px 72px 64px" }}>
                 <div style={{ maxWidth: "960px" }}>
-                    <p style={{ margin: "0 0 16px 0", fontSize: "11px", textTransform: "uppercase", letterSpacing: "3px", color: "#fb923c", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                        Your Travel Agency
-                    </p>
-                    <h2 data-field="agency.companyName" style={{ margin: "0 0 28px 0", fontSize: "52px", lineHeight: "1.08", color: "#111827", fontWeight: 500 }}>
-                        {agent.companyName}
-                    </h2>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "24px", flexWrap: "wrap", marginBottom: "28px" }}>
+                        <div>
+                            <p style={{ margin: "0 0 12px 0", fontSize: "11px", textTransform: "uppercase", letterSpacing: "3px", color: "#fb923c", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
+                                Your Travel Agency
+                            </p>
+                            <h2 data-field="agency.companyName" style={{ margin: 0, fontSize: "52px", lineHeight: "1.08", color: "#111827", fontWeight: 500 }}>
+                                {agent.companyName}
+                            </h2>
+                        </div>
+                        {agent.logoUrl && (
+                            <AgencyLogoPlaque
+                                theme="desert"
+                                logoUrl={agent.logoUrl}
+                                companyName={agent.companyName}
+                                accentColor={agent.primaryColor}
+                                maxHeight={50}
+                                maxWidth={160}
+                                padding="10px 16px"
+                            />
+                        )}
+                    </div>
                     <p style={{ margin: "0 0 28px 0", fontSize: "17px", lineHeight: "1.9", color: "#6b7280", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
                         {getAgencyNarrative(agent)}
                     </p>
@@ -365,7 +695,7 @@ export const DesertTheme = ({
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
                                 {(resolvedAbout.highlights || []).map((hl: string, i: number) => (
                                     <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: "16px" }}>
-                                        <div style={{ flexShrink: 0, width: "32px", height: "32px", borderRadius: "50%", background: "#f3e8d8", display: "flex", alignItems: "center", justifyContent: "center", color: "#b48b63", fontSize: "12px", marginTop: "4px" }}>✦</div>
+                                        <div style={{ flexShrink: 0, width: "32px", height: "32px", borderRadius: "50%", background: "#f3e8d8", display: "flex", alignItems: "center", justifyContent: "center", color: "#b48b63", fontSize: "12px", marginTop: "4px" }}><StitchIcon name="auto_awesome" size={15} color="#b48b63" /></div>
                                         <span data-field={`aboutPlace.highlights[${i}]`} style={{ fontSize: "15px", color: "#1f2937", fontWeight: 500, lineHeight: "1.6", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>{renderFormattedText(hl)}</span>
                                     </div>
                                 ))}
@@ -400,35 +730,37 @@ export const DesertTheme = ({
                                 </div>
                             ) : null}
                             <div style={{ flex: 1 }}>
-                                <p style={{ margin: "0 0 8px 0", color: "#fb923c", fontSize: "14px", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    Day {index + 1}
-                                </p>
-                                <h3 data-field={`days[${index}].location`} style={{ margin: "0 0 8px 0", fontSize: "30px", color: "#1f2937", fontWeight: 500 }}>
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#433429", color: "#ffffff", padding: "4px 14px", borderRadius: "999px", fontSize: "11.5px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", marginBottom: "10px", boxShadow: "0 2px 8px rgba(67,52,41,0.18)" }}>
+                                    <span>Day {index + 1}</span>
+                                    <span style={{ opacity: 0.65 }}>•</span>
+                                    <span style={{ color: "#fed7aa" }}>{formatDate(day.date) || "Full Day"}</span>
+                                </div>
+                                <h3 data-field={`days[${index}].location`} style={{ margin: "0 0 10px 0", fontSize: "30px", color: "#1f2937", fontWeight: 500 }}>
                                     {formatTitleCase(day.areaFocus)}
                                 </h3>
                                 {((day as any).stayCity || (day as any).meals) && (
-                                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", margin: "0 0 10px 0", fontSize: "12px", fontWeight: 600, color: "#c2410c" }}>
-                                        {(day as any).stayCity && <span style={{ background: "rgba(194, 65, 12, 0.08)", padding: "2px 8px", borderRadius: "4px" }}>🏨 Stay: {(day as any).stayCity}</span>}
-                                        {(day as any).meals && <span style={{ background: "rgba(194, 65, 12, 0.08)", padding: "2px 8px", borderRadius: "4px" }}>🍽️ Meals: {(day as any).meals}</span>}
+                                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", margin: "0 0 14px 0", fontSize: "12px", fontWeight: 600, color: "#c2410c" }}>
+                                        {(day as any).stayCity && <span style={{ background: "rgba(194, 65, 12, 0.08)", padding: "2px 8px", borderRadius: "4px", display: "inline-flex", alignItems: "center", gap: "5px" }}><StitchIcon name="hotel" size={13} color="currentColor" /> Stay: {(day as any).stayCity}</span>}
+                                        {(day as any).meals && <span style={{ background: "rgba(194, 65, 12, 0.08)", padding: "2px 8px", borderRadius: "4px", display: "inline-flex", alignItems: "center", gap: "5px" }}><StitchIcon name="restaurant" size={13} color="currentColor" /> Meals: {(day as any).meals}</span>}
                                     </div>
                                 )}
-                                <p style={{ margin: "0 0 16px 0", fontSize: "13px", color: "#9ca3af", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    {day.timeline?.[0]?.time && day.timeline?.[day.timeline.length - 1]?.time
-                                        ? `${day.timeline[0].time} - ${day.timeline[day.timeline.length - 1].time}`
-                                        : formatDate(day.date) || "Full Day"}
-                                </p>
                                 <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "10px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    {day.timeline?.map((step, si) => (
+                                    {day.timeline?.map((step, si) => {
+                                        const showTime = showTimestamps !== false && Boolean(step.time);
+                                        return (
                                         <li key={si} style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-                                            <span style={{ flexShrink: 0, marginTop: "5px", width: "6px", height: "6px", borderRadius: "50%", background: "#fb923c", display: "inline-block" }} />
-                                            <div style={{ flex: 1, fontSize: "14px", lineHeight: "1.7", color: "#6b7280" }}>
-                                                {showTimestamps && step.time && (
-                                                    <span style={{ fontWeight: 700, color: "#fb923c", marginRight: "6px", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.05em" }}>{step.time}</span>
+                                            {!showTime && (
+                                                <span style={{ flexShrink: 0, marginTop: "7px", width: "6px", height: "6px", borderRadius: "50%", background: "#fb923c", display: "inline-block" }} />
+                                            )}
+                                            <div style={{ flex: 1, fontSize: "14px", lineHeight: "1.7", color: "#6b7280", display: showTime ? "flex" : "block", alignItems: showTime ? "flex-start" : undefined, gap: showTime ? "12px" : undefined }}>
+                                                {showTime && (
+                                                    <span style={{ fontWeight: 700, color: "#fb923c", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.05em", flexShrink: 0, minWidth: "74px", lineHeight: "1.9" }}>{step.time}</span>
                                                 )}
-                                                <div data-field={`days[${index}].activities[${si}]`}>{renderFormattedText(step.details)}</div>
+                                                <div data-field={`days[${index}].activities[${si}]`} style={{ flex: 1 }}>{renderActivityText(step.details)}</div>
                                             </div>
                                         </li>
-                                    )) || <li style={{ fontSize: "14px", color: "#6b7280" }}>{formatDate(day.date)}</li>}
+                                        );
+                                    }) || <li style={{ fontSize: "14px", color: "#6b7280" }}>{formatDate(day.date)}</li>}
                                 </ul>
                             </div>
                         </article>
@@ -436,104 +768,549 @@ export const DesertTheme = ({
                 </div>
             </section>
 
-            {/* Travel & Logistics */}
-            {(hotels.length > 0 || flights.length > 0 || cabs.length > 0 || buses.length > 0) && (
-                <section data-pdf-section="accommodations" style={{ padding: "88px 64px", background: "#fdfcfb" }}>
-                    <div style={{ textAlign: "center", marginBottom: "60px", pageBreakInside: "avoid", breakInside: "avoid" }}>
-                        <p style={{ margin: "0 0 16px 0", fontSize: "11px", textTransform: "uppercase", letterSpacing: "4px", color: "#b48b63", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>Logistics</p>
-                        <h2 style={{ margin: 0, fontSize: "40px", color: "#111827", fontWeight: 500 }}>Travel & Accommodations</h2>
-                    </div>
-                    
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "40px", maxWidth: "1000px", margin: "0 auto" }}>
-                        {groupHotelsByName(hotels).map((h, i) => {
-                            const validImages = h.imageUrls ? h.imageUrls.filter(url => url && url.trim().length > 0) : [];
-                            const hasPhoto = validImages.length > 0;
-                            return (
-                                <div key={`hotel-${i}`} style={{ display: "flex", gap: "20px", background: "#ffffff", border: "1px solid #f3e8d8", padding: "24px", borderRadius: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.03)", borderLeft: !hasPhoto ? `4px solid #b48b63` : undefined }}>
-                                    {hasPhoto ? (
-                                        <div style={{ flexShrink: 0 }}>
-                                            <img src={validImages[0]} alt={h.name} style={{ width: "100px", height: "100px", objectFit: "cover", borderRadius: "8px" }} crossOrigin="anonymous" />
+            {/* Travel & Logistics (Stitch Desert Sandstone PDF Design) */}
+            {(hasHotels || hasTransit) && (() => {
+                const useFeaturedLead = groupedHotels.length % 2 === 1;
+                const featuredHotel = useFeaturedLead ? groupedHotels[0] : null;
+                const gridHotels = useFeaturedLead ? groupedHotels.slice(1) : groupedHotels;
+
+                const renderBentoGallery = (h: GroupedHotel, isFeatured: boolean) => {
+                    const validImages = extractHotelImageUrls(h);
+                    const visibleImages = validImages.slice(0, 3);
+                    const photoCount = validImages.length;
+                    if (photoCount === 0) return null;
+
+                    const layoutClass = photoCount >= 3 ? 'bento-3' : photoCount === 2 ? 'bento-2' : 'bento-1';
+                    const stayChip = formatStayChipLabel(h.stays, h.nights);
+
+                    return (
+                        <div className={`desert-bento-grid ${isFeatured ? 'is-featured' : 'is-secondary'} ${layoutClass}`}>
+                            {visibleImages.map((src, imgIdx) => {
+                                const spanClass = photoCount >= 3
+                                    ? (imgIdx === 0 ? 'desert-bento-cell span-7-2' : 'desert-bento-cell span-5-1')
+                                    : photoCount === 2
+                                        ? (imgIdx === 0 ? 'desert-bento-cell span-2-1' : 'desert-bento-cell')
+                                        : 'desert-bento-cell';
+
+                                return isHtmlEditor ? (
+                                    <button
+                                        key={imgIdx}
+                                        type="button"
+                                        className={`${spanClass} desert-bento-btn`}
+                                        onClick={() => setLightbox({ images: validImages, index: imgIdx, title: h.name || '' })}
+                                        aria-label={`View ${h.name || 'stay'} photo ${imgIdx + 1}`}
+                                    >
+                                        <img src={src} alt={`${h.name || 'Stay'} view ${imgIdx + 1}`} crossOrigin="anonymous" />
+                                    </button>
+                                ) : (
+                                    <div key={imgIdx} className={spanClass}>
+                                        <img src={src} alt={`${h.name || 'Stay'} view ${imgIdx + 1}`} crossOrigin="anonymous" />
+                                    </div>
+                                );
+                            })}
+                            {stayChip && (
+                                <span
+                                    className="desert-label desert-stay-chip"
+                                    style={{
+                                        position: "absolute",
+                                        top: isFeatured ? "12px" : "10px",
+                                        left: isFeatured ? "12px" : "10px",
+                                        padding: isFeatured ? "4px 12px" : "3px 10px",
+                                        pointerEvents: "none",
+                                    }}
+                                >
+                                    {stayChip}
+                                </span>
+                            )}
+                            <span
+                                className="desert-label desert-photo-pill"
+                                style={{
+                                    bottom: isFeatured ? "12px" : "10px",
+                                    right: isFeatured ? "12px" : "10px",
+                                    padding: isFeatured ? "4px 12px" : "3px 10px",
+                                }}
+                            >
+                                {photoCount} {photoCount === 1 ? 'Photo' : 'Photos'}
+                            </span>
+                        </div>
+                    );
+                };
+
+                const renderDesertHotelCard = (h: GroupedHotel, idx: number, isFeatured: boolean) => {
+                    const validImages = extractHotelImageUrls(h);
+                    const hasPhotos = validImages.length > 0;
+                    const stayChip = formatStayChipLabel(h.stays, h.nights);
+                    const starsCount = typeof h.starRating === 'number' && h.starRating > 0
+                        ? Math.min(5, Math.round(h.starRating))
+                        : 0;
+
+                    const metaEntries = [
+                        h.checkIn ? { label: isFeatured ? 'Check-in' : 'In', value: h.checkIn, isRef: false } : null,
+                        h.checkOut ? { label: isFeatured ? 'Check-out' : 'Out', value: h.checkOut, isRef: false } : null,
+                        h.bookingRef ? { label: 'Ref', value: h.bookingRef, isRef: true } : null,
+                    ].filter(Boolean) as Array<{ label: string; value: string; isRef: boolean }>;
+
+                    return (
+                        <article
+                            key={`hotel-${h.id || idx}`}
+                            className={isFeatured ? 'desert-feature' : 'desert-card'}
+                            style={{
+                                padding: isFeatured ? '16px' : '14px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                gap: isFeatured ? '16px' : '14px',
+                                pageBreakInside: 'avoid',
+                                breakInside: 'avoid',
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: isFeatured ? '16px' : '12px' }}>
+                                {hasPhotos ? renderBentoGallery(h, isFeatured) : (stayChip ? (
+                                    <div>
+                                        <span className="desert-label desert-stay-chip" style={{ display: 'inline-block' }}>
+                                            {stayChip}
+                                        </span>
+                                    </div>
+                                ) : null)}
+
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: isFeatured ? 'row' : 'column',
+                                        alignItems: isFeatured ? 'center' : 'stretch',
+                                        justifyContent: 'space-between',
+                                        flexWrap: isFeatured ? 'wrap' : 'nowrap',
+                                        gap: '14px',
+                                        padding: '0 4px',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                                        {!hasPhotos && (
+                                            <div style={{ width: '38px', height: '38px', background: '#fdf8f0', border: '1px solid #f5e6d3', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <StitchIcon name="hotel" size={18} color="#b48b63" />
+                                            </div>
+                                        )}
+                                        <div style={{ minWidth: 0 }}>
+                                            {h.address && (
+                                                <span className="desert-label" style={{ display: 'block', color: '#b48b63' }}>
+                                                    {h.address}
+                                                </span>
+                                            )}
+                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap', marginTop: h.address ? '2px' : '0' }}>
+                                                {h.name && (
+                                                    <h4 style={{ margin: 0, fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: isFeatured ? '20px' : '17px', lineHeight: 1.3, color: '#111827' }}>
+                                                        {h.name}
+                                                    </h4>
+                                                )}
+                                                {starsCount > 0 && (
+                                                    <span style={{ fontSize: '12px', color: '#ea580c', letterSpacing: '1px', flexShrink: 0 }} aria-label={`${starsCount} stars`}>
+                                                        {'★'.repeat(starsCount)}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
-                                    ) : (
-                                        <div style={{ width: "50px", height: "50px", background: "#fdf8f0", border: "1px solid #f5e6d3", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                            <PdfHotelIcon size={24} color="#b48b63" />
+                                    </div>
+
+                                    {isFeatured && metaEntries.length > 0 && (
+                                        <div style={{ background: '#fdf8f0', border: '1px solid #f5e6d3', borderRadius: '16px', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+                                            {metaEntries.map((entry, mIdx) => (
+                                                <div
+                                                    key={entry.label}
+                                                    style={{
+                                                        paddingLeft: mIdx > 0 ? '18px' : '0',
+                                                        borderLeft: mIdx > 0 ? '1px dashed #efe5d8' : 'none',
+                                                    }}
+                                                >
+                                                    <span className="desert-label" style={{ display: 'block', color: '#6b7280' }}>{entry.label}</span>
+                                                    <span className="desert-mono" style={{ display: 'block', fontWeight: 600, fontSize: '12px', color: entry.isRef ? '#c2410c' : '#433429', marginTop: '2px' }}>
+                                                        {entry.value}
+                                                    </span>
+                                                </div>
+                                            ))}
                                         </div>
                                     )}
-                                    <div style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                        <div style={{ color: "#fb923c", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "2px", marginBottom: "8px" }}>
-                                            Hotel • {formatHotelStays(h.stays)}
+                                </div>
+                            </div>
+
+                            {!isFeatured && metaEntries.length > 0 && (
+                                <div
+                                    style={{
+                                        background: '#fdf8f0',
+                                        border: '1px solid #f5e6d3',
+                                        borderRadius: '12px',
+                                        padding: '12px',
+                                        display: 'grid',
+                                        gridTemplateColumns: `repeat(${metaEntries.length}, minmax(0, 1fr))`,
+                                        gap: '8px',
+                                    }}
+                                >
+                                    {metaEntries.map((entry, mIdx) => (
+                                        <div
+                                            key={entry.label}
+                                            style={{
+                                                paddingLeft: mIdx > 0 ? '8px' : '0',
+                                                borderLeft: mIdx > 0 ? '1px dashed #efe5d8' : 'none',
+                                                textAlign: entry.isRef && metaEntries.length > 1 ? 'right' : 'left',
+                                                minWidth: 0,
+                                            }}
+                                        >
+                                            <span className="desert-label" style={{ display: 'block', color: '#6b7280' }}>{entry.label}</span>
+                                            <span className="desert-mono" style={{ display: 'block', fontWeight: 600, fontSize: '12px', color: entry.isRef ? '#c2410c' : '#433429', marginTop: '2px', wordBreak: 'break-word' }}>
+                                                {entry.value}
+                                            </span>
                                         </div>
-                                        <h4 style={{ margin: "0 0 16px 0", fontSize: "18px", color: "#1f2937", fontWeight: 700, fontFamily: "'Noto Serif', 'Georgia', serif" }}>{h.name}</h4>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px", fontSize: "13px", color: "#6b7280" }}>
-                                            <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Check-in</span><span style={{ fontWeight: 600, color: "#374151" }}>{h.checkIn}</span></div>
-                                            <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Check-out</span><span style={{ fontWeight: 600, color: "#374151" }}>{h.checkOut}</span></div>
-                                            {h.bookingRef && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Reference</span><span style={{ fontWeight: 600, color: "#b48b63" }}>{h.bookingRef}</span></div>}
+                                    ))}
+                                </div>
+                            )}
+                        </article>
+                    );
+                };
+
+                const renderFlightLegRoute = (
+                    fromAirport?: string,
+                    toAirport?: string,
+                    depTime?: string,
+                    arrTime?: string,
+                    durationLabel?: string
+                ) => {
+                    const fromParsed = parseAirportDisplay(fromAirport);
+                    const toParsed = parseAirportDisplay(toAirport);
+                    if (!fromParsed.code && !toParsed.code && !depTime && !arrTime) return null;
+
+                    return (
+                        <div className="desert-flight-route-box">
+                            <div style={{ minWidth: 0 }}>
+                                {fromParsed.code && (
+                                    <span style={{ display: 'block', fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: fromParsed.code.length > 5 ? '15px' : '20px', color: '#433429', lineHeight: 1.15 }}>
+                                        {fromParsed.code}
+                                    </span>
+                                )}
+                                {depTime && (
+                                    <span className="desert-mono" style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>
+                                        {depTime}
+                                    </span>
+                                )}
+                                {fromParsed.city && (
+                                    <span style={{ display: 'block', fontSize: '10px', color: '#9ca3af', marginTop: '1px', fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
+                                        {fromParsed.city}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                                {durationLabel && (
+                                    <span className="desert-mono" style={{ fontSize: '10px', color: '#b48b63', fontWeight: 600 }}>
+                                        {durationLabel}
+                                    </span>
+                                )}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#ea580c' }}>
+                                    <span style={{ width: '28px', borderTop: '1px dashed #b48b63', display: 'inline-block' }} />
+                                    <StitchIcon name="flight" size={16} color="#ea580c" />
+                                    <span style={{ width: '28px', borderTop: '1px dashed #b48b63', display: 'inline-block' }} />
+                                </div>
+                            </div>
+
+                            <div style={{ textAlign: 'right', minWidth: 0 }}>
+                                {toParsed.code && (
+                                    <span style={{ display: 'block', fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: toParsed.code.length > 5 ? '15px' : '20px', color: '#433429', lineHeight: 1.15 }}>
+                                        {toParsed.code}
+                                    </span>
+                                )}
+                                {arrTime && (
+                                    <span className="desert-mono" style={{ display: 'block', fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>
+                                        {arrTime}
+                                    </span>
+                                )}
+                                {toParsed.city && (
+                                    <span style={{ display: 'block', fontSize: '10px', color: '#9ca3af', marginTop: '1px', fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
+                                        {toParsed.city}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    );
+                };
+
+                const groundEntries = [
+                    ...cabs.map((c, idx) => {
+                        const cDays = getValidDayNumbers(c.dayIndex, c.dayIndices);
+                        const cDayLabel = formatDaySpan(cDays);
+                        return {
+                            key: `cab-${c.id || idx}`,
+                            icon: 'directions_car' as const,
+                            badgeText: `Cab${cDayLabel ? ` • ${cDayLabel}` : ''}`,
+                            refText: c.bookingRef,
+                            title: c.vehicleType,
+                            details: [
+                                c.route,
+                                c.pickupTime ? `Pickup ${c.pickupTime}` : '',
+                                c.driverName,
+                                c.driverContact,
+                            ].filter(Boolean).join(' • '),
+                        };
+                    }),
+                    ...buses.map((b, idx) => {
+                        const bDays = getValidDayNumbers(b.dayIndex, b.dayIndices);
+                        const bDayLabel = formatDaySpan(bDays);
+                        return {
+                            key: `bus-${b.id || idx}`,
+                            icon: 'directions_bus' as const,
+                            badgeText: `Coach${bDayLabel ? ` • ${bDayLabel}` : ''}`,
+                            refText: b.pnr,
+                            title: b.busType,
+                            details: [
+                                b.route,
+                                b.departureTime ? `Departs ${b.departureTime}` : '',
+                                b.reportingTime ? `Report ${b.reportingTime}` : '',
+                            ].filter(Boolean).join(' • '),
+                        };
+                    }),
+                ];
+
+                return (
+                    <section data-pdf-section="accommodations" style={{ padding: "88px 64px", background: "#fdfcfb" }}>
+                        <div style={{ maxWidth: "1000px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "28px" }}>
+
+                            {/* WARM ESPRESSO HERO ARCH (#433429, 22px radius) */}
+                            <header className="desert-hero-arch">
+                                <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", borderRadius: "9999px", background: "rgba(251, 146, 60, 0.2)", color: "#fb923c", flexShrink: 0 }}>
+                                            <StitchIcon name="explore" size={18} color="#fb923c" />
+                                        </span>
+                                        <div>
+                                            <span className="desert-label" style={{ display: "block", color: "#b48b63" }}>
+                                                Logistics
+                                            </span>
+                                            <h2 style={{ margin: "4px 0 0 0", fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: "30px", lineHeight: 1.15, color: "#ffffff", letterSpacing: "-0.02em" }}>
+                                                Travel &amp; Accommodations
+                                            </h2>
                                         </div>
                                     </div>
+                                    {corridorLabel && (
+                                        <span className="desert-mono" style={{ fontSize: "12px", color: "#fb923c", flexShrink: 0 }}>
+                                            {corridorLabel}
+                                        </span>
+                                    )}
                                 </div>
-                            );
-                        })}
-                        {flights.map((f, i) => (
-                            <div key={`flight-${i}`} style={{ display: "flex", gap: "24px", background: "#ffffff", border: "1px solid #f3e8d8", padding: "24px", borderRadius: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.03)" }}>
-                                <div style={{ width: "100px", height: "100px", background: "#fcfaf7", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "8px" }}>
-                                    <PdfFlightIcon size={40} color="#b48b63" />
-                                </div>
-                                <div style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    <div style={{ color: "#fb923c", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "2px", marginBottom: "8px" }}>Flight • Day {f.dayIndex + 1}</div>
-                                    <h4 style={{ margin: "0 0 16px 0", fontSize: "18px", color: "#1f2937", fontWeight: 700, fontFamily: "'Noto Serif', 'Georgia', serif" }}>{f.airline} {f.flightNumber}</h4>
-                                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px", fontSize: "13px", color: "#6b7280" }}>
-                                        <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Route</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.departureAirport} → {f.arrivalAirport}</span></div>
-                                        <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Type</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.flightType === 'connecting' ? 'Connecting' : 'Direct'}</span></div>
-                                        <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Departure / Arrival</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.departure} – {f.arrival}</span></div>
-                                        {f.layover && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Layover</span><span style={{ fontWeight: 600, color: "#f59e0b" }}>{f.layover}</span></div>}
-                                        {f.flightType === 'connecting' && f.connectingDepartureAirport && (
-                                            <>
-                                                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Connecting Route</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.connectingDepartureAirport} → {f.connectingArrivalAirport}</span></div>
-                                                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Connecting Flight</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.connectingAirline} {f.connectingFlightNumber}</span></div>
-                                                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Connecting Time</span><span style={{ fontWeight: 600, color: "#374151" }}>{f.connectingDeparture} – {f.connectingArrival}</span></div>
-                                                {f.connectingPnr && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Connecting PNR</span><span style={{ fontWeight: 600, color: "#b48b63" }}>{f.connectingPnr}</span></div>}
-                                            </>
+
+                                {kpiCount > 0 && (
+                                    <div className="desert-hero-kpi-grid" style={{ gridTemplateColumns: `repeat(${kpiCount}, minmax(0, 1fr))` }}>
+                                        {hasHotels && (
+                                            <div className="desert-hero-kpi-card">
+                                                <StitchIcon name="hotel" size={18} color="#fb923c" />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <span className="desert-label" style={{ display: "block", color: "#b48b63" }}>Residences</span>
+                                                    <span style={{ display: "block", fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 600, fontSize: "14px", color: "#ffffff", marginTop: "2px" }}>
+                                                        {groupedHotels.length} {groupedHotels.length === 1 ? 'Stay' : 'Stays'}
+                                                        {totalHotelNights > 0 ? ` • ${totalHotelNights} ${totalHotelNights === 1 ? 'Night' : 'Nights'}` : ''}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         )}
-                                        {f.pnr && <div style={{ display: "flex", justifyContent: "space-between" }}><span>PNR</span><span style={{ fontWeight: 600, color: "#b48b63" }}>{f.pnr}</span></div>}
+                                        {flights.length > 0 && (
+                                            <div className="desert-hero-kpi-card">
+                                                <StitchIcon name="flight_takeoff" size={18} color="#fb923c" />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <span className="desert-label" style={{ display: "block", color: "#b48b63" }}>Air Route</span>
+                                                    <span style={{ display: "block", fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 600, fontSize: "14px", color: "#ffffff", marginTop: "2px" }}>
+                                                        {flightSummaryText}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        )}
+                                        {groundSummaryText && (
+                                            <div className="desert-hero-kpi-card">
+                                                <StitchIcon name={cabs.length > 0 ? 'directions_car' : 'directions_bus'} size={18} color="#fb923c" />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <span className="desert-label" style={{ display: "block", color: "#b48b63" }}>Transfers</span>
+                                                    <span style={{ display: "block", fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 600, fontSize: "14px", color: "#ffffff", marginTop: "2px" }}>
+                                                        {groundSummaryText}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
-                                </div>
-                            </div>
-                        ))}
-                        {cabs.map((c, i) => (
-                            <div key={`cab-${i}`} style={{ display: "flex", gap: "24px", background: "#ffffff", border: "1px solid #f3e8d8", padding: "24px", borderRadius: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.03)" }}>
-                                <div style={{ width: "100px", height: "100px", background: "#fcfaf7", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "8px" }}>
-                                    <PdfCabIcon size={40} color="#b48b63" />
-                                </div>
-                                <div style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    <div style={{ color: "#fb923c", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "2px", marginBottom: "8px" }}>Transfer • Day {c.dayIndex + 1}</div>
-                                    {c.vehicleType && <h4 style={{ margin: "0 0 16px 0", fontSize: "18px", color: "#1f2937", fontWeight: 700, fontFamily: "'Noto Serif', 'Georgia', serif" }}>{c.vehicleType}</h4>}
-                                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px", fontSize: "13px", color: "#6b7280" }}>
-                                        {c.route && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Route</span><span style={{ fontWeight: 600, color: "#374151" }}>{c.route}</span></div>}
-                                        {c.pickupTime && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Pickup</span><span style={{ fontWeight: 600, color: "#374151" }}>{c.pickupTime}</span></div>}
-                                        {c.driverName && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Driver</span><span style={{ fontWeight: 600, color: "#b48b63" }}>{c.driverName}</span></div>}
+                                )}
+                            </header>
+
+                            {/* STAYS BENTO MOSAIC (#fcfaf7 secondary section band) */}
+                            {hasHotels && (
+                                <div className="desert-stays-band">
+                                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+                                        <h3 style={{ margin: 0, fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: "24px", color: "#433429" }}>
+                                            Sanctuaries &amp; Stays
+                                        </h3>
+                                        <span className="desert-label" style={{ color: "#b48b63" }}>
+                                            {groupedHotels.length} {groupedHotels.length === 1 ? 'Property' : 'Properties'}
+                                            {totalHotelNights > 0 ? ` • ${totalHotelNights} ${totalHotelNights === 1 ? 'Night' : 'Nights'}` : ''}
+                                        </span>
                                     </div>
+
+                                    {featuredHotel && renderDesertHotelCard(featuredHotel, 0, true)}
+
+                                    {gridHotels.length > 0 && (
+                                        <div className="desert-secondary-grid">
+                                            {gridHotels.map((h, i) => renderDesertHotelCard(h, useFeaturedLead ? i + 1 : i, false))}
+                                        </div>
+                                    )}
                                 </div>
-                            </div>
-                        ))}
-                        {buses.map((b, i) => (
-                            <div key={`bus-${i}`} style={{ display: "flex", gap: "24px", background: "#ffffff", border: "1px solid #f3e8d8", padding: "24px", borderRadius: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.03)" }}>
-                                <div style={{ width: "100px", height: "100px", background: "#fcfaf7", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "8px" }}>
-                                    <PdfBusIcon size={40} color="#b48b63" />
-                                </div>
-                                <div style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
-                                    <div style={{ color: "#fb923c", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "2px", marginBottom: "8px" }}>Bus • Day {b.dayIndex + 1}</div>
-                                    {b.busType && <h4 style={{ margin: "0 0 16px 0", fontSize: "18px", color: "#1f2937", fontWeight: 700, fontFamily: "'Noto Serif', 'Georgia', serif" }}>{b.busType}</h4>}
-                                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px", fontSize: "13px", color: "#6b7280" }}>
-                                        {b.route && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Route</span><span style={{ fontWeight: 600, color: "#374151" }}>{b.route}</span></div>}
-                                        {b.departureTime && <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #e5e7eb", paddingBottom: "4px" }}><span>Departure</span><span style={{ fontWeight: 600, color: "#374151" }}>{b.departureTime}</span></div>}
-                                        {b.pnr && <div style={{ display: "flex", justifyContent: "space-between" }}><span>PNR</span><span style={{ fontWeight: 600, color: "#b48b63" }}>{b.pnr}</span></div>}
+                            )}
+
+                            {/* TRANSIT TICKET STUBS & GROUND TRANSFER STRIPS */}
+                            {hasTransit && (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "0 4px", gap: "12px", flexWrap: "wrap" }}>
+                                        <h3 style={{ margin: 0, fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: "24px", color: "#433429" }}>
+                                            Air &amp; Ground Journeys
+                                        </h3>
+                                        <span className="desert-label" style={{ color: "#b48b63" }}>
+                                            {[
+                                                flights.length > 0 ? (flights.length === 1 ? 'Flight' : 'Flights') : '',
+                                                cabs.length > 0 ? (cabs.length === 1 ? 'Cab' : 'Cabs') : '',
+                                                buses.length > 0 ? (buses.length === 1 ? 'Coach' : 'Coaches') : '',
+                                            ].filter(Boolean).join(' • ')}
+                                        </span>
                                     </div>
+
+                                    {/* TOP ROW: PERFORATED FLIGHT TICKET STUBS */}
+                                    {flights.length > 0 && (
+                                        <div className={`desert-transit-grid${flights.length === 1 ? ' is-single' : ''}`}>
+                                            {flights.map((f, idx) => {
+                                                const fDays = getValidDayNumbers(f.dayIndex, f.dayIndices);
+                                                const fDayLabel = formatDaySpan(fDays);
+                                                const isConnecting = f.flightType === 'connecting' || Boolean(f.connectingDepartureAirport || f.connectingArrivalAirport);
+                                                const leg1Dur = calculateDuration(f.departure, f.arrival);
+                                                const leg2Dur = isConnecting ? calculateDuration(f.connectingDeparture, f.connectingArrival) : null;
+                                                const isReturnFlight = flights.length > 1 && idx === flights.length - 1 && totalDays > 1 && fDays.includes(totalDays - 1);
+                                                const leg1Title = [f.airline, f.flightNumber].filter(Boolean).join(' ');
+                                                const leg2Title = [f.connectingAirline, f.connectingFlightNumber].filter(Boolean).join(' ');
+                                                const statusBadge = [
+                                                    isConnecting ? 'Connecting' : (f.flightType === 'direct' ? 'Direct' : ''),
+                                                    leg1Dur?.formatted,
+                                                ].filter(Boolean).join(' • ');
+                                                const terminalFooter = [f.terminal, isConnecting ? f.connectingTerminal : ''].filter(Boolean).join(' • ');
+                                                const pnrFooter = [
+                                                    f.pnr,
+                                                    isConnecting && f.connectingPnr && f.connectingPnr !== f.pnr ? f.connectingPnr : '',
+                                                ].filter(Boolean).join(' / ');
+                                                const isLastOdd = flights.length > 1 && flights.length % 2 === 1 && idx === flights.length - 1;
+
+                                                return (
+                                                    <article
+                                                        key={`flight-${f.id || idx}`}
+                                                        className={`desert-card${isLastOdd ? ' desert-transit-item-span-2' : ''}`}
+                                                        style={{ overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "space-between", pageBreakInside: "avoid", breakInside: "avoid" }}
+                                                    >
+                                                        <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                                                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+                                                                <span className="desert-label desert-stay-chip" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px" }}>
+                                                                    <StitchIcon name={isReturnFlight ? 'flight_land' : 'flight_takeoff'} size={13} color="#c2410c" />
+                                                                    <span>Flight{fDayLabel ? ` • ${fDayLabel}` : ''}</span>
+                                                                </span>
+                                                                {statusBadge && (
+                                                                    <span className="desert-label" style={{ color: "#b48b63" }}>
+                                                                        {statusBadge}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+
+                                                            {leg1Title && (
+                                                                <h4 style={{ margin: 0, fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 600, fontSize: "16px", color: "#111827" }}>
+                                                                    {leg1Title}
+                                                                </h4>
+                                                            )}
+
+                                                            {renderFlightLegRoute(f.departureAirport, f.arrivalAirport, f.departure, f.arrival)}
+
+                                                            {f.layover && (
+                                                                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#fff7ed", border: "1px solid #ffedd5", borderRadius: "8px", padding: "6px 10px", fontSize: "11px", fontWeight: 600, color: "#c2410c", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", alignSelf: "flex-start" }}>
+                                                                    <StitchIcon name="schedule" size={12} color="#c2410c" />
+                                                                    <span>Layover: {f.layover}</span>
+                                                                </div>
+                                                            )}
+
+                                                            {isConnecting && (leg2Title || f.connectingDepartureAirport || f.connectingArrivalAirport || f.connectingDeparture || f.connectingArrival) && (
+                                                                <div style={{ display: "flex", flexDirection: "column", gap: "8px", paddingTop: "8px", borderTop: "1px dashed #efe5d8" }}>
+                                                                    {leg2Title && (
+                                                                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                                                                            <span style={{ fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 600, fontSize: "14px", color: "#111827" }}>
+                                                                                {leg2Title}
+                                                                            </span>
+                                                                            {leg2Dur && (
+                                                                                <span className="desert-label" style={{ color: "#b48b63" }}>
+                                                                                    Leg 2 • {leg2Dur.formatted}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                    {renderFlightLegRoute(f.connectingDepartureAirport, f.connectingArrivalAirport, f.connectingDeparture, f.connectingArrival)}
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {(terminalFooter || pnrFooter) && (
+                                                            <div className="desert-flight-footer">
+                                                                {terminalFooter ? (
+                                                                    <span className="desert-label" style={{ color: "#6b7280" }}>{terminalFooter}</span>
+                                                                ) : <span />}
+                                                                {pnrFooter && (
+                                                                    <span className="desert-mono" style={{ fontWeight: 600, fontSize: "12px", color: "#c2410c" }}>
+                                                                        {pnrFooter}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </article>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+
+                                    {/* BOTTOM ROW: WARM CREAM GROUND TRANSFER STRIPS */}
+                                    {groundEntries.length > 0 && (
+                                        <div className={`desert-transit-grid${groundEntries.length === 1 ? ' is-single' : ''}`}>
+                                            {groundEntries.map((item, idx) => {
+                                                const isLastOdd = groundEntries.length > 1 && groundEntries.length % 2 === 1 && idx === groundEntries.length - 1;
+                                                return (
+                                                    <article
+                                                        key={item.key}
+                                                        className={`desert-ground-card${isLastOdd ? ' desert-transit-item-span-2' : ''}`}
+                                                    >
+                                                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                                                            <span className="desert-label" style={{ color: "#c2410c", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                                                <StitchIcon name={item.icon} size={14} color="#c2410c" />
+                                                                <span>{item.badgeText}</span>
+                                                            </span>
+                                                            {item.refText && (
+                                                                <span className="desert-mono" style={{ fontWeight: 600, fontSize: "12px", color: "#433429" }}>
+                                                                    {item.refText}
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {item.title && (
+                                                            <h4 style={{ margin: 0, fontFamily: "'Noto Serif', 'Georgia', serif", fontWeight: 700, fontSize: "16px", color: "#111827" }}>
+                                                                {item.title}
+                                                            </h4>
+                                                        )}
+
+                                                        {item.details && (
+                                                            <p style={{ margin: 0, fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: "12px", color: "#374151", lineHeight: 1.5 }}>
+                                                                {item.details}
+                                                            </p>
+                                                        )}
+                                                    </article>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            )}
+                            )}
+                        </div>
+                    </section>
+                );
+            })()}
 
             {/* Inclusions & Exclusions */}
             {(inclusionsList.length > 0 || exclusionsList.length > 0) && (
@@ -546,7 +1323,7 @@ export const DesertTheme = ({
                                 <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "16px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
                                     {inclusionsList.map((inc, i) => (
                                         <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: "16px", fontSize: "15px", color: "#374151", lineHeight: "1.7", fontWeight: 500 }}>
-                                            <PdfCheckIcon size={16} color="#fb923c" style={{ marginTop: "4px", flexShrink: 0 }} />
+                                            <StitchIcon name="check" size={16} color="#fb923c" style={{ marginTop: "4px", flexShrink: 0 }} />
                                             <span data-field={`inclusions[${i}]`}>{renderFormattedText(inc)}</span>
                                         </li>
                                     ))}
@@ -560,7 +1337,7 @@ export const DesertTheme = ({
                                 <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "16px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>
                                     {exclusionsList.map((exc, i) => (
                                         <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: "16px", fontSize: "15px", color: "#6b7280", lineHeight: "1.7", fontWeight: 500 }}>
-                                            <PdfCrossIcon size={16} color="#9ca3af" style={{ marginTop: "4px", flexShrink: 0 }} />
+                                            <StitchIcon name="close" size={16} color="#9ca3af" style={{ marginTop: "4px", flexShrink: 0 }} />
                                             <span data-field={`exclusions[${i}]`}>{renderFormattedText(exc)}</span>
                                         </li>
                                     ))}
@@ -659,12 +1436,13 @@ export const DesertTheme = ({
                                     </thead>
                                     <tbody>
                                         {pricing.milestones.map((m: any, i: number) => {
-                                            const amount = (calculatedFinalTotal * m.percentage) / 100;
+                                            const pct = typeof m.percentage === 'number' ? m.percentage : Number(m.percentage || 0);
+                                            const amount = typeof m.amount === 'number' ? m.amount : (calculatedFinalTotal * pct) / 100;
                                             return (
                                                 <tr key={m.id || i}>
-                                                    <td>{m.name}</td>
-                                                    <td>{m.dueDate}</td>
-                                                    <td>{m.percentage}%</td>
+                                                    <td>{m.name || m.label || m.note || `Installment ${i + 1}`}</td>
+                                                    <td>{m.dueDate || m.date || 'Upon Confirmation'}</td>
+                                                    <td>{pct ? `${pct}%` : '—'}</td>
                                                     <td>{formatCurrency(amount, currency)}</td>
                                                 </tr>
                                             );
@@ -706,7 +1484,61 @@ export const DesertTheme = ({
                     )}
                 </div>
             </section>
-            <DesertFooter agent={agent} agencySettings={agencySettings} clientName={clientName} />
+            <DesertFooter agent={agent} agencySettings={agencySettings} clientName={clientName} itinerary={itinerary} />
+
+            {isHtmlEditor && lightbox && lightbox.images.length > 0 && (
+                <div
+                    className="desert-lightbox"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={lightbox.title || 'Photo viewer'}
+                    onClick={() => setLightbox(null)}
+                >
+                    <div className="desert-lightbox-inner" onClick={(e) => e.stopPropagation()}>
+                        <img
+                            src={lightbox.images[lightbox.index]}
+                            alt={`${lightbox.title || 'Hotel'} photo ${lightbox.index + 1}`}
+                            className="desert-lightbox-img"
+                            crossOrigin="anonymous"
+                        />
+                        <div className="desert-lightbox-bar">
+                            <span>
+                                {lightbox.title ? `${lightbox.title} • ` : ''}
+                                {lightbox.index + 1} / {lightbox.images.length}
+                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                {lightbox.images.length > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="desert-lightbox-btn"
+                                            onClick={() => setLightbox((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null)}
+                                        >
+                                            Prev
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="desert-lightbox-btn"
+                                            onClick={() => setLightbox((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null)}
+                                        >
+                                            Next
+                                        </button>
+                                    </>
+                                )}
+                                <button
+                                    type="button"
+                                    className="desert-lightbox-btn"
+                                    onClick={() => setLightbox(null)}
+                                    aria-label="Close photo viewer"
+                                >
+                                    <StitchIcon name="close" size={14} color="#ffffff" />
+                                    <span>Close</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

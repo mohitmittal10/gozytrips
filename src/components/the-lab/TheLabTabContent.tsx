@@ -1,6 +1,6 @@
 // Handles the conditional rendering of the 4 tabs, each wrapped in an Error Boundary
 import React, { useEffect, useRef, useCallback, useMemo } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from "@/components/icons";
 import type { ActiveLabTab } from '@/types/the-lab';
 import { ItineraryErrorBoundary } from './ItineraryErrorBoundary';
 
@@ -312,7 +312,7 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
       {/* Tab Content - Empty/Welcome State (conditionally rendered — no state to preserve) */}
       {!hasItinerary && !isGenerating && activeLabTab !== 'history' && activeLabTab !== 'new' && (
         <div className="flex flex-col items-center justify-center py-24 text-center px-4 animate-in fade-in duration-1000">
-           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-emerald-500/20 flex items-center justify-center mb-8 border border-slate-300/60 dark:border-white/5 shadow-2xl">
+           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-emerald-500/20 flex items-center justify-center mb-8 shadow-2xl">
               <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
            </div>
            <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-4 uppercase tracking-wider">Wander Labs</h2>

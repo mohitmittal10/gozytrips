@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, Lock, Globe, Scale } from "lucide-react";
+import { ArrowLeft, FileText, Lock, Globe, Scale } from "@/components/icons";
 
 export default function TermsPage() {
   return (
@@ -22,7 +22,7 @@ export default function TermsPage() {
 
         {/* Header */}
         <div className="flex items-center gap-4 mb-12">
-          <div className="p-3 bg-white/[0.03] border border-white/[0.08] rounded-2xl">
+          <div className="p-3 bg-white/[0.03] rounded-2xl">
             <Scale className="w-8 h-8 text-indigo-400" />
           </div>
           <div>

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import { BackupService } from '@/lib/backup-service';
 import { createClient } from '@/lib/supabase/client';
-import { Cloud, Download } from 'lucide-react';
+import { Cloud, Download } from "@/components/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import UniqueLoading from '../ui/morph-loading';
 

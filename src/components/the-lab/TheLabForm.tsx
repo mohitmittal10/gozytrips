@@ -2,7 +2,7 @@
 import React from 'react';
 import { UseFormReturn, useFieldArray } from "react-hook-form";
 import { format, addDays } from "date-fns";
-import { Calendar as CalendarIcon, Check, ArrowRight, Star, Eye, ChevronDown } from "lucide-react";
+import { Calendar as CalendarIcon, Check, ArrowRight, Star, Eye, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -270,6 +270,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
         const existing = currentHotels[i];
         if (existing && existing.id) {
           return {
+            ...existing,
             id: existing.id,
             dayIndex: i,
             name: existing.name || "",
@@ -458,7 +459,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
         <FormField control={form.control} name="tripType" render={({ field }) => (
           <FormItem className="space-y-1">
             <FormLabel className={LabelClass}>Trip Type</FormLabel>
-            <Select onValueChange={field.onChange} defaultValue={field.value}>
+            <Select onValueChange={field.onChange} value={field.value || "relaxed"} defaultValue={field.value || "relaxed"}>
               <FormControl>
                 <SelectTrigger className="h-10 sm:h-11 text-sm border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-xl text-slate-900 dark:text-white">
                   <SelectValue placeholder="Select type" />
@@ -499,7 +500,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
         <FormField control={form.control} name="travelTimePreference" render={({ field }) => (
           <FormItem className="space-y-1">
             <FormLabel className={LabelClass}>Timing Preference</FormLabel>
-            <Select onValueChange={field.onChange} defaultValue={field.value}>
+            <Select onValueChange={field.onChange} value={field.value || "no_preference"} defaultValue={field.value || "no_preference"}>
               <FormControl>
                 <SelectTrigger className="h-10 sm:h-11 text-sm border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-xl text-slate-900 dark:text-white">
                   <SelectValue placeholder="Preference" />

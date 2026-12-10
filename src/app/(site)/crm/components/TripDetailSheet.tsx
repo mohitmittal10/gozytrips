@@ -49,7 +49,7 @@ import {
     ChevronDown,
     TrendingUp,
     Wallet
-} from "lucide-react";
+} from "@/components/icons";
 import { isEntryCompleteForExport } from "@/lib/validation/logistics-validation";
 import { buildLineItems } from "@/lib/helpers/trip-line-items";
 import { useTripFinances } from "@/lib/hooks/use-trip-finances";
@@ -61,7 +61,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { calcPricingBreakdown } from "@/services/financial";
-import { getStatusBadgeClasses } from "../utils/crm-colors";
+import { getStatusBadgeClasses, getStatusLabel } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
 
 /** Flat trip shape used in the Trips view — itinerary row augmented with clientName */
 export interface FlatTrip {
@@ -472,11 +473,11 @@ export const TripDetailSheet = ({
                                     <Badge
                                         variant="outline"
                                         className={cn(
-                                            "shrink-0 capitalize text-xs font-bold px-2.5 py-0.5 rounded-full",
+                                            "shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full",
                                             getStatusClasses(trip.status)
                                         )}
                                     >
-                                        {trip.status}
+                                        {getStatusLabel(trip.status, itineraryStatuses)}
                                     </Badge>
                                 </div>
 
@@ -565,29 +566,18 @@ export const TripDetailSheet = ({
                                     Change Status
                                 </p>
                                 <Select
-                                    value={trip.status.toLowerCase()}
+                                    value={normalizeItineraryStatus(trip.status)}
                                     onValueChange={(val) => onStatusChange(trip.id, val)}
                                 >
                                     <SelectTrigger className="bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white h-10 rounded-xl">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
-                                        {itineraryStatuses.length > 0 ? (
-                                            itineraryStatuses.map((opt) => (
-                                                <SelectItem key={opt.value} value={opt.value}>
-                                                    {opt.label}
-                                                </SelectItem>
-                                            ))
-                                        ) : (
-                                            <>
-                                                <SelectItem value="draft">Draft</SelectItem>
-                                                <SelectItem value="proposed">Proposed</SelectItem>
-                                                <SelectItem value="sent">Sent</SelectItem>
-                                                <SelectItem value="booked">Booked</SelectItem>
-                                                <SelectItem value="rejected">Rejected</SelectItem>
-                                                <SelectItem value="completed">Completed</SelectItem>
-                                            </>
-                                        )}
+                                        {getNormalizedItineraryStatusOptions(itineraryStatuses).map((opt) => (
+                                            <SelectItem key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </SelectItem>
+                                        ))}
                                     </SelectContent>
                                 </Select>
                             </div>

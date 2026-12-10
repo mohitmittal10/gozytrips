@@ -10,7 +10,7 @@ import {
   FileText, 
   LockKeyhole,
   ArrowRight
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const features = [
@@ -129,7 +129,7 @@ export default function FeaturesGrid() {
               <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none bg-indigo-500/[0.02]" />
               
               <div className="relative z-10 flex flex-col h-full">
-                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 border border-white/[0.08] transition-colors duration-500 bg-white/[0.03] group-hover:bg-indigo-500/10 group-hover:border-indigo-500/20">
+                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 transition-colors duration-500 bg-white/[0.03] group-hover:bg-indigo-500/10">
                   {feature.icon}
                 </div>
                 

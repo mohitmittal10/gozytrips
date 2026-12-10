@@ -16,7 +16,7 @@ import {
   ChevronDown, ChevronUp, StickyNote, Plane,
   CalendarDays, DollarSign, ArrowRight, User,
   Phone, AtSign, Tag, TrendingUp,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   Select,
   SelectContent,
@@ -196,7 +196,7 @@ const SectionHeading = ({
 }) => (
   <div className="flex items-center justify-between mb-4">
     <div className="flex items-center gap-2.5">
-      <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-white/5 border border-white/5", iconColor)}>
+      <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-white/5", iconColor)}>
         <Icon className="w-3.5 h-3.5" />
       </div>
       <div>
@@ -212,18 +212,23 @@ const SectionHeading = ({
   </div>
 );
 
-import { getStatusStyle, CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getStatusStyle, getStatusLabel, CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
 
 // ── Trip Status Badge ──────────────────────────────────────────────────────────
 
 const statusConfig: Record<string, { color: string; bg: string; dot: string }> = {
-  booked:    { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", dot: "bg-emerald-600 dark:bg-emerald-400" },
-  confirmed: { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", dot: "bg-emerald-600 dark:bg-emerald-400" },
-  sent:      { color: "text-blue-400",    bg: "bg-blue-500/10",    dot: "bg-blue-400" },
-  proposed:  { color: "text-amber-400",   bg: "bg-amber-500/10",   dot: "bg-amber-400" },
-  draft:     { color: "text-zinc-300",    bg: "bg-zinc-500/10",    dot: "bg-zinc-400" },
-  rejected:  { color: "text-rose-400",    bg: "bg-rose-500/10",    dot: "bg-rose-400" },
-  completed: { color: "text-teal-400",    bg: "bg-teal-500/10",    dot: "bg-teal-400" },
+  booked:          { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", dot: "bg-emerald-600 dark:bg-emerald-400" },
+  confirmed:       { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", dot: "bg-emerald-600 dark:bg-emerald-400" },
+  sent:            { color: "text-purple-600 dark:text-purple-400",   bg: "bg-purple-500/10",  dot: "bg-purple-500 dark:bg-purple-400" },
+  itinerary_ready: { color: "text-purple-600 dark:text-purple-400",   bg: "bg-purple-500/10",  dot: "bg-purple-500 dark:bg-purple-400" },
+  proposed:        { color: "text-amber-600 dark:text-amber-400",     bg: "bg-amber-500/10",   dot: "bg-amber-500 dark:bg-amber-400" },
+  under_review:    { color: "text-amber-600 dark:text-amber-400",     bg: "bg-amber-500/10",   dot: "bg-amber-500 dark:bg-amber-400" },
+  draft:           { color: "text-sky-600 dark:text-sky-400",         bg: "bg-sky-500/10",     dot: "bg-sky-500 dark:bg-sky-400" },
+  submitted:       { color: "text-sky-600 dark:text-sky-400",         bg: "bg-sky-500/10",     dot: "bg-sky-500 dark:bg-sky-400" },
+  rejected:        { color: "text-rose-600 dark:text-rose-400",       bg: "bg-rose-500/10",    dot: "bg-rose-500 dark:bg-rose-400" },
+  cancelled:       { color: "text-rose-600 dark:text-rose-400",       bg: "bg-rose-500/10",    dot: "bg-rose-500 dark:bg-rose-400" },
+  completed:       { color: "text-teal-600 dark:text-teal-400",       bg: "bg-teal-500/10",    dot: "bg-teal-500 dark:bg-teal-400" },
 };
 
 // ── Props ──────────────────────────────────────────────────────────────────────
@@ -323,7 +328,7 @@ export const ClientProfileSheet = ({
                 { icon: Phone, label: "Phone", value: selectedClient.phone },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl p-3.5 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0">
                     <Icon className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400" />
                   </div>
                   <div className="min-w-0">
@@ -395,7 +400,9 @@ export const ClientProfileSheet = ({
                             <div>
                               <p className="text-xs text-slate-900 dark:text-white">
                                 Moved to{" "}
-                                <span className={cn("font-bold capitalize", cfg.color)}>{entry.status}</span>
+                                <span className={cn("font-bold", cfg.color)}>
+                                  {getStatusLabel(entry.status, itineraryStatuses)}
+                                </span>
                               </p>
                               <p className="text-[10px] text-slate-600 dark:text-zinc-400 mt-0.5">by {entry.by}</p>
                             </div>
@@ -443,7 +450,7 @@ export const ClientProfileSheet = ({
                     }
                     if (!destLabel) destLabel = trip.starting_location || "Unknown";
 
-                    const statusKey = trip.status?.toLowerCase() || "draft";
+                    const statusKey = normalizeItineraryStatus(trip.status);
                     const cfg = statusConfig[statusKey] || statusConfig.draft;
 
                     return (
@@ -469,14 +476,9 @@ export const ClientProfileSheet = ({
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
-                                  {itineraryStatuses.length > 0
-                                    ? itineraryStatuses.map(opt => (
-                                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                      ))
-                                    : (["draft", "proposed", "sent", "booked", "rejected"].map(v => (
-                                        <SelectItem key={v} value={v} className="capitalize">{v}</SelectItem>
-                                      )))
-                                  }
+                                  {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                             </div>

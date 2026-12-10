@@ -10,7 +10,7 @@ import { ReportsTab } from "@/components/financial/ReportsTab";
 import {
     CreditCard, Receipt, FileText, BarChart3,
     Sparkles, RefreshCw, DollarSign, Wallet
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 interface EnrichedClient {

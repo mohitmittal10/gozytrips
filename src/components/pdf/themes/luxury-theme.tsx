@@ -1,10 +1,22 @@
-import React from 'react';
+"use client";
+
+import React, { useState, useEffect } from 'react';
 import type { ThemeProps } from './classic-theme';
 import { DEFAULT_CURRENCY } from '@/types/pricing';
 import { getCurrencySymbol, formatCurrency } from '@/lib/utils/currency';
-import { getAgentInfo, getCoverImage, getDayImage, formatDate, formatTitleCase, renderFormattedText } from '../utils';
+import { getAgentInfo, getCoverImage, getDayImage, formatDate, formatTitleCase, renderFormattedText, renderActivityText } from '../utils';
 import { calcPricingFromBaseCost, calcBaseCost, extractTripCost } from '@/services/financial';
-import { PdfPhoneIcon, PdfMailIcon, PdfGlobeIcon, PdfPinIcon } from '../pdf-icons';
+import { groupHotelsByName, extractHotelImageUrls, getTotalHotelNights, sumStayNights } from '../shared-blocks';
+import {
+    StitchIcon,
+    getValidDayNumbers,
+    formatDaySpan,
+    splitRouteStops,
+    calculateDuration,
+    parseAirportDisplay,
+} from '../logistics-helpers';
+import { AgencyLogoPlaque } from '../agency-brand';
+import { resolveAgencyBankDetails } from '../bank-details';
 
 const parseList = (text?: any): string[] => {
     if (!text) return [];
@@ -27,161 +39,6 @@ const parseCancellationPoints = (text?: any): string[] => {
     const parts = text.split(/\s*[\n·;•]\s*/).map(s => s.trim().replace(/^[-•◆✓✕]\s*/, '')).filter(Boolean);
     if (parts.length > 0) return parts;
     return [text];
-};
-
-const formatAccountNumber = (val: string) => {
-    const clean = val.trim();
-    const digitsOnly = clean.replace(/[\s-]/g, '');
-    if (/^\d{9,18}$/.test(digitsOnly)) {
-        return digitsOnly.replace(/(.{4})/g, '$1 ').trim();
-    }
-    return clean;
-};
-
-const formatIfscCode = (val: string) => {
-    return val.trim().toUpperCase();
-};
-
-interface ParsedBankDetails {
-    bankName: string;
-    accountName: string;
-    accountNumber: string;
-    ifscCode: string;
-    upiId: string;
-    iban?: string;
-    swiftCode?: string;
-    sortCode?: string;
-    branch?: string;
-    extraRows: { k: string; v: string }[];
-    hasBankData: boolean;
-}
-
-const parseBankDetails = (
-    data: any,
-    agencySettings?: any,
-    agentCompanyName?: string,
-    upiFallback?: string
-): ParsedBankDetails => {
-    let bankName = '';
-    let accountName = '';
-    let accountNumber = '';
-    let ifscCode = '';
-    let upiId = upiFallback || agencySettings?.upi || agencySettings?.upi_id || agencySettings?.upiId || '';
-    let iban = '';
-    let swiftCode = '';
-    let sortCode = '';
-    let branch = '';
-    const extraRows: { k: string; v: string }[] = [];
-
-    // 1. If data is object
-    const obj = (typeof data === 'object' && data !== null)
-        ? data
-        : (typeof agencySettings?.bank_details === 'object' && agencySettings?.bank_details !== null)
-            ? agencySettings.bank_details
-            : null;
-
-    if (obj) {
-        bankName = String(obj.bankName || obj.bank_name || obj.bank || '').trim();
-        accountName = String(obj.accountName || obj.account_name || obj.account || obj.accountHolder || obj.holder_name || '').trim();
-        const rawAcc = String(obj.accountNumber || obj.account_number || obj.accountNo || obj.accNo || obj.bankAccountNumber || '').trim();
-        if (rawAcc) accountNumber = formatAccountNumber(rawAcc);
-        const rawIfsc = String(obj.ifsc || obj.ifscCode || obj.ifsc_code || obj.bankIfscCode || '').trim();
-        if (rawIfsc) ifscCode = formatIfscCode(rawIfsc);
-        const rawUpi = String(obj.upi || obj.upiId || obj.upi_id || '').trim();
-        if (rawUpi) upiId = rawUpi;
-        if (obj.iban) iban = String(obj.iban).trim().toUpperCase();
-        if (obj.swift || obj.swiftCode || obj.swift_code) swiftCode = String(obj.swift || obj.swiftCode || obj.swift_code).trim().toUpperCase();
-        if (obj.sortCode || obj.sort_code) sortCode = String(obj.sortCode || obj.sort_code).trim();
-        if (obj.branch) branch = String(obj.branch).trim();
-    }
-
-    // 2. If data is formatted text
-    const textData = (typeof data === 'string' && data.trim())
-        ? data
-        : (typeof agencySettings?.bank_details === 'string' && agencySettings.bank_details.trim())
-            ? agencySettings.bank_details
-            : '';
-
-    if (textData) {
-        const lines = textData.split('\n').map((l: string) => l.trim()).filter(Boolean);
-        lines.forEach((line: string) => {
-            const parts = line.split(':');
-            if (parts.length >= 2) {
-                const rawK = parts[0].trim().toLowerCase();
-                const rawV = parts.slice(1).join(':').trim();
-
-                if (/bank\s*(name)?/i.test(rawK)) {
-                    if (!bankName) bankName = rawV;
-                } else if (/acc(ount)?\s*(name|holder)/i.test(rawK)) {
-                    if (!accountName) accountName = rawV;
-                } else if (/acc(ount)?\s*(no|num|number)?|a\/c\s*(no|num|number)?/i.test(rawK)) {
-                    if (!accountNumber) accountNumber = formatAccountNumber(rawV);
-                } else if (/ifsc\s*(code)?/i.test(rawK)) {
-                    if (!ifscCode) ifscCode = formatIfscCode(rawV);
-                } else if (/upi\s*(id)?/i.test(rawK)) {
-                    if (!upiId) upiId = rawV;
-                } else if (/iban/i.test(rawK)) {
-                    if (!iban) iban = rawV.toUpperCase();
-                } else if (/swift|bic/i.test(rawK)) {
-                    if (!swiftCode) swiftCode = rawV.toUpperCase();
-                } else if (/sort\s*(code)?/i.test(rawK)) {
-                    if (!sortCode) sortCode = rawV;
-                } else if (/branch\s*(name)?/i.test(rawK)) {
-                    if (!branch) branch = rawV;
-                } else {
-                    extraRows.push({ k: parts[0].trim(), v: rawV });
-                }
-            } else if (line) {
-                extraRows.push({ k: 'Bank Details', v: line });
-            }
-        });
-    }
-
-    // 3. Direct fields from agencySettings
-    if (!bankName) bankName = String(agencySettings?.bank_name || agencySettings?.bankName || '').trim();
-    if (!accountName) accountName = String(agencySettings?.account_name || agencySettings?.accountName || '').trim();
-    if (!accountNumber) {
-        const raw = String(agencySettings?.account_number || agencySettings?.accountNumber || agencySettings?.bankAccountNumber || '').trim();
-        if (raw) accountNumber = formatAccountNumber(raw);
-    }
-    if (!ifscCode) {
-        const raw = String(agencySettings?.ifsc_code || agencySettings?.ifscCode || agencySettings?.bankIfscCode || '').trim();
-        if (raw) ifscCode = formatIfscCode(raw);
-    }
-    if (!iban) iban = String(agencySettings?.iban || '').trim().toUpperCase();
-    if (!swiftCode) swiftCode = String(agencySettings?.swift_code || agencySettings?.swiftCode || '').trim().toUpperCase();
-
-    const hasBankData = Boolean(
-        accountNumber ||
-        ifscCode ||
-        upiId ||
-        iban ||
-        swiftCode ||
-        sortCode ||
-        branch ||
-        bankName ||
-        accountName ||
-        extraRows.length > 0
-    );
-
-    if (hasBankData) {
-        if (!accountName) accountName = String(agencySettings?.brand_name || agentCompanyName || '').trim();
-        if (!bankName) bankName = String(agencySettings?.bankName || 'Bank Account').trim();
-    }
-
-    return {
-        bankName,
-        accountName,
-        accountNumber,
-        ifscCode,
-        upiId,
-        iban,
-        swiftCode,
-        sortCode,
-        branch,
-        extraRows,
-        hasBankData,
-    };
 };
 
 export const LuxuryTheme = ({
@@ -319,7 +176,7 @@ export const LuxuryTheme = ({
 
     // Hero & About details
     const coverImage = aboutPlace?.heroImageUrl || getCoverImage(itinerary) || 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1600';
-    const aboutText = (itinerary as any)?.aboutPlace?.aboutText || aboutPlace?.aboutText || (itinerary as any)?.summary || (itinerary as any)?.overview || (isHtmlEditor ? '' : 'A land of staggering extremes — ancient glaciers, wind-carved peaks, and skies that never quite go dark.');
+    const aboutText = (itinerary as any)?.aboutPlace?.aboutText || aboutPlace?.aboutText || (itinerary as any)?.summary || (itinerary as any)?.overview || (isHtmlEditor ? '' : 'Overview of key destinations, daily highlights, and travel arrangements for your trip.');
 
     // Installments derived from pricing config or milestones
     const installments = pricing?.installments && pricing.installments.length > 0
@@ -327,8 +184,8 @@ export const LuxuryTheme = ({
         : pricing?.milestones && pricing.milestones.length > 0
             ? pricing.milestones.map((m: any) => ({
                 amount: formatCurrency((displayFinalTotal * (m.percentage || 0)) / 100, currency),
-                dueDate: m.label || m.dueDate || 'Milestone',
-                note: `${m.percentage}% payment milestone`
+                dueDate: m.dueDate || m.date || m.label || 'Milestone',
+                note: m.name ? `${m.name} (${m.percentage}%)` : `${m.percentage}% payment milestone`
             }))
             : isHtmlEditor
                 ? []
@@ -346,9 +203,32 @@ export const LuxuryTheme = ({
                 ];
 
     // Bank details
-    const rawBankData = (itinerary as any)?.bankDetails || agencySettings?.bank_details || agent.bankDetails || agencySettings || null;
-    const upiFallback = (itinerary as any)?.upi || (typeof rawBankData === 'object' ? rawBankData?.upi || rawBankData?.upiId : null) || agencySettings?.upi || agencySettings?.upiId || agencySettings?.upi_id || '';
-    const bankDetailsObj = parseBankDetails(rawBankData, agencySettings, companyName, upiFallback);
+    const bankDetailsObj = resolveAgencyBankDetails({
+        agencySettings,
+        agent,
+        itinerary,
+        companyName,
+    });
+
+    // Obsidian Logistics summary & lightbox state
+    const groupedHotels = groupHotelsByName(hotels);
+    const totalDays = days.length;
+    const totalHotelNights = getTotalHotelNights(groupedHotels);
+    const hasHotels = groupedHotels.length > 0;
+    const transitCount = flights.length + cabs.length + buses.length;
+    const hasTransit = transitCount > 0;
+
+    const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+    useEffect(() => {
+        if (!lightbox) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLightbox(null);
+            if (e.key === 'ArrowRight') setLightbox((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null);
+            if (e.key === 'ArrowLeft') setLightbox((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [lightbox]);
 
     return (
         <div className="luxury-wrap" style={{ width: "100%", backgroundColor: "#0a0a09" }}>
@@ -537,9 +417,19 @@ export const LuxuryTheme = ({
                     gap: 10px;
                     padding: 8px 0;
                     font-size: 14px;
+                    line-height: 1.25;
                     color: var(--muted);
                 }
-                .luxury-wrap .contact-row .icon { width: 12px; height: 12px; flex: none; opacity: .8; }
+                .luxury-wrap .contact-row .icon {
+                    width: 14px;
+                    height: 14px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    line-height: 1;
+                    flex: none;
+                    opacity: .85;
+                }
 
                 .luxury-wrap .consultant-block {
                     margin-top: 20px;
@@ -739,25 +629,32 @@ export const LuxuryTheme = ({
                     top: 18px;
                     left: 20px;
                     font-family: var(--font-mono);
-                    font-size: 10px;
+                    font-size: 10.5px;
+                    font-weight: 700;
                     letter-spacing: 2px;
                     text-transform: uppercase;
-                    color: var(--gold);
-                    background: rgba(10, 10, 9, 0.88);
+                    color: #f5f0e8;
+                    background: rgba(10, 10, 9, 0.94);
                     backdrop-filter: blur(8px);
                     -webkit-backdrop-filter: blur(8px);
-                    border: 1px solid rgba(201, 168, 76, 0.35);
-                    border-radius: 3px;
-                    padding: 6px 12px;
+                    border: 1px solid rgba(201, 168, 76, 0.65);
+                    border-radius: 999px;
+                    padding: 6px 14px;
                     display: inline-flex;
                     align-items: center;
                     gap: 8px;
                     z-index: 2;
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
                 }
-                .luxury-wrap .day-card .day-photo-header .day-tag-badge .day-date-sep {
+                .luxury-wrap .day-card .day-photo-header .day-tag-badge .day-num,
+                .luxury-wrap .day-card .day-no-photo-header .day-tag-badge-inline .day-num {
+                    color: #e5c76b;
+                    font-weight: 800;
+                }
+                .luxury-wrap .day-card .day-photo-header .day-tag-badge .day-date-sep,
+                .luxury-wrap .day-card .day-no-photo-header .day-tag-badge-inline .day-date-sep {
                     color: var(--gold);
-                    opacity: 0.6;
+                    opacity: 0.85;
                 }
 
                 /* Fallback header when no photo */
@@ -766,14 +663,15 @@ export const LuxuryTheme = ({
                 }
                 .luxury-wrap .day-card .day-no-photo-header .day-tag-badge-inline {
                     font-family: var(--font-mono);
-                    font-size: 10px;
+                    font-size: 10.5px;
+                    font-weight: 700;
                     letter-spacing: 2px;
                     text-transform: uppercase;
-                    color: var(--gold);
-                    background: rgba(10, 10, 9, 0.88);
-                    border: 1px solid rgba(201, 168, 76, 0.35);
-                    border-radius: 3px;
-                    padding: 6px 12px;
+                    color: #f5f0e8;
+                    background: rgba(10, 10, 9, 0.94);
+                    border: 1px solid rgba(201, 168, 76, 0.65);
+                    border-radius: 999px;
+                    padding: 6px 14px;
                     display: inline-flex;
                     align-items: center;
                     gap: 8px;
@@ -1286,6 +1184,318 @@ export const LuxuryTheme = ({
                     font-size: 14px;
                     color: var(--muted);
                 }
+
+                /* ---------- STITCH LUXURY OBSIDIAN PDF LOGISTICS ---------- */
+                .luxury-wrap .obs-book {
+                    border: 1px solid rgba(201, 168, 76, 0.25);
+                    background: #0a0a09;
+                    display: flex;
+                    align-items: stretch;
+                    margin-top: 28px;
+                }
+                .luxury-wrap .obs-spine {
+                    width: 40px;
+                    flex-shrink: 0;
+                    background: #14120f;
+                    border-right: 1px solid rgba(201, 168, 76, 0.2);
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 20px 0;
+                }
+                .luxury-wrap .obs-spine-text {
+                    writing-mode: vertical-rl;
+                    transform: rotate(180deg);
+                    white-space: nowrap;
+                }
+                .luxury-wrap .obs-folio {
+                    flex: 1;
+                    min-width: 0;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .luxury-wrap .obs-dm-label {
+                    font-family: var(--font-mono);
+                    font-size: 9.5px;
+                    letter-spacing: 2.2px;
+                    text-transform: uppercase;
+                    line-height: 1.4;
+                }
+                .luxury-wrap .obs-tabular {
+                    font-variant-numeric: tabular-nums;
+                }
+                .luxury-wrap .obs-header-band {
+                    background: #0a0a09;
+                    padding: 22px 24px;
+                    border-bottom: 1px solid rgba(201, 168, 76, 0.2);
+                    display: grid;
+                    grid-template-columns: repeat(12, minmax(0, 1fr));
+                    gap: 18px;
+                    align-items: center;
+                }
+                .luxury-wrap .obs-stamp-grid {
+                    background: #14120f;
+                    border: 1px solid rgba(201, 168, 76, 0.16);
+                    border-radius: 2px;
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+                .luxury-wrap .obs-stamp-cell {
+                    padding: 10px 12px;
+                    border-right: 1px solid rgba(201, 168, 76, 0.16);
+                    border-bottom: 1px solid rgba(201, 168, 76, 0.16);
+                    min-width: 0;
+                }
+                .luxury-wrap .obs-stamp-cell:nth-child(2n) {
+                    border-right: none;
+                }
+                .luxury-wrap .obs-part-head {
+                    display: flex;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 12px;
+                    flex-wrap: wrap;
+                }
+                .luxury-wrap .obs-dispatch-band {
+                    background: #14120f;
+                    padding: 20px 24px;
+                    border-bottom: 1px solid rgba(201, 168, 76, 0.2);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 14px;
+                }
+                .luxury-wrap .obs-ticket-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+                    gap: 12px;
+                    align-items: stretch;
+                }
+                .luxury-wrap .obs-ticket {
+                    background: #0a0a09;
+                    border: 1px solid rgba(201, 168, 76, 0.16);
+                    border-radius: 2px;
+                    overflow: hidden;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    page-break-inside: avoid;
+                }
+                .luxury-wrap .obs-gold-strip {
+                    background: rgba(201, 168, 76, 0.06);
+                    border-bottom: 1px solid rgba(201, 168, 76, 0.15);
+                    padding: 7px 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .luxury-wrap .obs-ticket-body {
+                    padding: 12px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .luxury-wrap .obs-ticket-foot {
+                    padding: 8px 12px;
+                    border-top: 1px solid rgba(201, 168, 76, 0.18);
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                }
+                .luxury-wrap .obs-layover-bar {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 3px 8px;
+                    background: rgba(201, 168, 76, 0.08);
+                    border: 1px solid rgba(201, 168, 76, 0.22);
+                    border-radius: 2px;
+                    color: var(--gold);
+                    font-family: var(--font-mono);
+                    font-size: 9.5px;
+                    letter-spacing: 1px;
+                }
+                .luxury-wrap .obs-residences-band {
+                    background: #0a0a09;
+                    padding: 22px 24px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 18px;
+                }
+                .luxury-wrap .obs-res-card {
+                    background: #14120f;
+                    border: 1px solid rgba(201, 168, 76, 0.16);
+                    border-radius: 2px;
+                    display: grid;
+                    grid-template-columns: repeat(12, minmax(0, 1fr));
+                    align-items: stretch;
+                    overflow: hidden;
+                    page-break-inside: avoid;
+                }
+                .luxury-wrap .obs-span-7 { grid-column: span 7 / span 7; min-width: 0; }
+                .luxury-wrap .obs-span-5 { grid-column: span 5 / span 5; min-width: 0; }
+                .luxury-wrap .obs-span-12 { grid-column: span 12 / span 12; min-width: 0; }
+                .luxury-wrap .obs-res-media {
+                    padding: 10px;
+                    display: flex;
+                    align-items: stretch;
+                }
+                .luxury-wrap .obs-bento-grid {
+                    position: relative;
+                    display: grid;
+                    gap: 4px;
+                    width: 100%;
+                    height: 176px;
+                    overflow: hidden;
+                    border-radius: 2px;
+                    background: #0a0a09;
+                }
+                .luxury-wrap .obs-bento-grid.bento-1 {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: 1fr;
+                }
+                .luxury-wrap .obs-bento-grid.bento-2 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-rows: 1fr;
+                }
+                .luxury-wrap .obs-bento-grid.bento-3 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-rows: repeat(2, minmax(0, 1fr));
+                }
+                .luxury-wrap .obs-bento-cell {
+                    position: relative;
+                    width: 100%;
+                    height: 100%;
+                    overflow: hidden;
+                    min-width: 0;
+                    min-height: 0;
+                }
+                .luxury-wrap .obs-bento-cell.span-2-2 {
+                    grid-column: span 2 / span 2;
+                    grid-row: span 2 / span 2;
+                }
+                .luxury-wrap .obs-bento-cell.span-2-1 {
+                    grid-column: span 2 / span 2;
+                }
+                .luxury-wrap .obs-bento-btn {
+                    border: 0;
+                    padding: 0;
+                    background: transparent;
+                    cursor: pointer;
+                    display: block;
+                }
+                .luxury-wrap .obs-bento-cell img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                }
+                .luxury-wrap .obs-photo-overlay {
+                    position: absolute;
+                    bottom: 8px;
+                    right: 8px;
+                    padding: 2px 8px;
+                    border-radius: 2px;
+                    background: rgba(10, 10, 9, 0.78);
+                    border: 1px solid rgba(201, 168, 76, 0.25);
+                    color: var(--cream);
+                    pointer-events: none;
+                }
+                .luxury-wrap .obs-monolith {
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                }
+                .luxury-wrap .obs-monolith.border-left {
+                    border-left: 1px solid rgba(201, 168, 76, 0.18);
+                }
+                .luxury-wrap .obs-monolith.border-right {
+                    border-right: 1px solid rgba(201, 168, 76, 0.18);
+                }
+                .luxury-wrap .obs-res-meta-grid {
+                    border-top: 1px solid rgba(201, 168, 76, 0.18);
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+                }
+                .luxury-wrap .obs-res-meta-cell {
+                    padding: 8px 12px;
+                    border-right: 1px solid rgba(201, 168, 76, 0.18);
+                    min-width: 0;
+                }
+                .luxury-wrap .obs-res-meta-cell:last-child {
+                    border-right: none;
+                }
+                .luxury-wrap .obs-lightbox {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    z-index: 9999;
+                    background: rgba(10, 10, 9, 0.92);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 24px;
+                }
+                .luxury-wrap .obs-lightbox-inner {
+                    max-width: 880px;
+                    width: 100%;
+                    background: #14120f;
+                    border: 1px solid rgba(201, 168, 76, 0.35);
+                    border-radius: 2px;
+                    overflow: hidden;
+                }
+                .luxury-wrap .obs-lightbox-img {
+                    width: 100%;
+                    max-height: 75vh;
+                    object-fit: contain;
+                    display: block;
+                    background: #0a0a09;
+                }
+                .luxury-wrap .obs-lightbox-bar {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    padding: 12px 16px;
+                    color: var(--cream);
+                    font-size: 13px;
+                }
+                .luxury-wrap .obs-lightbox-btn {
+                    background: rgba(201, 168, 76, 0.14);
+                    border: 1px solid rgba(201, 168, 76, 0.3);
+                    color: var(--cream);
+                    border-radius: 2px;
+                    padding: 6px 12px;
+                    font-family: var(--font-mono);
+                    font-size: 10.5px;
+                    letter-spacing: 1px;
+                    text-transform: uppercase;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                }
+
+                @media (max-width: 639px) {
+                    .luxury-wrap .obs-spine {
+                        display: none;
+                    }
+                    .luxury-wrap .obs-span-7,
+                    .luxury-wrap .obs-span-5 {
+                        grid-column: span 12 / span 12;
+                    }
+                    .luxury-wrap .obs-monolith.border-left,
+                    .luxury-wrap .obs-monolith.border-right {
+                        border-left: none;
+                        border-right: none;
+                        border-top: 1px solid rgba(201, 168, 76, 0.18);
+                    }
+                }
                 `}
             </style>
 
@@ -1297,40 +1507,20 @@ export const LuxuryTheme = ({
                     data-pdf-section="cover"
                     style={{ backgroundImage: `url('${coverImage}')` }}
                 >
-                    {/* Agency logo badge — top right corner */}
+                    {/* Agency brand lockup — top right corner */}
                     {(logoUrl || companyName) ? (
-                        <div className="luxury-logo-badge">
-                            {logoUrl ? (
-                                <img
-                                    src={logoUrl}
-                                    alt={companyName || "Agency Logo"}
-                                    crossOrigin="anonymous"
-                                    style={{
-                                        maxHeight: "38px",
-                                        maxWidth: "120px",
-                                        objectFit: "contain",
-                                        display: "block"
-                                    }}
-                                />
-                            ) : (
-                                <div
-                                    style={{
-                                        width: "34px",
-                                        height: "34px",
-                                        borderRadius: "50%",
-                                        background: "var(--gold)",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        color: "#0a0a09",
-                                        fontWeight: 700,
-                                        fontSize: "15px",
-                                        fontFamily: "var(--font-display)"
-                                    }}
-                                >
-                                    {(companyName || 'G').charAt(0).toUpperCase()}
-                                </div>
-                            )}
+                        <div style={{ position: "absolute", top: "28px", right: "32px", zIndex: 10 }}>
+                            <AgencyLogoPlaque
+                                theme="luxury"
+                                logoUrl={logoUrl}
+                                companyName={companyName}
+                                accentColor="#c9a84c"
+                                showName={Boolean(companyName)}
+                                maxHeight={34}
+                                maxWidth={112}
+                                monogramSize={30}
+                                padding="8px 16px"
+                            />
                         </div>
                     ) : null}
 
@@ -1340,7 +1530,7 @@ export const LuxuryTheme = ({
                         </h1>
                         {((itinerary as any)?.subtitle || clientNameResolved) && (
                             <p>
-                                {(itinerary as any)?.subtitle || `A bespoke travel itinerary prepared for ${clientNameResolved}`}
+                                {(itinerary as any)?.subtitle || `Travel itinerary prepared for ${clientNameResolved}`}
                             </p>
                         )}
                     </div>
@@ -1361,25 +1551,25 @@ export const LuxuryTheme = ({
                             <div className="contact-list">
                                 {agentEmail && (
                                     <div className="contact-row">
-                                        <span className="icon"><PdfMailIcon size={12} color="#c9a96e" /></span>
+                                        <span className="icon"><StitchIcon name="mail" size={13} color="#c9a96e" style={{ display: "block" }} /></span>
                                         <span data-field="agency.email">{agentEmail}</span>
                                     </div>
                                 )}
                                 {agentPhone && (
                                     <div className="contact-row">
-                                        <span className="icon"><PdfPhoneIcon size={12} color="#c9a96e" /></span>
+                                        <span className="icon"><StitchIcon name="phone" size={13} color="#c9a96e" style={{ display: "block" }} /></span>
                                         <span data-field="agency.phone">{agentPhone}</span>
                                     </div>
                                 )}
                                 {agentWebsite && (
                                     <div className="contact-row">
-                                        <span className="icon"><PdfGlobeIcon size={12} color="#c9a96e" /></span>
+                                        <span className="icon"><StitchIcon name="language" size={13} color="#c9a96e" style={{ display: "block" }} /></span>
                                         <span data-field="agency.website">{agentWebsite}</span>
                                     </div>
                                 )}
                                 {agentAddress && (
                                     <div className="contact-row">
-                                        <span className="icon"><PdfPinIcon size={12} color="#c9a96e" /></span>
+                                        <span className="icon"><StitchIcon name="location_on" size={13} color="#c9a96e" style={{ display: "block" }} /></span>
                                         <span data-field="agency.address">{agentAddress}</span>
                                     </div>
                                 )}
@@ -1393,48 +1583,58 @@ export const LuxuryTheme = ({
                             )}
                         </div>
 
-                        {(clientNameResolved || clientEmail || clientPhone || travellerSummaryStr || departureDate || returnDate) ? (
-                            <div className="client-details">
-                                <div className="label">Client Details</div>
+                        <div className="client-details">
+                            <div className="label">Trip &amp; Client Details</div>
 
-                                {clientNameResolved && (
-                                    <div className="booking-row">
-                                        <span className="k">Client Name</span>
-                                        <span className="v" data-field="booking.guestNames">{clientNameResolved}</span>
-                                    </div>
-                                )}
-                                {clientEmail && (
-                                    <div className="booking-row">
-                                        <span className="k">Email</span>
-                                        <span className="v">{clientEmail}</span>
-                                    </div>
-                                )}
-                                {clientPhone && (
-                                    <div className="booking-row">
-                                        <span className="k">Phone</span>
-                                        <span className="v">{clientPhone}</span>
-                                    </div>
-                                )}
-                                {travellerSummaryStr && (
-                                    <div className="booking-row">
-                                        <span className="k">Travellers</span>
-                                        <span className="v">{travellerSummaryStr}</span>
-                                    </div>
-                                )}
-                                {departureDate && (
-                                    <div className="booking-row">
-                                        <span className="k">Departure</span>
-                                        <span className="v">{departureDate}</span>
-                                    </div>
-                                )}
-                                {returnDate && (
-                                    <div className="booking-row">
-                                        <span className="k">Return</span>
-                                        <span className="v">{returnDate}</span>
-                                    </div>
-                                )}
+                            {clientNameResolved && (
+                                <div className="booking-row">
+                                    <span className="k">Client Name</span>
+                                    <span className="v" data-field="booking.guestNames">{clientNameResolved}</span>
+                                </div>
+                            )}
+                            {clientEmail && (
+                                <div className="booking-row">
+                                    <span className="k">Email</span>
+                                    <span className="v">{clientEmail}</span>
+                                </div>
+                            )}
+                            {clientPhone && (
+                                <div className="booking-row">
+                                    <span className="k">Phone</span>
+                                    <span className="v">{clientPhone}</span>
+                                </div>
+                            )}
+                            {travellerSummaryStr && (
+                                <div className="booking-row">
+                                    <span className="k">Travellers</span>
+                                    <span className="v">{travellerSummaryStr}</span>
+                                </div>
+                            )}
+                            {days.length > 0 && (
+                                <div className="booking-row">
+                                    <span className="k">Duration</span>
+                                    <span className="v">{days.length} {days.length === 1 ? 'Day' : 'Days'}{days.length > 1 ? ` / ${days.length - 1} ${days.length - 1 === 1 ? 'Night' : 'Nights'}` : ''}</span>
+                                </div>
+                            )}
+                            <div className="booking-row">
+                                <span className="k">Total Budget</span>
+                                <span className="v" style={{ color: '#c9a84c' }}>
+                                    {displayFinalTotal > 0 ? formatCurrency(displayFinalTotal, currency) : 'On Request'}
+                                </span>
                             </div>
-                        ) : null}
+                            {departureDate && (
+                                <div className="booking-row">
+                                    <span className="k">Departure</span>
+                                    <span className="v">{departureDate}</span>
+                                </div>
+                            )}
+                            {returnDate && (
+                                <div className="booking-row">
+                                    <span className="k">Return</span>
+                                    <span className="v">{returnDate}</span>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </section>
 
@@ -1589,7 +1789,7 @@ export const LuxuryTheme = ({
                                                 {hasStay && (
                                                     <div className="meta-item">
                                                         <div className="meta-label">
-                                                            <span>🏨</span> Accommodation
+                                                            <StitchIcon name="hotel" size={13} color="var(--gold)" /> Accommodation
                                                         </div>
                                                         <div className="meta-val">{stayName}</div>
                                                         {stayNote && <div className="meta-note">{stayNote}</div>}
@@ -1598,7 +1798,7 @@ export const LuxuryTheme = ({
                                                 {hasMeals && (
                                                     <div className="meta-item">
                                                         <div className="meta-label">
-                                                            <span>🍽️</span> Dining &amp; Meals
+                                                            <StitchIcon name="restaurant" size={13} color="var(--gold)" /> Dining &amp; Meals
                                                         </div>
                                                         {mealsStr ? (
                                                             <div className="meta-val">{mealsStr}</div>
@@ -1628,20 +1828,24 @@ export const LuxuryTheme = ({
 
                                         {activities.length > 0 && (
                                             <div className="activity-list">
-                                                {activities.map((actItem, aIdx) => (
+                                                {activities.map((actItem, aIdx) => {
+                                                    const showTime = showTimestamps !== false && Boolean(actItem.time);
+                                                    return (
                                                     <div className="activity-row" key={aIdx}>
-                                                        <span className="bullet">◆</span>
-                                                        {showTimestamps !== false && actItem.time ? (
+                                                        {showTime ? (
                                                             <span className="activity-time">{actItem.time}</span>
-                                                        ) : null}
+                                                        ) : (
+                                                            <span className="bullet">◆</span>
+                                                        )}
                                                         <div
                                                             className="activity-desc"
                                                             data-field={`days[${idx}].activities[${aIdx}]`}
                                                         >
-                                                            {renderFormattedText(actItem.text)}
+                                                            {renderActivityText(actItem.text)}
                                                         </div>
                                                     </div>
-                                                ))}
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                     </div>
@@ -1651,40 +1855,438 @@ export const LuxuryTheme = ({
                     </section>
                 )}
 
-                {/* LOGISTICS SUMMARY (PANEL BG) */}
-                {(hotels.length > 0 || flights.length > 0) && (
-                    <section className="sec-bg-panel" data-pdf-section="logistics">
-                        <div className="section-inner">
-                            <span className="eyebrow">Accommodations &amp; Flights</span>
-                            <h2 className="display incl-heading">Logistics Overview</h2>
+                {/* LOGISTICS SUMMARY — STITCH LUXURY OBSIDIAN PDF */}
+                {(hasHotels || hasTransit) && (() => {
+                    const f0Origin = flights.length > 0 ? parseAirportDisplay(flights[0]?.departureAirport).code : '';
+                    const f0Dest = flights.length > 0 ? parseAirportDisplay(flights[0]?.arrivalAirport).code : '';
+                    const lastDest = flights.length > 0
+                        ? parseAirportDisplay(flights[flights.length - 1]?.connectingArrivalAirport || flights[flights.length - 1]?.arrivalAirport).code
+                        : '';
+                    const corridorLabel = flights.length > 1 && f0Origin && f0Dest && f0Origin === lastDest && f0Origin !== f0Dest
+                        ? `${f0Origin} ⇄ ${f0Dest}`
+                        : (f0Origin && f0Dest && f0Origin !== f0Dest ? `${f0Origin} → ${f0Dest}` : '');
 
-                            <div className="logistics-grid">
-                                {hotels.map((h, i) => (
-                                    <div className="logistics-card" key={`h-${i}`}>
-                                        <div className="card-type">Hotel Accommodation</div>
-                                        <div className="card-title">{h.name || 'Luxury Hotel'}</div>
-                                        {(h as any).roomType && <div className="card-detail">Room: {(h as any).roomType}</div>}
-                                        {h.checkIn && <div className="card-detail">Check-in: {h.checkIn}</div>}
-                                        {h.checkOut && <div className="card-detail">Check-out: {h.checkOut}</div>}
-                                    </div>
-                                ))}
+                    const groundStamp = [
+                        cabs.length > 0 ? `${String(cabs.length).padStart(2, '0')} ${cabs.length === 1 ? 'Cab' : 'Cabs'}` : '',
+                        buses.length > 0 ? `${String(buses.length).padStart(2, '0')} ${buses.length === 1 ? 'Coach' : 'Coaches'}` : '',
+                    ].filter(Boolean).join(' • ');
 
-                                {flights.map((f, i) => (
-                                    <div className="logistics-card" key={`f-${i}`}>
-                                        <div className="card-type">Flight Transfer</div>
-                                        <div className="card-title">{f.airline || 'Flight'} {f.flightNumber ? `#${f.flightNumber}` : ''}</div>
-                                        {(f.departureAirport || f.arrivalAirport) && (
-                                            <div className="card-detail">{f.departureAirport || ''} → {f.arrivalAirport || ''}</div>
+                    const spineParts = [
+                        companyName,
+                        title,
+                        corridorLabel,
+                        totalHotelNights > 0 ? `${String(totalHotelNights).padStart(2, '0')} Nights` : '',
+                    ].filter(Boolean);
+
+                    return (
+                        <section className="sec-bg-panel" data-pdf-section="logistics">
+                            <div className="section-inner">
+                                <span className="eyebrow">Accommodations &amp; Flights</span>
+                                <h2 className="display incl-heading">Logistics Overview</h2>
+
+                                <div className="obs-book">
+                                    {/* Architectural Book Spine */}
+                                    {spineParts.length > 0 && (
+                                        <div className="obs-spine">
+                                            <StitchIcon name="flight" size={16} color="var(--gold)" />
+                                            <span className="obs-spine-text obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                {spineParts.join(' • ')}
+                                            </span>
+                                            <span className="obs-dm-label" style={{ color: "var(--muted)" }}>01</span>
+                                        </div>
+                                    )}
+
+                                    <div className="obs-folio">
+                                        {/* Asymmetric Split Header + 2x2 Stamp Box */}
+                                        <div className="obs-header-band">
+                                            <div className="obs-span-7" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                                                <span className="obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                    {[
+                                                        totalDays > 0 ? `${totalDays} ${totalDays === 1 ? 'Day' : 'Days'}` : '',
+                                                        totalHotelNights > 0 ? `${totalHotelNights} ${totalHotelNights === 1 ? 'Night' : 'Nights'}` : '',
+                                                    ].filter(Boolean).join(' / ') || 'Travel Dossier'}
+                                                </span>
+                                                <h3 className="display" style={{ fontSize: "28px", lineHeight: 1.1, color: "var(--cream)" }}>
+                                                    {title || 'Private Dossier'}
+                                                </h3>
+                                            </div>
+
+                                            <div className="obs-span-5">
+                                                <div className="obs-stamp-grid">
+                                                    {hasHotels && (
+                                                        <div className="obs-stamp-cell">
+                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>Stays</span>
+                                                            <span style={{ fontSize: "15px", color: "var(--cream)" }}>
+                                                                {String(groupedHotels.length).padStart(2, '0')} {groupedHotels.length === 1 ? 'Residence' : 'Residences'}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {(corridorLabel || totalDays > 0) && (
+                                                        <div className="obs-stamp-cell">
+                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>
+                                                                {corridorLabel ? 'Corridor' : 'Duration'}
+                                                            </span>
+                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--gold)", marginTop: "4px" }}>
+                                                                {corridorLabel || `${totalDays}D`}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {flights.length > 0 && (
+                                                        <div className="obs-stamp-cell" style={{ borderBottom: "none" }}>
+                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>Air</span>
+                                                            <span style={{ fontSize: "15px", color: "var(--cream)" }}>
+                                                                {String(flights.length).padStart(2, '0')} {flights.length === 1 ? 'Flight' : 'Flights'}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {groundStamp && (
+                                                        <div className="obs-stamp-cell" style={{ borderBottom: "none" }}>
+                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>Ground</span>
+                                                            <span style={{ fontSize: "14px", color: "var(--cream)" }}>{groundStamp}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* PART I: AIR & GROUND DISPATCH TICKET RIBBON (#14120f) */}
+                                        {hasTransit && (
+                                            <div className="obs-dispatch-band" style={{ borderBottom: hasHotels ? '1px solid rgba(201, 168, 76, 0.2)' : 'none' }}>
+                                                <div className="obs-part-head">
+                                                    <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
+                                                        <span className="obs-dm-label" style={{ color: "var(--gold)" }}>Part I</span>
+                                                        <h4 className="display" style={{ fontSize: "20px", color: "var(--cream)" }}>Air &amp; Ground Dispatch</h4>
+                                                    </div>
+                                                    <span className="obs-dm-label" style={{ color: "var(--muted)" }}>
+                                                        {transitCount} {transitCount === 1 ? 'Transfer' : 'Transfers'}
+                                                    </span>
+                                                </div>
+
+                                                <div className="obs-ticket-grid">
+                                                    {flights.map((f, idx) => {
+                                                        const fDays = getValidDayNumbers(f.dayIndex, f.dayIndices);
+                                                        const fDayLabel = formatDaySpan(fDays);
+                                                        const isConnecting = f.flightType === 'connecting' || Boolean(f.connectingDepartureAirport || f.connectingArrivalAirport);
+                                                        const leg1Dur = calculateDuration(f.departure, f.arrival);
+                                                        const leg2Dur = isConnecting ? calculateDuration(f.connectingDeparture, f.connectingArrival) : null;
+                                                        const fromParsed = parseAirportDisplay(f.departureAirport);
+                                                        const toParsed = parseAirportDisplay(f.arrivalAirport);
+                                                        const cFromParsed = parseAirportDisplay(f.connectingDepartureAirport);
+                                                        const cToParsed = parseAirportDisplay(f.connectingArrivalAirport);
+                                                        const isReturn = flights.length > 1 && idx === flights.length - 1 && totalDays > 1 && fDays.includes(totalDays - 1);
+                                                        const leg1Carrier = [f.airline, f.flightNumber].filter(Boolean).join(' ');
+                                                        const leg2Carrier = [f.connectingAirline, f.connectingFlightNumber].filter(Boolean).join(' ');
+                                                        const leg1Detail = [
+                                                            leg1Carrier,
+                                                            leg1Dur ? leg1Dur.formatted : '',
+                                                            isConnecting ? 'Leg 1' : (f.flightType === 'direct' ? 'Direct' : ''),
+                                                            f.terminal,
+                                                        ].filter(Boolean).join(' • ');
+                                                        const leg2Detail = [
+                                                            leg2Carrier,
+                                                            leg2Dur ? leg2Dur.formatted : '',
+                                                            f.connectingTerminal,
+                                                        ].filter(Boolean).join(' • ');
+                                                        const pnrFooter = [
+                                                            f.pnr,
+                                                            isConnecting && f.connectingPnr && f.connectingPnr !== f.pnr ? f.connectingPnr : '',
+                                                        ].filter(Boolean).join(' / ');
+
+                                                        return (
+                                                            <article key={`obs-f-${f.id || idx}`} className="obs-ticket">
+                                                                <div>
+                                                                    <div className="obs-gold-strip">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                                            Flight{fDayLabel ? ` • ${fDayLabel}` : ''}
+                                                                        </span>
+                                                                        <StitchIcon name={isReturn ? 'flight_land' : 'flight_takeoff'} size={13} color="var(--gold)" />
+                                                                    </div>
+
+                                                                    <div className="obs-ticket-body">
+                                                                        {(fromParsed.code || toParsed.code) && (
+                                                                            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px" }}>
+                                                                                <span className="display" style={{ fontSize: "20px", color: "var(--cream)" }}>{fromParsed.code}</span>
+                                                                                <span className="obs-dm-label" style={{ color: "var(--muted)" }}>→</span>
+                                                                                <span className="display" style={{ fontSize: "20px", color: "var(--cream)", textAlign: "right" }}>{toParsed.code}</span>
+                                                                            </div>
+                                                                        )}
+                                                                        {(f.departure || f.arrival) && (
+                                                                            <span className="obs-dm-label obs-tabular" style={{ color: "var(--label)" }}>
+                                                                                {[f.departure, f.arrival].filter(Boolean).join(' – ')}
+                                                                            </span>
+                                                                        )}
+                                                                        {leg1Detail && (
+                                                                            <p style={{ fontSize: "12.5px", color: "var(--cream-soft)", lineHeight: 1.4 }}>{leg1Detail}</p>
+                                                                        )}
+
+                                                                        {f.layover && (
+                                                                            <span className="obs-layover-bar">
+                                                                                <StitchIcon name="schedule" size={11} color="var(--gold)" />
+                                                                                <span>Layover: {f.layover}</span>
+                                                                            </span>
+                                                                        )}
+
+                                                                        {isConnecting && (cFromParsed.code || cToParsed.code || f.connectingDeparture || f.connectingArrival || leg2Detail) && (
+                                                                            <div style={{ paddingTop: "8px", borderTop: "1px dashed rgba(201, 168, 76, 0.2)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                                                                                {(cFromParsed.code || cToParsed.code) && (
+                                                                                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px" }}>
+                                                                                        <span className="display" style={{ fontSize: "17px", color: "var(--cream)" }}>{cFromParsed.code}</span>
+                                                                                        <span className="obs-dm-label" style={{ color: "var(--muted)" }}>→</span>
+                                                                                        <span className="display" style={{ fontSize: "17px", color: "var(--cream)", textAlign: "right" }}>{cToParsed.code}</span>
+                                                                                    </div>
+                                                                                )}
+                                                                                {(f.connectingDeparture || f.connectingArrival) && (
+                                                                                    <span className="obs-dm-label obs-tabular" style={{ color: "var(--label)" }}>
+                                                                                        {[f.connectingDeparture, f.connectingArrival].filter(Boolean).join(' – ')}
+                                                                                    </span>
+                                                                                )}
+                                                                                {leg2Detail && (
+                                                                                    <p style={{ fontSize: "12px", color: "var(--cream-soft)", lineHeight: 1.4 }}>{leg2Detail}</p>
+                                                                                )}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+
+                                                                {pnrFooter && (
+                                                                    <div className="obs-ticket-foot">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--muted)" }}>PNR</span>
+                                                                        <span className="obs-dm-label obs-tabular" style={{ color: "var(--gold)" }}>{pnrFooter}</span>
+                                                                    </div>
+                                                                )}
+                                                            </article>
+                                                        );
+                                                    })}
+
+                                                    {cabs.map((c, idx) => {
+                                                        const cDays = getValidDayNumbers(c.dayIndex, c.dayIndices);
+                                                        const cDayLabel = formatDaySpan(cDays);
+                                                        const cabSub = [
+                                                            c.pickupTime ? `Pickup ${c.pickupTime}` : '',
+                                                            c.driverName,
+                                                            c.driverContact,
+                                                        ].filter(Boolean).join(' • ');
+
+                                                        return (
+                                                            <article key={`obs-c-${c.id || idx}`} className="obs-ticket">
+                                                                <div>
+                                                                    <div className="obs-gold-strip">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                                            Cab{cDayLabel ? ` • ${cDayLabel}` : ''}
+                                                                        </span>
+                                                                        <StitchIcon name="directions_car" size={13} color="var(--gold)" />
+                                                                    </div>
+
+                                                                    <div className="obs-ticket-body">
+                                                                        {c.vehicleType && (
+                                                                            <span style={{ fontSize: "14.5px", fontWeight: 600, color: "var(--cream)", lineHeight: 1.35 }}>
+                                                                                {c.vehicleType}
+                                                                            </span>
+                                                                        )}
+                                                                        {c.route && (
+                                                                            <p style={{ fontSize: "12.5px", color: "var(--cream-soft)", lineHeight: 1.4 }}>{c.route}</p>
+                                                                        )}
+                                                                        {cabSub && (
+                                                                            <span className="obs-dm-label" style={{ color: "var(--label)" }}>{cabSub}</span>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+
+                                                                {c.bookingRef && (
+                                                                    <div className="obs-ticket-foot">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--muted)" }}>Ref</span>
+                                                                        <span className="obs-dm-label obs-tabular" style={{ color: "var(--gold)" }}>{c.bookingRef}</span>
+                                                                    </div>
+                                                                )}
+                                                            </article>
+                                                        );
+                                                    })}
+
+                                                    {buses.map((b, idx) => {
+                                                        const bDays = getValidDayNumbers(b.dayIndex, b.dayIndices);
+                                                        const bDayLabel = formatDaySpan(bDays);
+                                                        const busSchedule = [
+                                                            b.departureTime ? `Departs ${b.departureTime}` : '',
+                                                            b.reportingTime ? `Report ${b.reportingTime}` : '',
+                                                        ].filter(Boolean).join(' • ');
+
+                                                        return (
+                                                            <article key={`obs-b-${b.id || idx}`} className="obs-ticket">
+                                                                <div>
+                                                                    <div className="obs-gold-strip">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                                            Coach{bDayLabel ? ` • ${bDayLabel}` : ''}
+                                                                        </span>
+                                                                        <StitchIcon name="directions_bus" size={13} color="var(--gold)" />
+                                                                    </div>
+
+                                                                    <div className="obs-ticket-body">
+                                                                        {b.busType && (
+                                                                            <span style={{ fontSize: "14.5px", fontWeight: 600, color: "var(--cream)", lineHeight: 1.35 }}>
+                                                                                {b.busType}
+                                                                            </span>
+                                                                        )}
+                                                                        {busSchedule && (
+                                                                            <span className="obs-dm-label obs-tabular" style={{ color: "var(--label)" }}>{busSchedule}</span>
+                                                                        )}
+                                                                        {b.route && (
+                                                                            <p style={{ fontSize: "12.5px", color: "var(--cream-soft)", lineHeight: 1.4 }}>{b.route}</p>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+
+                                                                {b.pnr && (
+                                                                    <div className="obs-ticket-foot">
+                                                                        <span className="obs-dm-label" style={{ color: "var(--muted)" }}>Ref</span>
+                                                                        <span className="obs-dm-label obs-tabular" style={{ color: "var(--gold)" }}>{b.pnr}</span>
+                                                                    </div>
+                                                                )}
+                                                            </article>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
                                         )}
-                                        {(f.departure || (f as any).departureTime) && (
-                                            <div className="card-detail">Dep: {f.departure || (f as any).departureTime}</div>
+
+                                        {/* PART II: CHECKERBOARD ALTERNATING RESIDENCES GALLERY (#0a0a09) */}
+                                        {hasHotels && (
+                                            <div className="obs-residences-band">
+                                                <div className="obs-part-head" style={{ borderBottom: "1px solid rgba(201, 168, 76, 0.2)", paddingBottom: "10px" }}>
+                                                    <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
+                                                        <span className="obs-dm-label" style={{ color: "var(--gold)" }}>
+                                                            {hasTransit ? 'Part II' : 'Part I'}
+                                                        </span>
+                                                        <h4 className="display" style={{ fontSize: "20px", color: "var(--cream)" }}>The Residences</h4>
+                                                    </div>
+                                                    <span className="obs-dm-label" style={{ color: "var(--muted)" }}>
+                                                        {groupedHotels.length} {groupedHotels.length === 1 ? 'Residence' : 'Residences'}
+                                                    </span>
+                                                </div>
+
+                                                {groupedHotels.map((h, i) => {
+                                                    const validImages = extractHotelImageUrls(h);
+                                                    const visibleImages = validImages.slice(0, 3);
+                                                    const photoCount = validImages.length;
+                                                    const hasPhotos = visibleImages.length > 0;
+                                                    const layoutClass = photoCount >= 3 ? 'bento-3' : photoCount === 2 ? 'bento-2' : 'bento-1';
+                                                    const isFlipped = hasPhotos && i % 2 === 1;
+                                                    const stayDays = Array.from(new Set((h.stays || []).map((s) => s.dayIndex).filter((d) => d >= 0))).sort((a, b) => a - b);
+                                                    const stayNights = sumStayNights(h.stays, h.nights);
+                                                    const dayLabel = formatDaySpan(stayDays);
+                                                    const stayChip = [dayLabel, stayNights > 0 ? `${stayNights}N` : ''].filter(Boolean).join(' • ');
+                                                    const hasFooterMeta = Boolean(h.checkIn || h.checkOut || h.bookingRef);
+
+                                                    const mediaBlock = hasPhotos ? (
+                                                        <div key="media" className="obs-span-7 obs-res-media">
+                                                            <div className={`obs-bento-grid ${layoutClass}`}>
+                                                                {visibleImages.map((src, imgIdx) => {
+                                                                    const spanClass = photoCount >= 3
+                                                                        ? (imgIdx === 0 ? 'obs-bento-cell span-2-2' : 'obs-bento-cell')
+                                                                        : photoCount === 2
+                                                                            ? (imgIdx === 0 ? 'obs-bento-cell span-2-1' : 'obs-bento-cell')
+                                                                            : 'obs-bento-cell';
+
+                                                                    return isHtmlEditor ? (
+                                                                        <button
+                                                                            key={imgIdx}
+                                                                            type="button"
+                                                                            className={`${spanClass} obs-bento-btn`}
+                                                                            onClick={() => setLightbox({ images: validImages, index: imgIdx, title: h.name || '' })}
+                                                                            aria-label={`View ${h.name || 'residence'} photo ${imgIdx + 1}`}
+                                                                        >
+                                                                            <img src={src} alt={`${h.name || 'Residence'} view ${imgIdx + 1}`} crossOrigin="anonymous" />
+                                                                        </button>
+                                                                    ) : (
+                                                                        <div key={imgIdx} className={spanClass}>
+                                                                            <img src={src} alt={`${h.name || 'Residence'} view ${imgIdx + 1}`} crossOrigin="anonymous" />
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                                <span className="obs-photo-overlay obs-dm-label">
+                                                                    {photoCount} {photoCount === 1 ? 'Photo' : 'Photos'}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    ) : null;
+
+                                                    const monolithBorderClass = hasPhotos ? (isFlipped ? 'border-right' : 'border-left') : '';
+                                                    const monolithBlock = (
+                                                        <div key="monolith" className={`${hasPhotos ? 'obs-span-5' : 'obs-span-12'} obs-monolith ${monolithBorderClass}`}>
+                                                            {(stayChip || h.address) && (
+                                                                <div className="obs-gold-strip">
+                                                                    {stayChip ? <span className="obs-dm-label" style={{ color: "var(--gold)" }}>{stayChip}</span> : <span />}
+                                                                    {h.address && <span className="obs-dm-label" style={{ color: "var(--label)", textAlign: "right" }}>{h.address}</span>}
+                                                                </div>
+                                                            )}
+
+                                                            <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: "5px" }}>
+                                                                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                                                    {!hasPhotos && <StitchIcon name="hotel" size={16} color="var(--gold)" />}
+                                                                    {h.name && (
+                                                                        <h5 className="display" style={{ fontSize: "20px", lineHeight: 1.25, color: "var(--cream)" }}>
+                                                                            {h.name}
+                                                                        </h5>
+                                                                    )}
+                                                                </div>
+                                                                {typeof h.starRating === 'number' && h.starRating > 0 && (
+                                                                    <span style={{ fontSize: "12px", color: "var(--gold)", letterSpacing: "1.5px" }} aria-label={`${h.starRating} stars`}>
+                                                                        {'★'.repeat(Math.min(5, Math.round(h.starRating)))}
+                                                                    </span>
+                                                                )}
+                                                                {(h as any).roomType && (
+                                                                    <p style={{ fontSize: "13px", color: "var(--cream-soft)" }}>{(h as any).roomType}</p>
+                                                                )}
+                                                            </div>
+
+                                                            {hasFooterMeta && (
+                                                                <div className="obs-res-meta-grid">
+                                                                    {h.checkIn && (
+                                                                        <div className="obs-res-meta-cell">
+                                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>In</span>
+                                                                            <span className="obs-dm-label obs-tabular" style={{ color: "var(--cream)" }}>{h.checkIn}</span>
+                                                                        </div>
+                                                                    )}
+                                                                    {h.checkOut && (
+                                                                        <div className="obs-res-meta-cell">
+                                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>Out</span>
+                                                                            <span className="obs-dm-label obs-tabular" style={{ color: "var(--cream)" }}>{h.checkOut}</span>
+                                                                        </div>
+                                                                    )}
+                                                                    {h.bookingRef && (
+                                                                        <div className="obs-res-meta-cell" style={{ textAlign: "right" }}>
+                                                                            <span className="obs-dm-label" style={{ display: "block", color: "var(--muted)" }}>Ref</span>
+                                                                            <span className="obs-dm-label obs-tabular" style={{ color: "var(--gold)", wordBreak: "break-all" }}>{h.bookingRef}</span>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+
+                                                    return (
+                                                        <article key={`obs-h-${h.id || i}`} className="obs-res-card">
+                                                            {isFlipped ? (
+                                                                <>
+                                                                    {monolithBlock}
+                                                                    {mediaBlock}
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    {mediaBlock}
+                                                                    {monolithBlock}
+                                                                </>
+                                                            )}
+                                                        </article>
+                                                    );
+                                                })}
+                                            </div>
                                         )}
                                     </div>
-                                ))}
+                                </div>
                             </div>
-                        </div>
-                    </section>
-                )}
+                        </section>
+                    );
+                })()}
 
                 {/* INCLUSIONS & EXCLUSIONS (SIDE BY SIDE & MAIN BG) */}
                 {(inclusionsList.length > 0 || exclusionsList.length > 0) && (
@@ -1910,6 +2512,23 @@ export const LuxuryTheme = ({
                                                 </div>
                                             )}
 
+                                            {(bankDetailsObj.gstin || bankDetailsObj.pan) && (
+                                                <div className="bank-table-row">
+                                                    {bankDetailsObj.gstin && (
+                                                        <div className={`bank-cell ${bankDetailsObj.pan ? 'cell-half' : 'cell-full'}`}>
+                                                            <span className="cell-label">GSTIN / Tax ID</span>
+                                                            <span className="cell-val mono-accent">{bankDetailsObj.gstin}</span>
+                                                        </div>
+                                                    )}
+                                                    {bankDetailsObj.pan && (
+                                                        <div className={`bank-cell ${bankDetailsObj.gstin ? 'cell-half' : 'cell-full'}`}>
+                                                            <span className="cell-label">PAN Number</span>
+                                                            <span className="cell-val mono-accent">{bankDetailsObj.pan}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {bankDetailsObj.extraRows.map((extra, eIdx) => (
                                                 <div className="bank-table-row" key={eIdx}>
                                                     <div className="bank-cell cell-full">
@@ -1928,9 +2547,23 @@ export const LuxuryTheme = ({
 
                 {/* FOOTER (CENTER ALIGNED & DYNAMIC LOGO) */}
                 <footer>
-                    {(agent.companyName || agencySettings?.brand_name) && (
+                    {(logoUrl || companyName || agent.companyName || agencySettings?.brand_name) && (
+                        <div className="badge-container">
+                            <AgencyLogoPlaque
+                                theme="luxury"
+                                logoUrl={logoUrl}
+                                companyName={companyName || agent.companyName || agencySettings?.brand_name}
+                                accentColor="#c9a84c"
+                                maxHeight={46}
+                                maxWidth={150}
+                                monogramSize={44}
+                                padding="10px 18px"
+                            />
+                        </div>
+                    )}
+                    {(companyName || agent.companyName || agencySettings?.brand_name) && (
                         <div className="brand" data-field="footer.brandName">
-                            {agent.companyName || agencySettings?.brand_name}
+                            {companyName || agent.companyName || agencySettings?.brand_name}
                         </div>
                     )}
                     {agent.agentEmail && (
@@ -1942,6 +2575,60 @@ export const LuxuryTheme = ({
                 </footer>
 
             </div>
+
+            {isHtmlEditor && lightbox && lightbox.images.length > 0 && (
+                <div
+                    className="obs-lightbox"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={lightbox.title || 'Photo viewer'}
+                    onClick={() => setLightbox(null)}
+                >
+                    <div className="obs-lightbox-inner" onClick={(e) => e.stopPropagation()}>
+                        <img
+                            src={lightbox.images[lightbox.index]}
+                            alt={`${lightbox.title || 'Residence'} photo ${lightbox.index + 1}`}
+                            className="obs-lightbox-img"
+                            crossOrigin="anonymous"
+                        />
+                        <div className="obs-lightbox-bar">
+                            <span>
+                                {lightbox.title ? `${lightbox.title} • ` : ''}
+                                {lightbox.index + 1} / {lightbox.images.length}
+                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                {lightbox.images.length > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="obs-lightbox-btn"
+                                            onClick={() => setLightbox((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null)}
+                                        >
+                                            Prev
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="obs-lightbox-btn"
+                                            onClick={() => setLightbox((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null)}
+                                        >
+                                            Next
+                                        </button>
+                                    </>
+                                )}
+                                <button
+                                    type="button"
+                                    className="obs-lightbox-btn"
+                                    onClick={() => setLightbox(null)}
+                                    aria-label="Close photo viewer"
+                                >
+                                    <StitchIcon name="close" size={14} color="#f5f0e8" />
+                                    <span>Close</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

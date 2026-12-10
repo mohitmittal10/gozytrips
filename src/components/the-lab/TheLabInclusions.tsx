@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { CheckCircle2, XCircle, ScrollText, Ban, CreditCard, Minimize2, Maximize2 } from "lucide-react";
+import { CheckCircle2, XCircle, ScrollText, Ban, CreditCard, Minimize2, Maximize2 } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { useInclusionsSlice } from "@/store/the-lab/selectors";
 

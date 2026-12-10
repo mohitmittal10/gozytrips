@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/contexts/auth-context';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from "@/components/icons";
 import Link from 'next/link';
 import UniqueLoading from '@/components/ui/morph-loading';
 import { UnifiedSettings } from '@/components/settings/unified-settings';

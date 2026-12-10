@@ -12,13 +12,15 @@ import {
   Users,
   TrendingUp,
   Receipt,
-} from "lucide-react";
+  AlertCircle,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { ActiveLabTab } from '@/types/the-lab';
 import { useAuth } from '@/contexts/auth-context';
 import { getCurrencySymbol, formatMoney } from "@/lib/utils/currency";
 import { DEFAULT_CURRENCY } from "@/types/pricing";
 import { formatTitleCase } from "@/components/pdf/utils";
+import { getUnifiedStatusLabel, normalizeItineraryStatus } from "@/services/itinerary";
 import UniqueLoading from '../ui/morph-loading';
 
 interface ItineraryRecord {
@@ -140,7 +142,7 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
     return (
       <div className="p-12 rounded-[2.5rem] border border-red-500/20 bg-red-500/5 text-center backdrop-blur-xl">
         <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-6 text-red-500">
-          <span className="material-symbols-outlined text-3xl">error</span>
+          <AlertCircle className="w-8 h-8" />
         </div>
         <h3 className="text-xl font-bold text-white mb-2">Access Denied</h3>
         <p className="text-red-400/80 text-sm mb-6 max-w-xs mx-auto">{error}</p>
@@ -157,9 +159,8 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
   if (itineraries.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-center px-4 animate-in fade-in duration-1000">
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary/5 to-primary/10 flex items-center justify-center mb-8 border border-primary/10 shadow-2xl relative">
+        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary/5 to-primary/10 flex items-center justify-center mb-8 shadow-2xl relative">
           <History className="w-10 h-10 text-primary/70" />
-          <div className="absolute inset-0 rounded-full border border-primary/20 scale-125 animate-ping opacity-20" />
         </div>
         <h3 className="text-3xl font-bold text-slate-900 dark:text-white mb-4 uppercase tracking-wider">The Archive is Empty</h3>
         <p className="text-zinc-500 max-w-sm mx-auto text-sm leading-relaxed mb-10">
@@ -243,16 +244,16 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
                   <div className="col-span-1 w-full xl:w-auto flex items-center justify-between xl:justify-start">
                     <div className={cn(
                       "inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider",
-                      status === 'confirmed' 
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" 
+                      normalizeItineraryStatus(status) === 'booked'
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                         : "bg-primary/10 text-primary"
                     )}>
-                      <div className={cn("w-1 h-1 rounded-full", status === 'confirmed' ? "bg-emerald-600 dark:bg-emerald-400" : "bg-primary")} />
-                      {status}
+                      <div className={cn("w-1 h-1 rounded-full", normalizeItineraryStatus(status) === 'booked' ? "bg-emerald-600 dark:bg-emerald-400" : "bg-primary")} />
+                      {getUnifiedStatusLabel(status)}
                     </div>
 
                     {/* Action button on Mobile (< xl) */}
-                    <div className="xl:hidden inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/5 border border-white/5 group-hover:bg-primary group-hover:border-primary transition-all">
+                    <div className="xl:hidden inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/5 group-hover:bg-primary transition-all">
                       <ChevronRight className="w-3.5 h-3.5 text-primary/60 group-hover:text-white" />
                     </div>
                   </div>
@@ -344,7 +345,7 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
 
                   {/* Action button on XL Desktop */}
                   <div className="hidden xl:block col-span-1 w-full xl:w-auto xl:text-right">
-                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 border border-white/5 group-hover:bg-primary group-hover:border-primary transition-all">
+                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 group-hover:bg-primary transition-all">
                       <ChevronRight className="w-4 h-4 text-primary/60 group-hover:text-white" />
                     </div>
                   </div>
@@ -372,7 +373,7 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
             <button
               onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
               disabled={currentPage === 1}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 border border-white/10 text-slate-600 dark:text-zinc-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 disabled:hover:text-zinc-400 transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 text-slate-600 dark:text-zinc-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 disabled:hover:text-zinc-400 transition-all cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -414,7 +415,7 @@ export const TheLabHistory: React.FC<TheLabHistoryProps> = ({
             <button
               onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
               disabled={currentPage === totalPages}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 border border-white/10 text-slate-600 dark:text-zinc-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 disabled:hover:text-zinc-400 transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 text-slate-600 dark:text-zinc-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 disabled:hover:text-zinc-400 transition-all cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

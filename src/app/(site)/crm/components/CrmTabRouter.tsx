@@ -12,11 +12,10 @@ import { ArchiveView } from "./ArchiveView";
 import { BookingsView } from "./BookingsView";
 import { TimelineView } from "./TimelineView";
 import { FinanceView } from "./FinanceView";
-import { EnquiryView } from "./EnquiryView";
-import { ClientFormsView } from "./ClientFormsView";
 import { EditItineraryView } from "./EditItineraryView";
 import { TripsView } from "./TripsView";
 import { getAvatarColor } from "@/lib/utils";
+import { normalizeItineraryStatus } from "@/services/itinerary";
 
 export function CrmTabRouter() {
     const context = useCrmContext();
@@ -60,14 +59,16 @@ export function CrmTabRouter() {
 
         if (activeTab === 'trips') {
             result = result.filter(c => {
-                const s = c.latestStatus.toLowerCase();
-                return s !== "no active trips" && s !== "completed" && s !== "rejected";
+                const raw = c.latestStatus.toLowerCase();
+                if (raw === "no active trips") return false;
+                const s = normalizeItineraryStatus(raw);
+                return s !== "completed" && s !== "rejected";
             });
             if (filters.tripsPipelineFilter !== "all") {
+                const target = normalizeItineraryStatus(filters.tripsPipelineFilter);
                 result = result.filter(c => {
-                    const s = c.latestStatus.toLowerCase();
-                    const filter = filters.tripsPipelineFilter.toLowerCase();
-                    return s === filter || (s === 'confirmed' && filter === 'booked');
+                    const s = normalizeItineraryStatus(c.latestStatus);
+                    return s === target;
                 });
             }
         }
@@ -141,7 +142,7 @@ export function CrmTabRouter() {
         URL.revokeObjectURL(url);
     };
 
-    const archivedClients = displayClients.filter(c => c.latestStatus.toLowerCase() === 'completed');
+    const archivedClients = displayClients.filter(c => normalizeItineraryStatus(c.latestStatus) === 'completed');
 
     const handleTripStatusChange = React.useCallback(async (tripId: string, newStatus: string) => {
         const ownerClient = data.enrichedClients.find(c => c.allTrips.some(t => t.id === tripId));
@@ -187,9 +188,6 @@ export function CrmTabRouter() {
         />;
     }
 
-    if (activeTab === 'enquiry') return <EnquiryView />;
-    if (activeTab === 'client-forms') return <ClientFormsView />;
-    
     if (activeTab === 'bookings') return <BookingsView
         bookings={data.bookings}
         bookingsLoading={loading.bookingsLoading}

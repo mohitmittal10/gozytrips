@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Sparkles, X, Zap, Eye, MapPin, Calendar, Users, DollarSign, Clock, CheckCircle2, MessageSquare, Compass } from "lucide-react";
+import { Sparkles, X, Zap, Eye, MapPin, Calendar, Users, DollarSign, Clock, CheckCircle2, MessageSquare, Compass } from "@/components/icons";
 import UniqueLoading from "@/components/ui/morph-loading";
 import { ShiningText } from "@/components/ui/shining-text";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import type { ClientEnquiryResponse } from "@/types/enquiry";
 import { useAuth } from "@/contexts/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { updateItineraryStatus } from "@/lib/services/itinerary-status";
+import { leadWorkflowToItineraryStatus } from "@/services/itinerary";
 import { useClients } from "@/lib/hooks/use-clients";
 import { useToast } from "@/hooks/use-toast";
 import { ClientDialog } from "@/components/client-dialog";
@@ -108,7 +109,7 @@ export default function TheLab() {
   const { user, agencySettings } = useAuth();
   const supabase = createClient();
   const [currentTripId, setCurrentTripId] = useState<string | null>(itineraryIdFromUrl);
-  const { loadedData, isLoading, saveAll, saveNow, resetForNewTrip } = useItineraryPersistence({ currentTripId, setCurrentTripId });
+  const { loadedData, isLoading, saveAll, saveNow, resetForNewTrip, syncSavedPayload } = useItineraryPersistence({ currentTripId, setCurrentTripId });
   const { isGenerating, itinerary, setItinerary, generate } = useItineraryGeneration();
 
   const handleCreateClient = useCallback(async (clientData: any) => {
@@ -242,7 +243,7 @@ export default function TheLab() {
   // ─── Debounced PDF Regeneration Sync ───────────────────────────────────────
   usePdfSync({ previewRef, isPreviewOpen, debounceMs: 400 });
 
-  const { saveItinerary, isSaving: isManualSaving } = useItinerarySave({ currentTripId, setCurrentTripId });
+  const { saveItinerary, isSaving: isManualSaving } = useItinerarySave({ currentTripId, setCurrentTripId, onSaved: syncSavedPayload });
   const storeIsSaving = useLabStore((state) => state.isSaving);
   const isSaving = storeIsSaving || isManualSaving;
   const { baseCost, finalTotal, currencySymbol } = useBaseCostCalculator({ itinerary, flights, hotels, cabs, buses, pricing });
@@ -487,6 +488,10 @@ export default function TheLab() {
     setActiveLabTab('new');
   }, [form, setItinerary, resetStore, resetForNewTrip]);
 
+  const handleBackToForm = useCallback(() => {
+    setActiveLabTab('new');
+  }, [setActiveLabTab]);
+
   const handleStatusChangeAction = useCallback(async (newStatus: string) => {
     setSelectedStatus(newStatus);
     if (currentTripId && user?.id) {
@@ -597,31 +602,41 @@ export default function TheLab() {
           }
         }
 
+        const mappedHotels = (values.hotels || []).map((h, i) => ({
+          id: h.id || `h-${Date.now()}-${i}`,
+          dayIndex: typeof h.dayIndex === 'number' ? h.dayIndex : i,
+          dayIndices: h.dayIndices?.length ? h.dayIndices : [typeof h.dayIndex === 'number' ? h.dayIndex : i],
+          name: h.name || "",
+          address: h.address || "",
+          checkIn: h.checkIn || "2:00 PM",
+          checkOut: h.checkOut || "11:00 AM",
+          bookingRef: h.bookingRef || "",
+          starRating: h.starRating || 3,
+          nights: h.nights || 1,
+          costAdult: h.costAdult,
+          costChild: h.costChild,
+          costInfant: h.costInfant,
+          imageUrls: h.imageUrls,
+        }));
+        const nextTripMetadata = { ...values, title: (res as any)?.title || (res as any)?.tripTitle };
+        setHotels(mappedHotels);
+        setTripMetadata(nextTripMetadata);
+
+        const enquiryWorkflowStatus = (enquiryBanner?.rawResponse as any)?.workflow_status || "submitted";
+        const initialLabStatus = enquiryBanner?.responseId
+          ? leadWorkflowToItineraryStatus(enquiryWorkflowStatus)
+          : "draft";
+
         console.log("[TheLab index.tsx] Calling saveNow to insert new itinerary. values.hotels count:", values.hotels?.length || 0);
         const newTripId = await saveNow({
           itinerary: res,
-          hotels: (values.hotels || []).map((h, i) => ({
-            id: h.id || `h-${Date.now()}-${i}`,
-            dayIndex: typeof h.dayIndex === 'number' ? h.dayIndex : i,
-            dayIndices: h.dayIndices?.length ? h.dayIndices : [typeof h.dayIndex === 'number' ? h.dayIndex : i],
-            name: h.name || "",
-            address: h.address || "",
-            checkIn: h.checkIn || "2:00 PM",
-            checkOut: h.checkOut || "11:00 AM",
-            bookingRef: h.bookingRef || "",
-            starRating: h.starRating || 3,
-            nights: h.nights || 1,
-            costAdult: h.costAdult,
-            costChild: h.costChild,
-            costInfant: h.costInfant,
-            imageUrls: h.imageUrls,
-          })),
+          hotels: mappedHotels,
           flights: [],
           cabs: [],
           buses: [],
           pricing: undefined,
-          tripMetadata: { ...values, title: (res as any)?.title || (res as any)?.tripTitle },
-          selectedStatus: 'draft',
+          tripMetadata: nextTripMetadata,
+          selectedStatus: initialLabStatus,
           selectedClientId: resolvedClientId,
           share_token: shareToken || null,
           share_enabled: shareToken ? true : undefined,
@@ -632,6 +647,10 @@ export default function TheLab() {
           paymentMethods: "",
         }, null); // explicitId=null → INSERT a new record
         console.log("[TheLab index.tsx] saveNow completed. newTripId:", newTripId);
+        if (newTripId) {
+          formSyncedForIdRef.current = newTripId;
+          setSelectedStatus(initialLabStatus);
+        }
 
         if (resolvedClientId !== "none") {
           setSelectedClientId(resolvedClientId);
@@ -646,7 +665,7 @@ export default function TheLab() {
                 converted_itinerary_id: newTripId,
                 status: "converted",
                 converted_at: new Date().toISOString(),
-                workflow_status: "submitted",
+                workflow_status: enquiryWorkflowStatus,
                 client_id: resolvedClientId === "none" ? null : resolvedClientId,
                 ...(shareUrl ? { itinerary_share_url: shareUrl } : {})
               })
@@ -829,6 +848,7 @@ export default function TheLab() {
       pricing: latestPricing || pricing,
       showTimestamps,
       selectedTheme,
+      pdfOverrides,
       tripMetadata,
       inclusions,
       exclusions,
@@ -836,7 +856,7 @@ export default function TheLab() {
       cancellationPolicy,
       paymentMethods,
     });
-  }, [saveItinerary, form, itinerary, selectedClientId, selectedStatus, hotels, flights, cabs, buses, pricing, showTimestamps, selectedTheme, tripMetadata, inclusions, exclusions, termsAndConditions, cancellationPolicy, paymentMethods]);
+  }, [saveItinerary, form, itinerary, selectedClientId, selectedStatus, hotels, flights, cabs, buses, pricing, showTimestamps, selectedTheme, pdfOverrides, tripMetadata, inclusions, exclusions, termsAndConditions, cancellationPolicy, paymentMethods]);
 
   // Stable callback for TheLabHeader's handleSaveItinerary prop.
   const handleHeaderSaveItinerary = useCallback(() => {
@@ -851,6 +871,7 @@ export default function TheLab() {
       pricing,
       showTimestamps,
       selectedTheme,
+      pdfOverrides,
       tripMetadata,
       inclusions,
       exclusions,
@@ -858,7 +879,7 @@ export default function TheLab() {
       cancellationPolicy,
       paymentMethods,
     });
-  }, [saveItinerary, form, itinerary, selectedClientId, selectedStatus, hotels, flights, cabs, buses, pricing, showTimestamps, selectedTheme, tripMetadata, inclusions, exclusions, termsAndConditions, cancellationPolicy, paymentMethods]);
+  }, [saveItinerary, form, itinerary, selectedClientId, selectedStatus, hotels, flights, cabs, buses, pricing, showTimestamps, selectedTheme, pdfOverrides, tripMetadata, inclusions, exclusions, termsAndConditions, cancellationPolicy, paymentMethods]);
 
   const handleDownloadPdf = useCallback(async () => {
     if (previewRef.current?.hasValidCache()) {
@@ -935,7 +956,7 @@ export default function TheLab() {
         <div className="w-full bg-gradient-to-r from-purple-950/80 via-indigo-950/80 to-zinc-950 border-b border-purple-500/30 px-4 py-3 shadow-lg">
           <div className="max-w-[1500px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center shrink-0">
                 <Sparkles className="w-4 h-4 text-purple-300" />
               </div>
               <div className="space-y-0.5">
@@ -1045,6 +1066,7 @@ export default function TheLab() {
               activeLabTab={activeLabTab}
               setActiveLabTab={setActiveLabTab}
               handleCreateNew={handleCreateNew}
+              handleBackToForm={handleBackToForm}
               isGenerating={isGenerating}
               isLoading={isLoading}
             />

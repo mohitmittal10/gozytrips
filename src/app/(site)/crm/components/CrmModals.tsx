@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { getAvatarColor } from "@/lib/utils";
 import { getTripCost } from "../utils/metrics-utils";
-import { History, UserPlus, Plane, Activity, Clock, Eye } from "lucide-react";
+import { History, UserPlus, Plane, Activity, Clock, Eye } from "@/components/icons";
 
 import type { SavedItinerary } from "@/components/trip-card";
 import type { PdfTheme } from "@/components/pdf-template";
@@ -279,7 +279,7 @@ export function CrmModals() {
                         ) : (
                             data.data.recentActivity.filter(a => context.filters.activityFilter === 'all' || a.type === context.filters.activityFilter).map((event) => (
                                 <div key={event.id} className="flex items-start gap-3 p-3 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
-                                    <div className={`p-2 rounded-lg shrink-0 ${event.icon === 'user' ? 'bg-purple-500/10 border border-purple-500/20' : event.icon === 'plane' ? 'bg-blue-500/10 border border-blue-500/20' : 'bg-green-500/10 border border-green-500/20'}`}>
+                                    <div className={`p-2 rounded-lg shrink-0 ${event.icon === 'user' ? 'bg-purple-500/10' : event.icon === 'plane' ? 'bg-blue-500/10' : 'bg-green-500/10'}`}>
                                         {event.icon === 'user' ? <UserPlus className="w-4 h-4 text-purple-600 dark:text-purple-400" /> : event.icon === 'plane' ? <Plane className="w-4 h-4 text-blue-600 dark:text-blue-400" /> : <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
                                     </div>
                                     <div className="min-w-0 flex-1 pt-0.5">

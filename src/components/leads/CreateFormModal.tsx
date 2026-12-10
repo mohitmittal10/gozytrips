@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Link, Loader, AlertCircle, Check, Calendar, MapPin, Compass, Users, Plane, DollarSign, MessageSquare, Heart } from "lucide-react";
+import { X, Link, Loader, AlertCircle, Check, Calendar, MapPin, Compass, Users, Plane, DollarSign, MessageSquare, Heart } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { GlassDatePicker } from "@/components/ui/glass-date-picker";
 import type { CreateEnquiryFormPayload } from "@/types/enquiry";
 
 interface CreateFormModalProps {
@@ -109,12 +110,13 @@ export function CreateFormModal({ onClose, onCreated, createForm }: CreateFormMo
                   <Calendar className="inline w-3.5 h-3.5 mr-1 text-primary" />
                   Expiry Date <span className="text-slate-600 dark:text-zinc-400 font-normal normal-case tracking-normal">(optional)</span>
                 </label>
-                <input
-                  type="date"
+                <GlassDatePicker
                   value={expiresAt}
-                  min={new Date().toISOString().split("T")[0]}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm [color-scheme:dark] transition-all"
+                  onChange={setExpiresAt}
+                  minDate={new Date()}
+                  clearable
+                  placeholder="Optional expiry date"
+                  className="w-full h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 text-sm transition-all"
                 />
               </div>
 
@@ -156,7 +158,7 @@ export function CreateFormModal({ onClose, onCreated, createForm }: CreateFormMo
           ) : (
             /* Success state — show the shareable link */
             <div className="space-y-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/30 mx-auto">
+              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500/20 mx-auto">
                 <Check className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
               </div>
               <p className="text-center text-slate-900 dark:text-white font-bold text-base">Form created!</p>
@@ -177,12 +179,21 @@ export function CreateFormModal({ onClose, onCreated, createForm }: CreateFormMo
                 </button>
               </div>
 
-              <button
-                onClick={onClose}
-                className="w-full h-11 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors text-sm font-semibold cursor-pointer"
-              >
-                Done
-              </button>
+              <div className="flex gap-2">
+                <a
+                  href={`/leads?token=${createdForm.share_token}`}
+                  onClick={onClose}
+                  className="flex-1 h-11 rounded-xl bg-primary/15 border border-primary/30 text-primary hover:bg-primary/25 transition-colors text-sm font-semibold flex items-center justify-center gap-1.5"
+                >
+                  Open in Leads
+                </a>
+                <button
+                  onClick={onClose}
+                  className="flex-1 h-11 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors text-sm font-semibold cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -24,7 +24,7 @@ import {
   Key,
   Database,
   Globe,
-} from 'lucide-react';
+} from "@/components/icons";
 import Link from 'next/link';
 import {
   Select,
@@ -184,7 +184,7 @@ export default function SecurityPage() {
         {/* Page Header */}
         <div className="mb-10">
           <div className="flex items-center gap-3 mb-3">
-            <div className="p-3 bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-xl border border-green-500/20">
+            <div className="p-3 bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-xl">
               <Shield className="w-8 h-8 text-green-400" />
             </div>
             <div>

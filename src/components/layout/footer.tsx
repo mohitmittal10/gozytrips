@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./logo";
 import { Button } from "../ui/button";
-import { Sparkles, Globe, Users, Github, Twitter, Instagram, ArrowRight } from "lucide-react";
+import { Sparkles, Globe, Users, Github, Twitter, Instagram, ArrowRight } from "@/components/icons";
 import { motion } from "framer-motion";
 
 const Footer = () => {
@@ -69,7 +69,7 @@ const Footer = () => {
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-full bg-slate-200/50 dark:bg-white/[0.03] border border-slate-300/50 dark:border-white/[0.08] flex items-center justify-center text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/[0.08] hover:border-purple-500/30 transition-all duration-300"
+                  className="w-10 h-10 rounded-full bg-slate-200/50 dark:bg-white/[0.03] flex items-center justify-center text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/[0.08] transition-all duration-300"
                 >
                   {social.icon}
                 </Link>

@@ -7,15 +7,22 @@ import {
   Mountain, Camera, Palmtree, Heart, Utensils, Hotel,
   ChevronRight, AlertCircle, RefreshCw, Star, LogOut, FileText, Sparkles,
   X, CreditCard, ScrollText, ShieldAlert, CheckCheck, XCircle
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useClientMessages } from "@/hooks/use-client-messages";
 import type { PublicEnquiryFormMeta } from "@/types/enquiry";
 import { calcItemClientPrice } from "@/services/financial";
+import { renderActivityText } from "@/components/pdf/utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type WorkflowStatus = "submitted" | "under_review" | "itinerary_ready" | "booked";
+type WorkflowStatus =
+  | "submitted"
+  | "under_review"
+  | "itinerary_ready"
+  | "booked"
+  | "rejected"
+  | "completed";
 
 interface EnquiryResponseData {
   id: string;
@@ -65,20 +72,22 @@ const METHOD_ICONS: Record<string, React.ReactNode> = {
 };
 
 const WORKFLOW_STEPS: { key: WorkflowStatus; label: string; desc: string }[] = [
-  { key: "submitted",       label: "Enquiry Submitted",  desc: "We've received your travel preferences" },
-  { key: "under_review",   label: "Under Review",        desc: "Your agent is crafting your perfect trip" },
-  { key: "itinerary_ready", label: "Itinerary Ready",    desc: "Your personalised plan is here!" },
-  { key: "booked",          label: "Booked & Confirmed", desc: "Your booking is locked in and confirmed" },
+  { key: "submitted",       label: "New Enquiry",     desc: "We've received your travel preferences" },
+  { key: "under_review",    label: "Under Review",    desc: "Your agent is crafting your perfect trip" },
+  { key: "itinerary_ready", label: "Itinerary Ready", desc: "Your personalised plan is here!" },
+  { key: "booked",          label: "Booked",          desc: "Your booking is locked in and confirmed" },
 ];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: WorkflowStatus }) {
   const map: Record<WorkflowStatus, { label: string; cls: string }> = {
-    submitted:        { label: "Submitted",        cls: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
-    under_review:     { label: "Under Review",     cls: "bg-amber-500/10 text-amber-400 border-amber-500/20" },
-    itinerary_ready:  { label: "Itinerary Ready",  cls: "bg-purple-500/10 text-purple-400 border-purple-500/20" },
-    booked:           { label: "Booked",           cls: "bg-green-500/10 text-green-400 border-green-500/20" },
+    submitted:        { label: "New Enquiry",      cls: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20" },
+    under_review:     { label: "Under Review",     cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" },
+    itinerary_ready:  { label: "Itinerary Ready",  cls: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20" },
+    booked:           { label: "Booked",           cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+    completed:        { label: "Completed",        cls: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20" },
+    rejected:         { label: "Rejected",         cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20" },
   };
   const s = map[status] || map.submitted;
   return (
@@ -89,15 +98,33 @@ function StatusBadge({ status }: { status: WorkflowStatus }) {
 }
 
 function WorkflowTimeline({ status }: { status: WorkflowStatus }) {
-  const currentIdx = WORKFLOW_STEPS.findIndex((s) => s.key === status);
+  if (status === "rejected") {
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
+        <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-semibold">Rejected</p>
+          <p className="text-xs opacity-80 mt-0.5">
+            This trip enquiry was declined or cancelled. Message your agent if you&apos;d like to start a new plan.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const isCompleted = status === "completed";
+  const currentIdx = isCompleted
+    ? WORKFLOW_STEPS.length - 1
+    : WORKFLOW_STEPS.findIndex((s) => s.key === status);
+
   return (
     <div className="relative">
       {/* Vertical line */}
-      <div className="absolute left-4 top-4 bottom-4 w-px bg-white/5" />
+      <div className="absolute left-4 top-4 bottom-4 w-px bg-slate-200 dark:bg-white/5" />
       <div className="space-y-5">
         {WORKFLOW_STEPS.map((step, i) => {
           const done = i <= currentIdx;
-          const active = i === currentIdx;
+          const active = !isCompleted && i === currentIdx;
           return (
             <div key={step.key} className="flex items-start gap-5 relative">
               <div className={cn(
@@ -106,14 +133,14 @@ function WorkflowTimeline({ status }: { status: WorkflowStatus }) {
                   ? active
                     ? "bg-gradient-to-br from-[#FF5C33] to-[#EC4899] shadow-[0_0_20px_rgba(255,92,51,0.35)] ring-4 ring-[#FF5C33]/15"
                     : "bg-gradient-to-br from-[#FF5C33]/70 to-[#7C3AED]/70"
-                  : "bg-white/[0.05] border border-white/10"
+                  : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10"
               )}>
                 {done && !active && <CheckCircle2 className="w-4 h-4 text-white" strokeWidth={2.5} />}
                 {active && <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse" />}
-                {!done && <div className="w-2 h-2 bg-white/20 rounded-full" />}
+                {!done && <div className="w-2 h-2 bg-slate-400 dark:bg-white/20 rounded-full" />}
               </div>
-              <div className={cn("flex-1 pt-1.5", !done && "opacity-40")}>
-                <p className={cn("text-sm font-semibold", done ? "text-white" : "text-gray-500")}>
+              <div className={cn("flex-1 pt-1.5", !done && "opacity-50")}>
+                <p className={cn("text-sm font-semibold", done ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-gray-500")}>
                   {step.label}
                   {active && (
                     <span className="ml-2 text-[10px] font-normal bg-[#FF5C33]/10 text-[#FF5C33] px-2 py-0.5 rounded-full border border-[#FF5C33]/20 uppercase tracking-wider">
@@ -121,11 +148,30 @@ function WorkflowTimeline({ status }: { status: WorkflowStatus }) {
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-gray-600 mt-0.5">{step.desc}</p>
+                <p className="text-xs text-slate-500 dark:text-gray-500 mt-0.5">{step.desc}</p>
               </div>
             </div>
           );
         })}
+
+        {isCompleted && (
+          <div className="flex items-start gap-5 relative">
+            <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center z-10 bg-teal-500 shadow-[0_0_20px_rgba(20,184,166,0.35)] ring-4 ring-teal-500/15">
+              <CheckCircle2 className="w-4 h-4 text-white" strokeWidth={2.5} />
+            </div>
+            <div className="flex-1 pt-1.5">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Completed
+                <span className="ml-2 text-[10px] font-normal bg-teal-500/10 text-teal-600 dark:text-teal-400 px-2 py-0.5 rounded-full border border-teal-500/20 uppercase tracking-wider">
+                  Current
+                </span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-gray-500 mt-0.5">
+                Your trip is complete — thank you for travelling with us!
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -221,7 +267,7 @@ function ChatWidget({ responseId, agentName }: { responseId: string; agentName: 
 
         {!loading && messages.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF5C33]/10 to-[#7C3AED]/10 border border-white/[0.06] flex items-center justify-center mx-auto mb-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF5C33]/10 to-[#7C3AED]/10 flex items-center justify-center mx-auto mb-4">
               <MessageSquare className="w-6 h-6 text-[#FF5C33]/60" />
             </div>
             <p className="text-sm text-gray-500 font-medium">No messages yet</p>
@@ -340,7 +386,7 @@ function ItinerarySubTabs({
         <div className="space-y-4">
           {days.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 gap-3 text-center bg-white/[0.02] border border-white/[0.07] rounded-2xl">
-              <div className="w-12 h-12 rounded-2xl bg-[#FF5C33]/10 border border-[#FF5C33]/20 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#FF5C33]/10 flex items-center justify-center">
                 <Calendar className="w-5 h-5 text-[#FF5C33]/60" />
               </div>
               <div>
@@ -391,7 +437,7 @@ function ItinerarySubTabs({
                           </div>
                           <div className="flex-1 min-w-0 pb-4">
                             {showTimestamps && time && <p className="text-[10px] text-[#FF5C33] font-bold mb-0.5">{time}</p>}
-                            <p className="text-sm font-semibold text-white leading-snug">{title}</p>
+                            <div className="text-sm font-semibold text-white leading-snug">{renderActivityText(title)}</div>
                             {desc && <p className="text-xs text-gray-500 mt-1 leading-relaxed">{desc}</p>}
                           </div>
                         </div>
@@ -577,7 +623,7 @@ function ItinerarySubTabs({
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-14 gap-3 text-center bg-gradient-to-br from-[#7C3AED]/5 to-transparent border border-[#7C3AED]/15 rounded-2xl">
-              <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/10 border border-[#7C3AED]/20 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/10 flex items-center justify-center">
                 <CreditCard className="w-5 h-5 text-[#7C3AED]/60" />
               </div>
               <div>
@@ -589,7 +635,7 @@ function ItinerarySubTabs({
           {shareUrl && (
             <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-4 bg-gradient-to-r from-[#7C3AED]/10 to-[#EC4899]/10 border border-[#7C3AED]/20 rounded-2xl hover:border-[#7C3AED]/40 transition-all group">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/10 border border-[#7C3AED]/20 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/10 flex items-center justify-center">
                   <ExternalLink className="w-4 h-4 text-[#7C3AED]" />
                 </div>
                 <div>
@@ -792,7 +838,7 @@ export function ClientDashboard({ formMeta, shareToken, responseId }: ClientDash
       <div className="min-h-screen flex items-center justify-center px-4 text-center">
         <div>
           <AlertCircle className="w-10 h-10 text-red-400 mx-auto mb-3" />
-          <p className="text-white font-semibold">Couldn't load your dashboard</p>
+          <p className="text-slate-900 dark:text-white font-semibold">Couldn&apos;t load your dashboard</p>
           <p className="text-gray-500 text-sm mt-1">{loadError}</p>
           <button onClick={() => window.location.reload()} className="mt-4 text-xs text-[#FF5C33] hover:underline flex items-center gap-1 mx-auto">
             <RefreshCw className="w-3 h-3" /> Try again
@@ -986,7 +1032,7 @@ export function ClientDashboard({ formMeta, shareToken, responseId }: ClientDash
               className="w-full flex items-center justify-between p-4 bg-white/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] rounded-2xl hover:bg-slate-100 dark:hover:bg-white/[0.04] hover:border-[#FF5C33]/20 transition-all group shadow-sm cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FF5C33]/10 border border-[#FF5C33]/15 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#FF5C33]/10 flex items-center justify-center">
                   <MessageSquare className="w-4 h-4 text-[#FF5C33]" />
                 </div>
                 <div className="text-left">
@@ -1052,7 +1098,7 @@ export function ClientDashboard({ formMeta, shareToken, responseId }: ClientDash
             {/* Not yet pushed */}
             {!loadingItinerary && !itineraryError && itineraryData && !itineraryData.available && (
               <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FF5C33]/10 to-[#7C3AED]/10 border border-white/[0.08] flex items-center justify-center">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FF5C33]/10 to-[#7C3AED]/10 flex items-center justify-center">
                   <Sparkles className="w-7 h-7 text-[#FF5C33]/60" />
                 </div>
                 <div>

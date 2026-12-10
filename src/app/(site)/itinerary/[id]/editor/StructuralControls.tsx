@@ -20,7 +20,7 @@ import {
     Eye,
     MoveUp,
     MoveDown
-} from "lucide-react";
+} from "@/components/icons";
 
 interface StructuralControlsProps {
     editMode: boolean;
@@ -124,7 +124,7 @@ export function StructuralControls({
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-slate-200 dark:border-zinc-800/80 flex items-center justify-between bg-slate-50/80 dark:bg-zinc-950/80">
                 <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-zinc-200">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-zinc-900 flex items-center justify-center text-slate-700 dark:text-zinc-200">
                         <Calendar size={14} />
                     </div>
                     <div>

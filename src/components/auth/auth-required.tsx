@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { User } from "lucide-react";
+import { User } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 export function AuthRequired() {

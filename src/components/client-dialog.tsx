@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, X } from "@/components/icons";
 import { useForm } from "react-hook-form";
 
 import { type Client } from "@/lib/hooks/use-clients";

@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useClients } from "@/lib/hooks/use-clients";
 import { createClient } from "@/lib/supabase/client";
 import { logAuditEvent } from "@/lib/audit-logger";
-import { updateItineraryStatus } from "@/services/itinerary";
+import { normalizeItineraryStatus, updateItineraryStatus } from "@/services/itinerary";
 import { useToast } from "@/hooks/use-toast";
 import {
     isBookedTripStatus,
@@ -47,9 +47,9 @@ export function useCrmData() {
     
     const clientsKey = useMemo(() => clients.map(c => c.id).join(','), [clients]);
 
-    const fetchWorkspaceData = useCallback(async () => {
+    const fetchWorkspaceData = useCallback(async (silent = false) => {
         if (!user || clientsLoading) return;
-        setIsComputing(true);
+        if (!silent) setIsComputing(true);
 
         try {
             setDashboardFinanceRollup({
@@ -126,6 +126,41 @@ export function useCrmData() {
         fetchWorkspaceData();
     }, [fetchWorkspaceData]);
 
+    // Keep CRM trips synced in real time when statuses change in Leads or The Lab
+    useEffect(() => {
+        if (!user?.id) return;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const scheduleRefresh = () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => {
+                fetchWorkspaceData(true);
+            }, 350);
+        };
+
+        const channel = supabase
+            .channel(`crm_itineraries_sync_${user.id}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "itineraries",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                scheduleRefresh
+            )
+            .subscribe();
+
+        const handleFocus = () => fetchWorkspaceData(true);
+        window.addEventListener("focus", handleFocus);
+
+        return () => {
+            if (timer) clearTimeout(timer);
+            window.removeEventListener("focus", handleFocus);
+            supabase.removeChannel(channel);
+        };
+    }, [user?.id, supabase, fetchWorkspaceData]);
+
     const handleRefreshClients = useCallback(async () => {
         setIsRefreshing(true);
         try {
@@ -168,7 +203,7 @@ export function useCrmData() {
         const client = enrichedClients.find(c => c.id === resolvedClientId);
         const tripToUpdate = client?.allTrips.find(t => t.id === resolvedTripId);
         const oldStatus = tripToUpdate?.status || "unknown";
-        const statusToSave = newStatus.toLowerCase() === 'confirmed' ? 'booked' : newStatus;
+        const statusToSave = normalizeItineraryStatus(newStatus);
 
         setEnrichedClients(prev => prev.map(c => {
             if (c.id === resolvedClientId) {

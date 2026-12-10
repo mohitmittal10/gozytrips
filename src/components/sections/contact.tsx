@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Button } from "../ui/button";
-import { Star, AlertCircle, CheckCircle2, MessageSquare, ArrowRight, LifeBuoy, Sparkles } from "lucide-react";
+import { Star, AlertCircle, CheckCircle2, MessageSquare, ArrowRight, LifeBuoy, Sparkles } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Contact = () => {
@@ -267,7 +267,7 @@ const Contact = () => {
                                         transition={{ duration: 0.3 }}
                                         className="text-center space-y-6"
                                     >
-                                        <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mx-auto text-emerald-600 dark:text-emerald-400 animate-bounce">
+                                        <div className="w-16 h-16 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto text-emerald-600 dark:text-emerald-400 animate-bounce">
                                             <CheckCircle2 className="w-8 h-8" />
                                         </div>
                                         <div className="space-y-2">

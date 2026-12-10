@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Save, Settings, DollarSign, Home, Shield, User, Cloud, ShieldCheck, Upload, X, Building2 } from "lucide-react";
+import { Save, Settings, DollarSign, Home, Shield, User, Cloud, ShieldCheck, Upload, X, Building2 } from "@/components/icons";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { createClient } from "@/lib/supabase/client";
@@ -401,7 +401,7 @@ export function UnifiedSettings() {
     <div className="space-y-4 sm:space-y-6 w-full max-w-5xl mx-auto pb-10 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 sm:p-3 bg-primary/10 rounded-xl border border-primary/20 text-primary flex-shrink-0">
+          <div className="p-2 sm:p-3 bg-primary/10 rounded-xl text-primary flex-shrink-0">
             <Settings className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
           </div>
           <div className="min-w-0">

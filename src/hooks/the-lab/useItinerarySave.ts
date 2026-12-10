@@ -5,18 +5,24 @@ import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { buildLineItems } from "@/lib/helpers/trip-line-items";
-import type { SaveItineraryOptions } from "@/types/the-lab";
+import type { LoadedPersistenceData, SaveItineraryOptions } from "@/types/the-lab";
 import { calcPricingBreakdown } from "@/services/financial";
 import { defaultPricingConfig } from "@/types/pricing";
 import { formatTitleCase } from "@/components/pdf/utils";
 import { useLabStore } from "@/store/the-lab/labStore";
+import {
+  normalizeItineraryStatus,
+  syncLeadWorkflowStatusFromItinerary,
+} from "@/services/itinerary";
 
 export function useItinerarySave({
   currentTripId,
   setCurrentTripId,
+  onSaved,
 }: {
   currentTripId: string | null;
   setCurrentTripId: (id: string | null) => void;
+  onSaved?: (data: Partial<LoadedPersistenceData>, savedTripId: string | null) => void;
 }) {
   const [isSaving, setIsSaving] = useState(false);
   const { user } = useAuth();
@@ -210,7 +216,7 @@ export function useItinerarySave({
         end_date:          format(dtEnd,   "yyyy-MM-dd"),
         budget:            resolvedBudget || null,
         client_id:         itineraryState.selectedClientId === "none" ? null : itineraryState.selectedClientId,
-        status:            itineraryState.selectedStatus,
+        status:            normalizeItineraryStatus(itineraryState.selectedStatus),
         itinerary_data: {
           ...itineraryState.itinerary,
           title:   resolvedTitle,
@@ -247,7 +253,10 @@ export function useItinerarySave({
 
       // ── Step 6: Upsert ──────────────────────────────────────────────────────
       const resolvedActiveTripId = await _upsertItinerary(tripData, currentTripId);
-      if (resolvedActiveTripId) setCurrentTripId(resolvedActiveTripId);
+      if (resolvedActiveTripId) {
+        setCurrentTripId(resolvedActiveTripId);
+        await syncLeadWorkflowStatusFromItinerary(resolvedActiveTripId, tripData.status, supabase);
+      }
       newlyCreatedTripId = resolvedActiveTripId;
 
       // ── Step 7: Line items ───────────────────────────────────────────────────
@@ -269,6 +278,25 @@ export function useItinerarySave({
         }
       }
 
+      onSaved?.({
+        itinerary: tripData.itinerary_data,
+        hotels: itineraryState.hotels,
+        flights: itineraryState.flights,
+        cabs: itineraryState.cabs,
+        buses: itineraryState.buses,
+        pricing: pricingCfg,
+        selectedClientId: itineraryState.selectedClientId,
+        selectedStatus: itineraryState.selectedStatus,
+        tripMetadata: mergedPrefs,
+        showTimestamps: itineraryState.showTimestamps ?? true,
+        selectedTheme: itineraryState.selectedTheme || "classic",
+        pdfOverrides: itineraryState.pdfOverrides || {},
+        inclusions: itineraryState.inclusions,
+        exclusions: itineraryState.exclusions,
+        termsAndConditions: itineraryState.termsAndConditions,
+        cancellationPolicy: itineraryState.cancellationPolicy,
+        paymentMethods: itineraryState.paymentMethods,
+      }, resolvedActiveTripId);
       toast({ title: "Saved!", description: "Your itinerary has been saved." });
       useLabStore.getState().setAutosaveStatus("saved");
     } catch (err) {
@@ -278,7 +306,7 @@ export function useItinerarySave({
     } finally {
       setIsSaving(false);
     }
-  }, [user, currentTripId, setCurrentTripId, supabase, toast]);
+  }, [user, currentTripId, setCurrentTripId, supabase, toast, onSaved]);
 
   return { saveItinerary, isSaving };
 }

@@ -1,7 +1,8 @@
 import React from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { getStatusStyle, CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions } from "@/services/itinerary";
 
 interface KanbanViewProps {
     kanbanColumns: Record<string, any[]>;
@@ -17,14 +18,9 @@ export const KanbanView = ({
     handleStatusChange, 
     setSelectedClient, 
 }: KanbanViewProps) => {
-    const rawKeys = itineraryStatuses.length > 0
-        ? itineraryStatuses.filter(opt => ['draft', 'proposed', 'sent', 'booked'].includes(opt.value)).map(opt => ({ key: opt.value, label: opt.label }))
-        : [
-            { key: 'draft', label: 'Draft' },
-            { key: 'proposed', label: 'Proposed' },
-            { key: 'sent', label: 'Sent' },
-            { key: 'booked', label: 'Booked' },
-        ];
+    const rawKeys = getNormalizedItineraryStatusOptions(itineraryStatuses, {
+        activeOnly: true,
+    }).map(opt => ({ key: opt.value, label: opt.label }));
 
     const columns = rawKeys.map(item => {
         const style = getStatusStyle(item.key);

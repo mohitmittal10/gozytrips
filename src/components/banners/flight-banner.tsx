@@ -1,6 +1,6 @@
 "use client";
 
-import { Plane } from "lucide-react";
+import { Plane } from "@/components/icons";
 import type { FlightInfo } from "@/components/hotel-flight-editor";
 
 interface FlightBannerProps {

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { Sparkles, Plane, Hotel, Map, MapPin, Navigation, Clock, CheckCircle2, ShieldCheck, BrainCircuit } from "lucide-react";
+import { Sparkles, Plane, Hotel, Map, MapPin, Navigation, Clock, CheckCircle2, ShieldCheck, BrainCircuit } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";
@@ -169,7 +169,7 @@ export default function Step2Animation() {
                                         animate={{ rotate: 360 }}
                                         transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
                                     >
-                                        <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 bg-zinc-800 rounded-full flex items-center justify-center border border-violet-500/50">
+                                        <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 bg-zinc-800 rounded-full flex items-center justify-center">
                                             <Plane className="w-2 h-2 text-violet-300" />
                                         </div>
                                     </motion.div>
@@ -179,7 +179,7 @@ export default function Step2Animation() {
                                         animate={{ rotate: -360 }}
                                         transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
                                     >
-                                        <div className="absolute bottom-0 right-0 w-4 h-4 bg-zinc-800 rounded-full flex items-center justify-center border border-blue-500/50">
+                                        <div className="absolute bottom-0 right-0 w-4 h-4 bg-zinc-800 rounded-full flex items-center justify-center">
                                             <Hotel className="w-2 h-2 text-blue-300" />
                                         </div>
                                     </motion.div>

@@ -3,7 +3,7 @@ import {
     Search, RefreshCw, ListFilter, Download, Columns3, 
     ArrowRight, Clock, Compass, ChevronLeft, ChevronRight, 
     Save, X, Users, List, LayoutGrid 
-} from "lucide-react";
+} from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useReferenceOptions } from "@/hooks/use-reference-options";
+import { getNormalizedItineraryStatusOptions } from "@/services/itinerary";
 import { CRM_AVATAR_CLASS } from "../utils/crm-colors";
 
 interface ClientsViewProps {
@@ -207,18 +208,9 @@ export const ClientsView = (props: ClientsViewProps) => {
                             <SelectValue placeholder="Set Status..." />
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-[#0c0c0e] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
-                            {itineraryStatuses.length > 0 ? (
-                                itineraryStatuses.map(opt => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                ))
-                            ) : (
-                                <>
-                                    <SelectItem value="draft">Draft</SelectItem>
-                                    <SelectItem value="proposed">Proposed</SelectItem>
-                                    <SelectItem value="sent">Sent</SelectItem>
-                                    <SelectItem value="booked">Booked</SelectItem>
-                                </>
-                            )}
+                            {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
                         </SelectContent>
                     </Select>
                     <Button variant="outline" size="sm" className="h-8 border-purple-500/30 dark:border-white/10 bg-purple-500/10 dark:bg-white/5 text-purple-900 dark:text-purple-200 hover:bg-purple-500/20 dark:hover:bg-white/10 text-xs font-medium" onClick={handleExportCSV}>

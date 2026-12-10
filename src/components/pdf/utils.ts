@@ -282,13 +282,42 @@ export const getSanitizedTitle = (title: string, itinerary: TravelItineraryOutpu
     return formatTitleCase(displayTitle);
 };
 
-export const renderFormattedText = (val: any): React.ReactNode => {
+const LEADING_TIMESTAMP_RE = /^\s*(?:\d{1,2}:\d{2}\s*(?:AM|PM)?(?:\s*(?:-|–|—|to)\s*\d{1,2}:\d{2}\s*(?:AM|PM)?)?\s*[:\-–—•]?\s*)+/i;
+
+/** Removes duplicate leading timestamps from activity text while preserving bullet structure. */
+export const stripLeadingActivityTimestamp = (val: string): string => {
+    if (!val) return '';
+    let cleaned = val;
+    let prev = '';
+    while (cleaned !== prev) {
+        prev = cleaned;
+        const bulletMatch = cleaned.match(/^(\s*[•●]\s*)/);
+        if (bulletMatch) {
+            const rest = cleaned.slice(bulletMatch[0].length).replace(LEADING_TIMESTAMP_RE, '');
+            if (rest !== cleaned.slice(bulletMatch[0].length)) {
+                cleaned = rest ? `${bulletMatch[0]}${rest}` : '';
+            }
+        } else {
+            cleaned = cleaned.replace(LEADING_TIMESTAMP_RE, '');
+        }
+    }
+    return cleaned.trimStart();
+};
+
+export const renderFormattedText = (
+    val: any,
+    options?: { hideLeadingBullet?: boolean; stripLeadingTimestamp?: boolean }
+): React.ReactNode => {
     if (val === undefined || val === null || val === '') return null;
     let str = String(val);
 
     // Self-heal any corrupted DOM/React markup or data-field attributes
     if (/<(span|div|p|header|section|ul|ol|li)[^>]*style=/i.test(str) || /data-field=/i.test(str)) {
         str = cleanHtmlToBulletText(str);
+    }
+
+    if (options?.stripLeadingTimestamp) {
+        str = stripLeadingActivityTimestamp(str);
     }
 
     const hasHtmlTags = /<[a-z][\s\S]*>/i.test(str);
@@ -301,14 +330,23 @@ export const renderFormattedText = (val: any): React.ReactNode => {
         const lines = str.split('\n');
         const hasBullets = lines.some(l => /^\s*[•\-–]\s/.test(l.trim()) || /^\s*•/.test(l));
         if (hasBullets) {
+            let isFirstLine = true;
             return React.createElement('span', { style: { display: 'flex', flexDirection: 'column', gap: '4px', whiteSpace: 'pre-line' } },
                 lines.map((line, i) => {
                     const trimmed = line.trim();
                     if (!trimmed) return null;
+                    const wasFirst = isFirstLine;
+                    isFirstLine = false;
                     const isBullet = /^•\s*/.test(trimmed);
                     const isSub = /^[-–]\s/.test(trimmed) || (!isBullet && /^\s{2,}/.test(line));
                     const text = trimmed.replace(/^[•\-–]\s*/, '');
                     if (isBullet) {
+                        if (wasFirst && options?.hideLeadingBullet) {
+                            return React.createElement('span', {
+                                key: i,
+                                style: { display: 'block', fontWeight: 600, lineHeight: '1.6' }
+                            }, text);
+                        }
                         return React.createElement('span', {
                             key: i,
                             style: { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }
@@ -330,9 +368,23 @@ export const renderFormattedText = (val: any): React.ReactNode => {
                 }).filter(Boolean)
             );
         }
+        if (options?.hideLeadingBullet) {
+            str = str.replace(/^\s*[●•]\s*/, '').replace(/^\s*[-–]\s+/, '');
+        }
         return React.createElement('span', { style: { whiteSpace: 'pre-line' } }, str);
     }
+    if (options?.hideLeadingBullet) {
+        str = str.replace(/^\s*[●•]\s*/, '').replace(/^\s*[-–]\s+/, '');
+    }
     return str;
+};
+
+/** Renders a timeline activity description without duplicate timestamps or redundant leading bullets. */
+export const renderActivityText = (val: any): React.ReactNode => {
+    return renderFormattedText(val, {
+        stripLeadingTimestamp: true,
+        hideLeadingBullet: true,
+    });
 };
 
 export const cleanSummaryText = (str: any): string => {
@@ -345,6 +397,39 @@ export const cleanSummaryText = (str: any): string => {
         cleaned = cleaned.replace(/^\s*(?:[-•◆✓✕✦\*\+]\s*|\d+[\.\)]\s*)+/gi, '').trim();
     }
     return cleaned;
+};
+
+/** Strips leading/trailing itinerary action words so only the clean destination name remains. */
+export const extractDestinationName = (raw?: string): string => {
+    if (!raw || typeof raw !== 'string') return '';
+    let cleaned = raw
+        .split(/[,•|→–—]/)[0]
+        .split(/\s+(?:&|and|via|with)\s+/i)[0]
+        .trim();
+
+    const prefixPatterns = [
+        /^(?:full|half)?\s*day\s+(?:excursion|trip|tour|sightseeing)\s+(?:to|in|at|of|around)\s+/i,
+        /^(?:arrival|arrive|arriving)\s+(?:in|at|to)\s+/i,
+        /^(?:departure|depart|departing)\s+(?:from|at)\s+/i,
+        /^(?:transfer|drive|fly|journey|travel|proceed|head|return)\s+(?:to|from|towards|back to)\s+/i,
+        /^(?:local\s+)?sightseeing\s+(?:in|at|of|around)\s+/i,
+        /^(?:check[- ]?in|check[- ]?out|overnight|stay|leisure|free\s+day|relax)\s+(?:in|at|from)\s+/i,
+        /^(?:explore|discover|visit|welcome\s+to|tour\s+of|trip\s+to|excursion\s+to)\s+/i,
+    ];
+    let prev = '';
+    while (cleaned !== prev) {
+        prev = cleaned;
+        for (const re of prefixPatterns) {
+            cleaned = cleaned.replace(re, '').trim();
+        }
+    }
+
+    cleaned = cleaned
+        .replace(/\s+(?:sightseeing|city\s+tour|day\s+tour|tour|excursion|arrival|departure|transfer|stay|getaway)$/i, '')
+        .replace(/\s*\([^)]*\)\s*$/g, '')
+        .trim();
+
+    return cleaned ? formatTitleCase(cleaned) : '';
 };
 
 

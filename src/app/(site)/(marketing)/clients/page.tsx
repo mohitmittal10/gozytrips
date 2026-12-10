@@ -7,7 +7,7 @@ import { useClients, type Client } from "@/lib/hooks/use-clients";
 import { ClientDialog } from "@/components/client-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Plus, User, ArrowRight, Clock, Edit, Trash2 } from "lucide-react";
+import { Plus, User, ArrowRight, Clock, Edit, Trash2 } from "@/components/icons";
 import { AuthRequired } from "@/components/auth/auth-required";
 import { ClientSearch } from "@/components/clients/client-search";
 import { ClientFilter } from "@/components/clients/client-filter";

@@ -25,7 +25,7 @@ import {
   Send,
   ShieldCheck,
   Percent,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import MotionButton from "@/components/ui/motion-button";
@@ -338,7 +338,7 @@ function BoardingPassCalculatorSection({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/20">
+              <div className="p-2 rounded-xl bg-orange-500/10">
                 <Plane size={16} className="text-amber-500 dark:text-amber-400" />
               </div>
               <div>

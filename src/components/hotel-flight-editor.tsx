@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   Hotel, Plane, Plus, Minus, Trash2, Star, ChevronDown, X, Camera, Car, Bus, Minimize2, Maximize2, AlertCircle, AlertTriangle, Calculator, Receipt, Coins, DollarSign, CheckCircle2, Check, Calendar
-} from "lucide-react";
+} from "@/components/icons";
 import { CustomTabs } from "@/components/ui/custom-tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -21,6 +21,7 @@ import {
   isEntryCompleteForExport,
   LOGISTICS_REQUIRED_FIELDS,
 } from "@/lib/validation/logistics-validation";
+import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -496,7 +497,7 @@ function DayMultiPicker({ selectedDays, onChange, totalDays, label = "Select Day
       {conflictPending !== null && (
         <div className="mt-2 p-4 rounded-2xl bg-[#EFECE5] dark:bg-zinc-950/90 border border-amber-500/25 text-xs space-y-3 animate-in fade-in zoom-in-95 duration-200 shadow-2xl backdrop-blur-2xl">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 shrink-0">
+            <div className="p-2 rounded-xl bg-amber-500/10 shrink-0">
               <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
             </div>
             <div className="space-y-1 min-w-0">
@@ -538,6 +539,72 @@ function DayMultiPicker({ selectedDays, onChange, totalDays, label = "Select Day
 
 // ── Hotel Card ────────────────────────────────────────────────────────────────
 
+function readFileAsDataUrl(file: Blob): Promise<string> {
+  return new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ""));
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageFile(file: File, maxDim = 1400, quality = 0.82): Promise<Blob | null> {
+  if (typeof document === "undefined" || typeof Image === "undefined") return null;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = objectUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+    return await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality)
+    );
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function processHotelPhotoUpload(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) return "";
+
+  let uploadCandidate: File = file;
+  if (file.size > 4 * 1024 * 1024) {
+    const compressed = await compressImageFile(file);
+    if (compressed) {
+      const baseName = file.name.replace(/\.[^/.]+$/, "") || "hotel-photo";
+      uploadCandidate = new File([compressed], `${baseName}.jpg`, { type: "image/jpeg" });
+    }
+  }
+
+  try {
+    if (uploadCandidate.size <= 5 * 1024 * 1024) {
+      const publicUrl = await uploadItineraryPhoto(uploadCandidate);
+      if (publicUrl) return publicUrl;
+    }
+  } catch {
+    // Fall back to a compact local data URL when storage upload is unavailable.
+  }
+
+  const fallbackBlob =
+    uploadCandidate.size > 500 * 1024
+      ? (await compressImageFile(uploadCandidate, 1200, 0.78)) || uploadCandidate
+      : uploadCandidate;
+  return readFileAsDataUrl(fallbackBlob);
+}
+
 function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotels = [], onClaimDay }: {
   hotel: HotelInfo; totalDays: number;
   onChange: (updated: HotelInfo) => void; onDelete: () => void;
@@ -548,6 +615,11 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
   const [touched, setTouched] = useState(false);
   const selectedDays = getHotelDays(hotel);
 
+  const hotelRef = useRef(hotel);
+  hotelRef.current = hotel;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
   const validation = validateLogisticsEntry(hotel, "hotel");
   const isComplete = validation.isValid;
   const errors = touched ? validation.errors : {};
@@ -555,37 +627,36 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
   const handleBlur = () => setTouched(true);
 
   const update = (field: keyof HotelInfo, value: any) =>
-    onChange({ ...hotel, [field]: value } as any);
+    onChangeRef.current({ ...hotelRef.current, [field]: value } as any);
 
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const currentUrls = hotel.imageUrls || [];
-      if (currentUrls.length >= 2) return;
-      setIsUploadingPhoto(true);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const resultUrl = reader.result as string;
-        const img = new Image();
-        img.onload = () => {
-          update("imageUrls", [...currentUrls, resultUrl]);
-          setIsUploadingPhoto(false);
-        };
-        img.onerror = () => {
-          update("imageUrls", [...currentUrls, resultUrl]);
-          setIsUploadingPhoto(false);
-        };
-        img.src = resultUrl;
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const existingCount = (hotelRef.current.imageUrls || []).length;
+    const remainingSlots = 3 - existingCount;
+    if (remainingSlots <= 0) return;
+
+    const filesToRead = files.slice(0, remainingSlots);
+    setIsUploadingPhoto(true);
+    try {
+      const urls = await Promise.all(filesToRead.map(processHotelPhotoUpload));
+      const validNew = urls.filter(Boolean);
+      if (validNew.length > 0) {
+        const latestUrls = hotelRef.current.imageUrls || [];
+        const mergedUrls = [...latestUrls, ...validNew].slice(0, 3);
+        onChangeRef.current({ ...hotelRef.current, imageUrls: mergedUrls });
+      }
+    } finally {
+      setIsUploadingPhoto(false);
     }
   };
 
   const removeImage = (index: number) => {
-    const currentUrls = hotel.imageUrls || [];
+    const currentUrls = hotelRef.current.imageUrls || [];
     const newUrls = [...currentUrls];
     newUrls.splice(index, 1);
     update("imageUrls", newUrls.length > 0 ? newUrls : undefined);
@@ -729,7 +800,7 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
         <div className="flex items-center justify-between">
           <label className="text-xs font-semibold text-slate-600 dark:text-gray-400 flex items-center gap-1.5">
             <span>Hotel Photos</span>
-            <span className="text-[10px] text-zinc-500 font-normal">(Optional — Max 2 images)</span>
+            <span className="text-[10px] text-zinc-500 font-normal">(Optional — Max 3 images)</span>
           </label>
         </div>
         <div className="flex flex-col gap-2">
@@ -738,6 +809,7 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
               <div key={idx} className="relative w-24 h-24 rounded-lg overflow-hidden border border-white/10 group/img flex-shrink-0">
                 <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                 <button
+                  type="button"
                   onClick={() => removeImage(idx)}
                   className="absolute top-1 right-1 bg-black/60 p-1 rounded-full text-white opacity-0 group-hover/img:opacity-100 transition-opacity hover:bg-red-500"
                 >
@@ -753,15 +825,16 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
                 </div>
               </div>
             )}
-            {(!hotel.imageUrls || hotel.imageUrls.length < 2) && !isUploadingPhoto && (
+            {(!hotel.imageUrls || hotel.imageUrls.length < 3) && !isUploadingPhoto && (
               <div className="relative flex items-center justify-center w-24 h-24 flex-shrink-0 rounded-lg border-2 border-dashed border-slate-300/60 dark:border-white/20 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer group/upload">
                 <div className="flex flex-col items-center gap-1 text-slate-600 dark:text-gray-400 group-hover/upload:text-slate-700 dark:group-hover/upload:text-white transition-colors">
                   <Camera className="w-5 h-5" />
-                  <span className="text-[10px] uppercase font-semibold text-center leading-tight">Upload<br />({(hotel.imageUrls || []).length}/2)</span>
+                  <span className="text-[10px] uppercase font-semibold text-center leading-tight">Upload<br />({(hotel.imageUrls || []).length}/3)</span>
                 </div>
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   onChange={handleImageUpload}
                   className="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer"
                 />

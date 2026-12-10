@@ -17,6 +17,10 @@ import { createClient } from '@/lib/supabase/client';
 import { SupabaseClient } from '@supabase/supabase-js';
 import type { TravelItineraryOutput } from '@/ai/flows/generate-travel-itinerary';
 import { VendorEnquiry } from '@/types/vendor-enquiry';
+import {
+  itineraryToLeadWorkflowStatus,
+  normalizeItineraryStatus,
+} from './status-taxonomy';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Itinerary CRUD (from itinerary-service.ts)
@@ -77,6 +81,30 @@ export async function saveItinerary(userId: string, payload: SaveItineraryPayloa
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Mirrors an `itineraries.status` update back to any linked lead in
+ * `client_enquiry_responses.workflow_status`.
+ */
+export async function syncLeadWorkflowStatusFromItinerary(
+  tripId: string,
+  itineraryStatus: string,
+  supabase: SupabaseClient,
+): Promise<void> {
+  if (!tripId || !itineraryStatus) return;
+
+  const workflowStatus = itineraryToLeadWorkflowStatus(itineraryStatus);
+  if (!workflowStatus) return;
+
+  const { error: syncError } = await supabase
+    .from('client_enquiry_responses')
+    .update({ workflow_status: workflowStatus })
+    .eq('converted_itinerary_id', tripId);
+
+  if (syncError) {
+    console.error('[ItineraryService] Failed to sync client enquiry response status:', syncError);
+  }
+}
+
+/**
  * Centralized status updater.
  * Writes to `itineraries` and logs the transition to `itinerary_status_events`,
  * ensuring we never lose pipeline timeline data.
@@ -92,10 +120,10 @@ export async function updateItineraryStatus(
 ): Promise<void> {
   if (!tripId || !userId) return;
 
-  const statusToSave = newStatus.toLowerCase() === 'confirmed' ? 'booked' : newStatus.toLowerCase();
+  const statusToSave = normalizeItineraryStatus(newStatus);
 
   try {
-    let oldStatus = oldStatusFallback || 'unknown';
+    let oldStatus = oldStatusFallback ? normalizeItineraryStatus(oldStatusFallback) : 'unknown';
     const { data: existingTrip } = await supabase
       .from('itineraries')
       .select('status')
@@ -103,11 +131,14 @@ export async function updateItineraryStatus(
       .single();
 
     if (existingTrip) {
-      oldStatus = existingTrip.status || 'unknown';
+      oldStatus = normalizeItineraryStatus(existingTrip.status) || 'unknown';
     }
 
-    // No-op if status hasn't changed
-    if (oldStatus === statusToSave && oldStatus !== 'unknown') return;
+    // No-op if status hasn't changed on the itinerary row; still ensure linked lead is synced
+    if (oldStatus === statusToSave && oldStatus !== 'unknown') {
+      await syncLeadWorkflowStatusFromItinerary(tripId, statusToSave, supabase);
+      return;
+    }
 
     const { error: updateError } = await supabase
       .from('itineraries')
@@ -118,22 +149,7 @@ export async function updateItineraryStatus(
     if (updateError) throw updateError;
 
     // Synchronize status with client enquiry responses if applicable
-    let workflowStatus: string | null = null;
-    if (statusToSave === 'draft') workflowStatus = 'submitted';
-    else if (statusToSave === 'proposed') workflowStatus = 'under_review';
-    else if (statusToSave === 'sent') workflowStatus = 'itinerary_ready';
-    else if (statusToSave === 'booked') workflowStatus = 'booked';
-
-    if (workflowStatus) {
-      const { error: syncError } = await supabase
-        .from('client_enquiry_responses')
-        .update({ workflow_status: workflowStatus })
-        .eq('converted_itinerary_id', tripId);
-      
-      if (syncError) {
-        console.error('[ItineraryService] Failed to sync client enquiry response status:', syncError);
-      }
-    }
+    await syncLeadWorkflowStatusFromItinerary(tripId, statusToSave, supabase);
 
     const { error: historyError } = await supabase.from('itinerary_status_events').insert([
       {

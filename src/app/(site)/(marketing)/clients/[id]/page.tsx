@@ -7,11 +7,12 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { useClients } from "@/lib/hooks/use-clients";
 import { useClientItineraries, type ClientItinerary } from "@/lib/hooks/use-client-itineraries";
+import { getUnifiedStatusLabel } from "@/services/itinerary";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, UserCircle, Phone, Mail, FileIcon, MapPin, Calendar, DollarSign, Edit, Plus } from "lucide-react";
+import { ArrowLeft, UserCircle, Phone, Mail, FileIcon, MapPin, Calendar, DollarSign, Edit, Plus } from "@/components/icons";
 import { ClientItineraryEditor } from "@/components/client-itinerary-editor";
 import { cn, getAvatarColor } from "@/lib/utils";
 
@@ -204,10 +205,10 @@ export default function ClientDetailsPage(props: { params: Promise<{ id: string 
                                                 <td className="p-5">
                                                     {trip.status ? (
                                                         <Badge variant="secondary" className="bg-white/10 text-white border-white/20 font-bold px-3 py-1 text-[10px] uppercase tracking-wider">
-                                                            {trip.status}
+                                                            {getUnifiedStatusLabel(trip.status)}
                                                         </Badge>
                                                     ) : (
-                                                        <span className="text-xs text-slate-600 font-medium italic">Draft</span>
+                                                        <span className="text-xs text-slate-600 font-medium italic">New Enquiry</span>
                                                     )}
                                                 </td>
                                                 <td className="p-5">

@@ -7,6 +7,11 @@
  * COLOR IS RESERVED EXCLUSIVELY FOR STATUS & PIPELINE STAGES.
  */
 
+import {
+  getUnifiedStatusLabel,
+  normalizeItineraryStatus,
+} from "@/services/itinerary";
+
 export const CRM_COLORS = {
   bg: "#EFECE5", // Light mode default
   cardBg: "#ffffff", // Light mode default
@@ -28,48 +33,72 @@ export interface StatusStyle {
 
 const statusMap: Record<string, StatusStyle> = {
   draft: {
-    label: "Draft",
-    badgeClass: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20 font-medium",
-    dotClass: "bg-zinc-500 dark:bg-zinc-400",
-    hex: "#71717a",
-    borderColor: "border-zinc-300 dark:border-zinc-700/50",
-    bgColor: "bg-zinc-100 dark:bg-zinc-800/40",
+    label: "New Enquiry",
+    badgeClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25 font-medium",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
+    hex: "#0ea5e9",
+    borderColor: "border-sky-500/30",
+    bgColor: "bg-sky-500/10",
+  },
+  submitted: {
+    label: "New Enquiry",
+    badgeClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25 font-medium",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
+    hex: "#0ea5e9",
+    borderColor: "border-sky-500/30",
+    bgColor: "bg-sky-500/10",
   },
   proposed: {
-    label: "Proposed",
-    badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 font-medium",
+    label: "Under Review",
+    badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 font-medium",
+    dotClass: "bg-amber-500 dark:bg-amber-400",
+    hex: "#f59e0b",
+    borderColor: "border-amber-500/30",
+    bgColor: "bg-amber-500/10",
+  },
+  under_review: {
+    label: "Under Review",
+    badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 font-medium",
     dotClass: "bg-amber-500 dark:bg-amber-400",
     hex: "#f59e0b",
     borderColor: "border-amber-500/30",
     bgColor: "bg-amber-500/10",
   },
   sent: {
-    label: "Sent",
-    badgeClass: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20 font-medium",
-    dotClass: "bg-blue-500 dark:bg-blue-400",
-    hex: "#3b82f6",
-    borderColor: "border-blue-500/30",
-    bgColor: "bg-blue-500/10",
+    label: "Itinerary Ready",
+    badgeClass: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25 font-medium",
+    dotClass: "bg-purple-500 dark:bg-purple-400",
+    hex: "#8b5cf6",
+    borderColor: "border-purple-500/30",
+    bgColor: "bg-purple-500/10",
+  },
+  itinerary_ready: {
+    label: "Itinerary Ready",
+    badgeClass: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25 font-medium",
+    dotClass: "bg-purple-500 dark:bg-purple-400",
+    hex: "#8b5cf6",
+    borderColor: "border-purple-500/30",
+    bgColor: "bg-purple-500/10",
   },
   booked: {
     label: "Booked",
-    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 font-medium",
-    dotClass: "bg-emerald-600 dark:bg-emerald-500 dark:bg-emerald-400",
+    badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 font-medium",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
     hex: "#10b981",
     borderColor: "border-emerald-500/30",
     bgColor: "bg-emerald-500/10",
   },
   confirmed: {
-    label: "Confirmed",
-    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 font-medium",
-    dotClass: "bg-emerald-600 dark:bg-emerald-500 dark:bg-emerald-400",
+    label: "Booked",
+    badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 font-medium",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
     hex: "#10b981",
     borderColor: "border-emerald-500/30",
     bgColor: "bg-emerald-500/10",
   },
   completed: {
     label: "Completed",
-    badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/20 font-medium",
+    badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25 font-medium",
     dotClass: "bg-teal-500 dark:bg-teal-400",
     hex: "#14b8a6",
     borderColor: "border-teal-500/30",
@@ -77,15 +106,15 @@ const statusMap: Record<string, StatusStyle> = {
   },
   rejected: {
     label: "Rejected",
-    badgeClass: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 font-medium",
+    badgeClass: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25 font-medium",
     dotClass: "bg-rose-500 dark:bg-rose-400",
     hex: "#f43f5e",
     borderColor: "border-rose-500/30",
     bgColor: "bg-rose-500/10",
   },
   cancelled: {
-    label: "Cancelled",
-    badgeClass: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 font-medium",
+    label: "Rejected",
+    badgeClass: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25 font-medium",
     dotClass: "bg-rose-500 dark:bg-rose-400",
     hex: "#f43f5e",
     borderColor: "border-rose-500/30",
@@ -93,33 +122,41 @@ const statusMap: Record<string, StatusStyle> = {
   },
 };
 
+/** Get unified display label for any itinerary or lead status */
+export function getStatusLabel(
+  status?: string | null,
+  referenceOptions?: Array<{ value: string; label: string }>
+): string {
+  return getUnifiedStatusLabel(status, referenceOptions);
+}
+
 /** Get Tailwind badge classes for any trip/booking status */
 export function getStatusBadgeClasses(status: string): string {
   if (!status) return statusMap.draft.badgeClass;
-  const key = status.toLowerCase();
+  const key = normalizeItineraryStatus(status);
   return statusMap[key]?.badgeClass || statusMap.draft.badgeClass;
 }
 
 /** Get status dot class for status pill indicators */
 export function getStatusDotClass(status: string): string {
   if (!status) return statusMap.draft.dotClass;
-  const key = status.toLowerCase();
+  const key = normalizeItineraryStatus(status);
   return statusMap[key]?.dotClass || statusMap.draft.dotClass;
 }
 
 /** Get status hex color code for charts, pipeline funnels, and markers */
 export function getStatusHex(status: string): string {
   if (!status) return statusMap.draft.hex;
-  const key = status.toLowerCase();
+  const key = normalizeItineraryStatus(status);
   return statusMap[key]?.hex || statusMap.draft.hex;
 }
 
 /** Get full status style configuration */
 export function getStatusStyle(status: string): StatusStyle {
   if (!status) return statusMap.draft;
-  const key = status.toLowerCase();
+  const key = normalizeItineraryStatus(status);
   return statusMap[key] || {
-    label: status.charAt(0).toUpperCase() + status.slice(1),
+    label: getUnifiedStatusLabel(status),
     badgeClass: statusMap.draft.badgeClass,
     dotClass: statusMap.draft.dotClass,
     hex: statusMap.draft.hex,

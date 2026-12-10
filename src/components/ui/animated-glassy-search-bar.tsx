@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, MouseEvent } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from "@/components/icons";
 import { RippleButton } from './multi-type-ripple-buttons';
 import { cn } from '@/lib/utils';
 

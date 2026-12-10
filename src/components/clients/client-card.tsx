@@ -5,7 +5,7 @@ import { type Client } from "@/lib/hooks/use-clients";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, MoreHorizontal, Mail, PhoneCall, File } from "lucide-react";
+import { Edit, Trash2, MoreHorizontal, Mail, PhoneCall, File } from "@/components/icons";
 import {
     DropdownMenu,
     DropdownMenuContent,

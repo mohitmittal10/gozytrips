@@ -174,7 +174,6 @@
   gap: 0.5rem;
 }
 
-.crm-advanced-filters input[type="date"],
 .crm-advanced-filters input[type="number"] {
   min-height: 44px; /* Touch target */
   font-size: 0.75rem;

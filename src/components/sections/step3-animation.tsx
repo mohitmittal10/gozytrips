@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { FileText, Download, Check, Sparkles, Layout, Database } from "lucide-react";
+import { FileText, Download, Check, Sparkles, Layout, Database } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";

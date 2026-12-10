@@ -1,10 +1,11 @@
 // Mobile bottom/top navigation links and client/status selections.
 import React from 'react';
-import { Calendar as CalendarIcon, Plane, DollarSign, History, Plus, List } from 'lucide-react';
+import { Calendar as CalendarIcon, Plane, DollarSign, History, Plus, List } from "@/components/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { ActiveLabTab } from '@/types/the-lab';
 import { useReferenceOptions } from '@/hooks/use-reference-options';
+import { getNormalizedItineraryStatusOptions } from '@/services/itinerary';
 
 type Client = any;
 
@@ -92,18 +93,9 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300 shadow-xl">
-                {itineraryStatuses.length > 0 ? (
-                  itineraryStatuses.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                  ))
-                ) : (
-                  <>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="sent">Sent</SelectItem>
-                    <SelectItem value="booked">Booked</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
-                  </>
-                )}
+                {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -4,6 +4,7 @@ import type { HotelInfo, FlightInfo } from '@/components/hotel-flight-editor';
 import type { PdfTheme } from './theme-config';
 import { formatMoneyWithDecimals } from '@/lib/utils/currency';
 import { formatPlural, getAgentInfo, formatDate, formatTitleCase, renderFormattedText, cleanSummaryText } from './utils';
+import { fieldLabelAttrs, getFieldLabel } from './field-labels';
 import { PdfFlightBlock, PdfHotelBlock, type PdfLogisticsBlockStyle, groupHotelsByName } from './shared-blocks';
 import { calcPricingFromBaseCost } from '@/services/financial';
 import type { TravelItineraryOutput } from '@/ai/flows/generate-travel-itinerary';
@@ -130,6 +131,48 @@ const getPricingThemeStyles = (theme: PdfTheme, accentColor: string) => {
                 tableHeaderBackground: "rgba(201,168,76,0.05)",
                 tableHeaderBorder: "1px solid rgba(201,168,76,0.2)",
                 tableRowBorder: "1px solid rgba(245,240,232,0.03)",
+            };
+        case 'magazine':
+            return {
+                ...shared,
+                pageBackground: "#FAF7F2",
+                pageTextColor: "#1C1917",
+                headingColor: "#d4533b",
+                sectionHeadingColor: "#1C1917",
+                mutedTextColor: "#78716C",
+                bodyTextColor: "#57534E",
+                totalTextColor: "#1C1917",
+                headerBorder: "1px solid #E5DFD3",
+                quoteCardBackground: "#ffffff",
+                quoteCardBorder: "1px solid #E5DFD3",
+                quoteCardRadius: "2px",
+                totalBorder: "2px solid #2f5d50",
+                tableBackground: "#ffffff",
+                tableBorder: "1px solid #E5DFD3",
+                tableHeaderBackground: "#F3EDE3",
+                tableHeaderBorder: "1px solid #E5DFD3",
+                tableRowBorder: "1px solid #E5DFD3",
+            };
+        case 'journal':
+            return {
+                ...shared,
+                pageBackground: "#e6d5b4",
+                pageTextColor: "#2b241d",
+                headingColor: "#c83e37",
+                sectionHeadingColor: "#2b241d",
+                mutedTextColor: "#5c4f42",
+                bodyTextColor: "#5c4f42",
+                totalTextColor: "#2f6f68",
+                headerBorder: "2px dashed #b69c72",
+                quoteCardBackground: "#fffdf8",
+                quoteCardBorder: "1px solid #d5c3a1",
+                quoteCardRadius: "2px",
+                totalBorder: "2px solid #2b241d",
+                tableBackground: "#fffdf9",
+                tableBorder: "1px solid #d5c3a1",
+                tableHeaderBackground: "#fdf9f0",
+                tableHeaderBorder: "2px solid #b9cde0",
+                tableRowBorder: "1px solid #d8e5f2",
             };
         case 'classic':
         default:
@@ -416,6 +459,42 @@ const getLogisticsThemeStyles = (theme: PdfTheme, accentColor: string) => {
                     titleColor: "#c9a84c",
                 } satisfies PdfLogisticsBlockStyle,
             };
+        case 'magazine':
+            return {
+                ...shared,
+                headingColor: "#1C1917",
+                sectionHeadingColor: "#1C1917",
+                textColor: "#57534E",
+                pageBackground: "#FAF7F2",
+                pageTextColor: "#1C1917",
+                headerBorder: "1px solid #E5DFD3",
+                blockStyle: {
+                    cardBackground: "#ffffff",
+                    border: "1px solid #E5DFD3",
+                    borderRadius: "2px",
+                    accentBadgeBackground: "#F3EDE3",
+                    accentBadgeColor: "#d4533b",
+                    titleColor: "#d4533b",
+                } satisfies PdfLogisticsBlockStyle,
+            };
+        case 'journal':
+            return {
+                ...shared,
+                headingColor: "#2b241d",
+                sectionHeadingColor: "#2b241d",
+                textColor: "#5c4f42",
+                pageBackground: "#e6d5b4",
+                pageTextColor: "#2b241d",
+                headerBorder: "2px dashed #b69c72",
+                blockStyle: {
+                    cardBackground: "#fffdf8",
+                    border: "1px solid #d5c3a1",
+                    borderRadius: "2px",
+                    accentBadgeBackground: "#fdf9f0",
+                    accentBadgeColor: "#c83e37",
+                    titleColor: "#2f6f68",
+                } satisfies PdfLogisticsBlockStyle,
+            };
         case 'classic':
         default:
             return {
@@ -537,27 +616,382 @@ export const PdfDaywiseIndex = ({
     if (!itinerary || !Array.isArray(itinerary.itinerary) || itinerary.itinerary.length === 0) {
         return null;
     }
-    const styles = getPricingThemeStyles(theme, accentColor);
+    const accent = accentColor || '#a855f7';
+    const days = itinerary.itinerary;
+
+    const getDaySummaryText = (day: any, index: number) => {
+        const rawSummary = (daySummaries && daySummaries[index] && daySummaries[index].trim())
+            ? daySummaries[index]
+            : (day as any)?.summary && (day as any).summary.trim()
+                ? (day as any).summary
+                : day.timeline?.[0]?.details
+                    ? day.timeline[0].details.length > 80
+                        ? `${day.timeline[0].details.substring(0, 77)}…`
+                        : day.timeline[0].details
+                    : 'Leisure & free exploration';
+        return cleanSummaryText(rawSummary);
+    };
+
+    // ── 1. CLASSIC: Connected Vertical Timeline Rail with Glassmorphic Cards ──
+    if (theme === 'classic') {
+        const defaultHeading = 'Itinerary at a Glance';
+        const defaultEyebrow = 'Journey Overview';
+        return (
+            <div data-pdf-section="daywise-index" className="glance-classic" style={{ padding: "15px 50px 45px 50px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", color: "#1e293b", background: "transparent" }}>
+                <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "16px", marginBottom: "28px", flexWrap: "wrap" }}>
+                    <div>
+                        <p
+                            {...fieldLabelAttrs('glanceEyebrow', defaultEyebrow)}
+                            style={{ margin: "0 0 6px 0", fontSize: "11px", color: accent, textTransform: "uppercase", letterSpacing: "2px", fontWeight: 800 }}
+                        >
+                            {getFieldLabel(itinerary, 'glanceEyebrow', defaultEyebrow)}
+                        </p>
+                        <h2
+                            {...fieldLabelAttrs('glanceHeading', defaultHeading)}
+                            style={{ margin: 0, fontSize: "28px", color: "#0f172a", fontFamily: "'Outfit', sans-serif", fontWeight: 800, letterSpacing: "-0.5px" }}
+                        >
+                            {getFieldLabel(itinerary, 'glanceHeading', defaultHeading)}
+                        </h2>
+                    </div>
+                    <span style={{ background: "rgba(255,255,255,0.78)", border: "1px solid rgba(148,163,184,0.28)", borderRadius: "999px", padding: "6px 14px", fontSize: "11px", fontWeight: 800, color: "#0f172a", letterSpacing: "0.8px", textTransform: "uppercase", boxShadow: "0 2px 10px rgba(15,23,42,0.04)" }}>
+                        {days.length} {days.length === 1 ? 'Day' : 'Days'}
+                    </span>
+                </div>
+
+                <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: "14px" }}>
+                    {days.length > 1 && (
+                        <div style={{
+                            position: "absolute",
+                            left: "21px",
+                            top: "24px",
+                            bottom: "24px",
+                            width: "2px",
+                            background: `linear-gradient(180deg, ${accent}, #ec4899)`,
+                            opacity: 0.35,
+                            zIndex: 0,
+                        }} />
+                    )}
+
+                    {days.map((day, index) => {
+                        const summary = getDaySummaryText(day, index);
+                        const dayNum = String(index + 1).padStart(2, '0');
+                        const formattedDate = day.date ? formatDate(day.date) : '';
+                        const stopsCount = Array.isArray(day.timeline) ? day.timeline.length : 0;
+
+                        return (
+                            <div key={index} style={{ display: "flex", alignItems: "stretch", gap: "18px", position: "relative", zIndex: 1, pageBreakInside: "avoid" }}>
+                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0, width: "44px" }}>
+                                    <div style={{
+                                        width: "42px",
+                                        height: "42px",
+                                        borderRadius: "50%",
+                                        background: `linear-gradient(135deg, ${accent}, #ec4899)`,
+                                        color: "#ffffff",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        fontFamily: "'Outfit', sans-serif",
+                                        fontWeight: 900,
+                                        fontSize: "14px",
+                                        boxShadow: "0 4px 14px rgba(15,23,42,0.14)",
+                                        border: "3px solid #ffffff",
+                                    }}>
+                                        {dayNum}
+                                    </div>
+                                </div>
+
+                                <div style={{
+                                    flex: 1,
+                                    background: "rgba(255, 255, 255, 0.78)",
+                                    backdropFilter: "blur(12px)",
+                                    WebkitBackdropFilter: "blur(12px)",
+                                    border: "1px solid rgba(255, 255, 255, 0.9)",
+                                    borderRadius: "16px",
+                                    padding: "16px 22px",
+                                    boxShadow: "0 6px 22px rgba(15, 23, 42, 0.05)",
+                                }}>
+                                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "6px", flexWrap: "wrap" }}>
+                                        <span style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", fontFamily: "'Outfit', sans-serif", letterSpacing: "-0.2px" }}>
+                                            {formatTitleCase(day.areaFocus)}
+                                        </span>
+                                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                            {formattedDate && (
+                                                <span style={{ fontSize: "11px", fontWeight: 700, color: accent, background: "rgba(15,23,42,0.04)", padding: "3px 9px", borderRadius: "999px" }}>
+                                                    {formattedDate}
+                                                </span>
+                                            )}
+                                            {stopsCount > 0 && (
+                                                <span style={{ fontSize: "10.5px", fontWeight: 600, color: "#64748b" }}>
+                                                    {stopsCount} {stopsCount === 1 ? 'Stop' : 'Stops'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div data-field={`daySummaries[${index}]`} style={{ margin: 0, fontSize: "13.5px", color: "#475569", lineHeight: "1.6", fontWeight: 500 }}>
+                                        {renderFormattedText(summary)}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    // ── 2. EDITORIAL: Magazine Table-of-Contents / Two-Column Chapter Spread ──
+    if (theme === 'editorial') {
+        const defaultHeading = 'Itinerary at a Glance';
+        const defaultEyebrow = 'The Journey Index';
+        return (
+            <div data-pdf-section="daywise-index" className="glance-editorial" style={{ padding: "45px 60px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", color: "#2c2c2c", background: "rgba(253,252,250,0.34)" }}>
+                <div style={{ textAlign: "center", marginBottom: "34px" }}>
+                    <p
+                        {...fieldLabelAttrs('glanceEyebrow', defaultEyebrow)}
+                        style={{ margin: "0 0 10px 0", fontSize: "10.5px", color: accent, textTransform: "uppercase", letterSpacing: "3.5px", fontWeight: 700 }}
+                    >
+                        {getFieldLabel(itinerary, 'glanceEyebrow', defaultEyebrow)}
+                    </p>
+                    <h2
+                        {...fieldLabelAttrs('glanceHeading', defaultHeading)}
+                        style={{ margin: 0, fontSize: "32px", color: "#0f172a", fontFamily: "'Playfair Display', serif", fontStyle: "italic", fontWeight: "normal", letterSpacing: "-0.3px" }}
+                    >
+                        {getFieldLabel(itinerary, 'glanceHeading', defaultHeading)}
+                    </h2>
+                    <div style={{ width: "64px", height: "1.5px", background: accent, margin: "16px auto 0 auto" }} />
+                </div>
+
+                <div style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                    gap: "24px 40px",
+                    borderTop: `1px solid rgba(184,134,11,0.24)`,
+                    paddingTop: "28px",
+                }}>
+                    {days.map((day, index) => {
+                        const summary = getDaySummaryText(day, index);
+                        const dayNum = String(index + 1).padStart(2, '0');
+                        const formattedDate = day.date ? formatDate(day.date) : '';
+
+                        return (
+                            <div
+                                key={index}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "flex-start",
+                                    gap: "16px",
+                                    paddingBottom: "20px",
+                                    borderBottom: "1px solid rgba(184,134,11,0.16)",
+                                    pageBreakInside: "avoid",
+                                }}
+                            >
+                                <div style={{
+                                    fontFamily: "'Playfair Display', serif",
+                                    fontStyle: "italic",
+                                    fontSize: "28px",
+                                    lineHeight: "1",
+                                    color: accent,
+                                    paddingRight: "14px",
+                                    borderRight: "1px solid rgba(184,134,11,0.22)",
+                                    flexShrink: 0,
+                                    minWidth: "48px",
+                                    textAlign: "right",
+                                }}>
+                                    {dayNum}
+                                </div>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontSize: "9.5px", textTransform: "uppercase", letterSpacing: "2px", color: "#64748b", fontWeight: 700, marginBottom: "4px" }}>
+                                        Day {dayNum}{formattedDate ? ` · ${formattedDate}` : ''}
+                                    </div>
+                                    <div style={{ fontFamily: "'Playfair Display', serif", fontStyle: "italic", fontSize: "18px", color: "#0f172a", lineHeight: "1.25", marginBottom: "6px" }}>
+                                        {formatTitleCase(day.areaFocus)}
+                                    </div>
+                                    <div data-field={`daySummaries[${index}]`} style={{ margin: 0, fontSize: "12.5px", color: "#475569", lineHeight: "1.65" }}>
+                                        {renderFormattedText(summary)}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    // ── 3. MINIMALIST: Swiss Typographic Matrix Table ──
+    if (theme === 'minimalist') {
+        const defaultHeading = 'Itinerary at a Glance';
+        const defaultDayCol = 'Day';
+        const defaultDestCol = 'Destination';
+        const defaultFocusCol = 'Key Focus';
+        return (
+            <div data-pdf-section="daywise-index" className="glance-minimalist" style={{ padding: "10px 45px 45px 45px", fontFamily: "'Inter', sans-serif", color: "#0f172a", background: "transparent" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "20px", marginBottom: "22px" }}>
+                    <h2
+                        {...fieldLabelAttrs('glanceHeading', defaultHeading)}
+                        style={{ margin: 0, fontSize: "14px", color: "#0f172a", textTransform: "uppercase", letterSpacing: "3px", fontWeight: 800, whiteSpace: "nowrap" }}
+                    >
+                        {getFieldLabel(itinerary, 'glanceHeading', defaultHeading)}
+                    </h2>
+                    <div style={{ flex: 1, height: "1px", background: "rgba(148,163,184,0.35)" }} />
+                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", letterSpacing: "1.8px", textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", whiteSpace: "nowrap" }}>
+                        {String(days.length).padStart(2, '0')} {days.length === 1 ? 'DAY' : 'DAYS'}
+                    </span>
+                </div>
+
+                <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderTop: `3px solid ${accent}`, borderRadius: "4px", overflow: "hidden" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "88px minmax(160px, 32%) 1fr", background: "#f8fafc", borderBottom: "1px solid #e2e8f0", padding: "10px 18px", gap: "16px" }}>
+                        <span {...fieldLabelAttrs('glanceDayCol', defaultDayCol)} style={{ fontSize: "9.5px", textTransform: "uppercase", letterSpacing: "2px", color: "#64748b", fontWeight: 800 }}>
+                            {getFieldLabel(itinerary, 'glanceDayCol', defaultDayCol)}
+                        </span>
+                        <span {...fieldLabelAttrs('glanceDestinationCol', defaultDestCol)} style={{ fontSize: "9.5px", textTransform: "uppercase", letterSpacing: "2px", color: "#64748b", fontWeight: 800 }}>
+                            {getFieldLabel(itinerary, 'glanceDestinationCol', defaultDestCol)}
+                        </span>
+                        <span {...fieldLabelAttrs('glanceFocusCol', defaultFocusCol)} style={{ fontSize: "9.5px", textTransform: "uppercase", letterSpacing: "2px", color: "#64748b", fontWeight: 800 }}>
+                            {getFieldLabel(itinerary, 'glanceFocusCol', defaultFocusCol)}
+                        </span>
+                    </div>
+
+                    {days.map((day, index) => {
+                        const summary = getDaySummaryText(day, index);
+                        const dayNum = String(index + 1).padStart(2, '0');
+                        const formattedDate = day.date ? formatDate(day.date) : '';
+
+                        return (
+                            <div
+                                key={index}
+                                style={{
+                                    display: "grid",
+                                    gridTemplateColumns: "88px minmax(160px, 32%) 1fr",
+                                    padding: "14px 18px",
+                                    gap: "16px",
+                                    alignItems: "baseline",
+                                    borderBottom: index === days.length - 1 ? "none" : "1px solid #e2e8f0",
+                                    background: index % 2 === 1 ? "#fcfdfe" : "#ffffff",
+                                    pageBreakInside: "avoid",
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 900, fontSize: "16px", color: accent, lineHeight: "1.1" }}>
+                                        {dayNum}
+                                    </div>
+                                    {formattedDate && (
+                                        <div style={{ fontSize: "10px", color: "#64748b", fontWeight: 600, marginTop: "3px" }}>
+                                            {formattedDate}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.6px", fontFamily: "'Outfit', sans-serif" }}>
+                                    {formatTitleCase(day.areaFocus)}
+                                </div>
+
+                                <div data-field={`daySummaries[${index}]`} style={{ margin: 0, fontSize: "13px", color: "#334155", lineHeight: "1.6", fontWeight: 500 }}>
+                                    {renderFormattedText(summary)}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    // ── 4. DARK: Obsidian Neon 2-Column Bento Grid ──
+    if (theme === 'dark') {
+        const defaultHeading = 'Itinerary at a Glance';
+        const defaultEyebrow = 'Route Telemetry';
+        return (
+            <div data-pdf-section="daywise-index" className="glance-dark" style={{ padding: "10px 45px 45px 45px", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", color: "#e2e8f0", background: "#070a13" }}>
+                <div style={{ marginBottom: "22px" }}>
+                    <p
+                        {...fieldLabelAttrs('glanceEyebrow', defaultEyebrow)}
+                        style={{ margin: "0 0 6px 0", fontSize: "10px", color: accent, textTransform: "uppercase", letterSpacing: "3px", fontWeight: 800 }}
+                    >
+                        {getFieldLabel(itinerary, 'glanceEyebrow', defaultEyebrow)}
+                    </p>
+                    <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
+                        <h2
+                            {...fieldLabelAttrs('glanceHeading', defaultHeading)}
+                            style={{ margin: 0, fontSize: "20px", color: "#ffffff", fontFamily: "'Outfit', sans-serif", fontWeight: 800, whiteSpace: "nowrap" }}
+                        >
+                            {getFieldLabel(itinerary, 'glanceHeading', defaultHeading)}
+                        </h2>
+                        <div style={{ flex: 1, height: "1px", background: `linear-gradient(to right, ${accent}, #ec4899, transparent)` }} />
+                    </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "14px" }}>
+                    {days.map((day, index) => {
+                        const summary = getDaySummaryText(day, index);
+                        const dayNum = String(index + 1).padStart(2, '0');
+                        const formattedDate = day.date ? formatDate(day.date) : '';
+                        const cardBorderColor = index % 2 === 0 ? accent : '#ec4899';
+
+                        return (
+                            <div
+                                key={index}
+                                style={{
+                                    background: "rgba(255,255,255,0.025)",
+                                    border: "1px solid rgba(255,255,255,0.08)",
+                                    borderLeft: `3px solid ${cardBorderColor}`,
+                                    borderRadius: "10px",
+                                    padding: "16px 18px",
+                                    pageBreakInside: "avoid",
+                                }}
+                            >
+                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "10px" }}>
+                                    <span style={{
+                                        fontFamily: "'JetBrains Mono', monospace",
+                                        fontSize: "10.5px",
+                                        fontWeight: 800,
+                                        color: cardBorderColor,
+                                        background: "rgba(15, 23, 42, 0.9)",
+                                        border: `1px solid rgba(255,255,255,0.12)`,
+                                        padding: "3px 9px",
+                                        borderRadius: "999px",
+                                        letterSpacing: "1px",
+                                        textTransform: "uppercase",
+                                    }}>
+                                        Day {dayNum}
+                                    </span>
+                                    {formattedDate && (
+                                        <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>
+                                            {formattedDate}
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div style={{ fontSize: "14.5px", fontWeight: 800, color: "#ffffff", fontFamily: "'Outfit', sans-serif", textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: "6px" }}>
+                                    {formatTitleCase(day.areaFocus)}
+                                </div>
+
+                                <div data-field={`daySummaries[${index}]`} style={{ margin: 0, fontSize: "12.5px", color: "#94a3b8", lineHeight: "1.6", fontWeight: 500 }}>
+                                    {renderFormattedText(summary)}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    // ── DEFAULT (corporate, desert, etc.) ──
+    const styles = getPricingThemeStyles(theme, accent);
+    const defaultHeading = 'Itinerary at a Glance';
 
     return (
         <div data-pdf-section="daywise-index" style={{ padding: "60px 50px", fontFamily: "'Inter', sans-serif", color: styles.pageTextColor, background: styles.pageBackground }}>
-            <h2 style={{ fontSize: "28px", color: styles.headingColor, marginBottom: "30px", borderBottom: styles.headerBorder, paddingBottom: "15px" }}>
-                Itinerary at a Glance
+            <h2
+                {...fieldLabelAttrs('glanceHeading', defaultHeading)}
+                style={{ fontSize: "28px", color: styles.headingColor, marginBottom: "30px", borderBottom: styles.headerBorder, paddingBottom: "15px" }}
+            >
+                {getFieldLabel(itinerary, 'glanceHeading', defaultHeading)}
             </h2>
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {itinerary.itinerary.map((day, index) => {
-                    // Priority: AI-generated summary → first timeline detail (truncated) → fallback label
-                    const rawSummary = (daySummaries && daySummaries[index] && daySummaries[index].trim())
-                        ? daySummaries[index]
-                        : (day as any)?.summary && (day as any).summary.trim()
-                            ? (day as any).summary
-                            : day.timeline?.[0]?.details
-                            ? day.timeline[0].details.length > 80
-                                ? `${day.timeline[0].details.substring(0, 77)}…`
-                                : day.timeline[0].details
-                            : 'Leisure & free exploration';
-
-                    const summary = cleanSummaryText(rawSummary);
+                {days.map((day, index) => {
+                    const summary = getDaySummaryText(day, index);
 
                     return (
                         <div key={index} style={{ 
@@ -572,7 +1006,7 @@ export const PdfDaywiseIndex = ({
                         }}>
                             {/* Day Badge */}
                             <div style={{ 
-                                background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
+                                background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
                                 color: "#ffffff",
                                 padding: "10px 16px",
                                 borderRadius: "10px",

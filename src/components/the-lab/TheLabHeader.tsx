@@ -1,12 +1,13 @@
 // Sticky top bar including selections, toggles, back/edit buttons.
 import React from 'react';
-import { Eye, Undo2, Redo2, Edit, Plus } from 'lucide-react';
+import { Eye, Undo2, Redo2, Edit, Plus } from "@/components/icons";
 import { useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useReferenceOptions } from '@/hooks/use-reference-options';
+import { getNormalizedItineraryStatusOptions } from '@/services/itinerary';
 import { AutosaveIndicator } from './AutosaveIndicator';
 import { useLabStore } from '@/store/the-lab/labStore';
 
@@ -109,18 +110,9 @@ const TheLabHeader = React.memo(function TheLabHeader({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300">
-                {itineraryStatuses.length > 0 ? (
-                  itineraryStatuses.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                  ))
-                ) : (
-                  <>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="sent">Sent</SelectItem>
-                    <SelectItem value="booked">Booked</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
-                  </>
-                )}
+                {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -168,10 +160,10 @@ const TheLabHeader = React.memo(function TheLabHeader({
                 disabled={!canUndoPrevious}
                 title="Undo last change"
                 className={cn(
-                  "flex items-center justify-center w-9 h-9 rounded-xl border transition-all duration-200",
+                  "flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200",
                   canUndoPrevious
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-500 dark:text-amber-400 hover:bg-amber-500/20 hover:border-amber-400/60 cursor-pointer active:scale-95"
-                    : "border-slate-300/60 dark:border-white/5 bg-slate-100 dark:bg-black/20 text-slate-400 dark:text-zinc-700 cursor-not-allowed opacity-40"
+                    ? "bg-amber-500/10 text-amber-500 dark:text-amber-400 hover:bg-amber-500/20 cursor-pointer active:scale-95"
+                    : "bg-slate-100 dark:bg-black/20 text-slate-400 dark:text-zinc-700 cursor-not-allowed opacity-40"
                 )}
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -182,10 +174,10 @@ const TheLabHeader = React.memo(function TheLabHeader({
                 disabled={!canRedoNext}
                 title="Redo last change"
                 className={cn(
-                  "flex items-center justify-center w-9 h-9 rounded-xl border transition-all duration-200",
+                  "flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200",
                   canRedoNext
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-500 dark:text-amber-400 hover:bg-amber-500/20 hover:border-amber-400/60 cursor-pointer active:scale-95"
-                    : "border-slate-300/60 dark:border-white/5 bg-slate-100 dark:bg-black/20 text-slate-400 dark:text-zinc-700 cursor-not-allowed opacity-40"
+                    ? "bg-amber-500/10 text-amber-500 dark:text-amber-400 hover:bg-amber-500/20 cursor-pointer active:scale-95"
+                    : "bg-slate-100 dark:bg-black/20 text-slate-400 dark:text-zinc-700 cursor-not-allowed opacity-40"
                 )}
               >
                 <Redo2 className="w-3.5 h-3.5" />
@@ -196,7 +188,7 @@ const TheLabHeader = React.memo(function TheLabHeader({
 
         {/* Actions Group */}
         <div className={cn("flex flex-wrap items-center gap-2 sm:gap-3 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
-          <AutosaveIndicator className="inline-flex" />
+          <AutosaveIndicator isSaving={effectiveIsSaving} className="inline-flex" />
           <Button
             variant="outline"
             size="sm"

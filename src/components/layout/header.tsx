@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LogOut, User, MapPin, Users, Home, Info, Sparkles, CreditCard, ChevronRight } from "lucide-react";
+import { Menu, LogOut, User, MapPin, Users, Home, Info, Sparkles, CreditCard, ChevronRight, Inbox } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import Logo from "./logo";
 import { usePathname } from "next/navigation";
@@ -38,8 +38,9 @@ const Header = () => {
   const navItems = [
     { name: "Home", url: "/", icon: Home },
     { name: "The Lab", url: "/the-lab", icon: Sparkles },
-    { name: "Pricing", url: "/pricing", icon: CreditCard },
+    { name: "Leads", url: "/leads", icon: Inbox },
     { name: "CRM", url: "/crm", icon: Users },
+    { name: "Pricing", url: "/pricing", icon: CreditCard },
   ];
 
   const isTheLabPage = pathname === '/the-lab' || (pathname ? pathname.startsWith('/the-lab') : false);

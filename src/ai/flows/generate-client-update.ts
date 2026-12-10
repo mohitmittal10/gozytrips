@@ -159,7 +159,7 @@ Client:{{clientName}} Agent:{{agentName}}{{#if agentCompany}}({{agentCompany}}){
 
 Generate 3 contextual email suggestions (+ 1 "Send Custom Update" custom). For each, write a ready-to-send email.
 
-Status guidance: draft→share proposal; proposed→follow-up; sent→confirm; booked/confirmed→final details/payment; completed→feedback.
+Status guidance: draft/submitted→share proposal; proposed/under_review→follow-up; sent/itinerary_ready→confirm; booked/confirmed→final details/payment; completed→feedback.
 If daysUntilTrip≤7 include urgency reminder. If ≤3 include bon-voyage.
 
 Rules: id=kebab-case, title≤40ch, preview≤80ch, subject≤80ch, body≤800ch plain-text, sign as agent, no HTML/markdown.`,

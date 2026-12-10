@@ -14,7 +14,7 @@ import {
     ChevronRight,
     X,
     User,
-} from "lucide-react";
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,7 +37,8 @@ import { cn } from "@/lib/utils";
 import { getCurrencySymbol, formatMoney } from "@/lib/utils/currency";
 import { DEFAULT_CURRENCY } from "@/types/pricing";
 import { useAuth } from "@/contexts/auth-context";
-import { getStatusBadgeClasses, CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getStatusBadgeClasses, getStatusLabel, getStatusStyle, CRM_AVATAR_CLASS } from "../utils/crm-colors";
+import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
 import type { EnrichedClient } from "../utils/metrics-utils";
 import type { FlatTrip } from "./TripDetailSheet";
 
@@ -273,7 +274,7 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
             `"${(t.destinations || "").replace(/"/g, '""')}"`,
             `"${t.start_date || ""}"`,
             `"${t.end_date || ""}"`,
-            `"${t.status || ""}"`,
+            `"${getStatusLabel(t.status)}"`,
             t.tripCost || 0,
             `"${t.currency || ""}"`
         ]);
@@ -299,18 +300,9 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                             <SelectValue placeholder="Set Status..." />
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-[#0c0c0e] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
-                            {itineraryStatuses.length > 0 ? (
-                                itineraryStatuses.map(opt => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                ))
-                            ) : (
-                                <>
-                                    <SelectItem value="draft">Draft</SelectItem>
-                                    <SelectItem value="proposed">Proposed</SelectItem>
-                                    <SelectItem value="sent">Sent</SelectItem>
-                                    <SelectItem value="booked">Booked</SelectItem>
-                                </>
-                            )}
+                            {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
                         </SelectContent>
                     </Select>
                     <Button variant="outline" size="sm" className="h-8 border-purple-500/30 dark:border-white/10 bg-purple-500/10 dark:bg-white/5 text-purple-900 dark:text-purple-200 hover:bg-purple-500/20 dark:hover:bg-white/10 text-xs font-medium" onClick={handleExportCSV}>
@@ -473,11 +465,11 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                                                 <Badge
                                                     variant="outline"
                                                     className={cn(
-                                                        "capitalize text-[10px] font-semibold px-2 py-0.5",
+                                                        "text-[10px] font-semibold px-2 py-0.5",
                                                         statusClasses(trip.status)
                                                     )}
                                                 >
-                                                    {trip.status}
+                                                    {getStatusLabel(trip.status, itineraryStatuses)}
                                                 </Badge>
                                             </td>
                                         )}
@@ -564,32 +556,23 @@ const TripsKanbanView = ({
     const { agencySettings } = useAuth();
 
     const columns = useMemo(() => {
-        const baseStatuses =
-            itineraryStatuses.length > 0
-                ? itineraryStatuses
-                      .filter((opt) =>
-                          ["draft", "proposed", "sent", "booked"].includes(opt.value)
-                      )
-                      .map((opt) => ({
-                          key: opt.value,
-                          label: opt.label,
-                          borderColor: opt.metadata?.borderColor || "border-slate-200 dark:border-white/10",
-                          dotColor: "bg-purple-400",
-                      }))
-                : [
-                      { key: "draft", label: "Draft", borderColor: "border-purple-500/30", dotColor: "bg-purple-400" },
-                      { key: "proposed", label: "Proposed", borderColor: "border-zinc-500/30", dotColor: "bg-zinc-400" },
-                      { key: "sent", label: "Sent", borderColor: "border-blue-500/30", dotColor: "bg-blue-400" },
-                      { key: "booked", label: "Booked", borderColor: "border-green-500/30", dotColor: "bg-green-400" },
-                  ];
+        const baseStatuses = getNormalizedItineraryStatusOptions(itineraryStatuses, {
+            activeOnly: true,
+        }).map((opt) => {
+            const style = getStatusStyle(opt.value);
+            return {
+                key: opt.value,
+                label: opt.label,
+                borderColor: style.borderColor,
+                dotColor: style.dotClass,
+            };
+        });
 
         // Map each column to its trips
         return baseStatuses.map((col) => ({
             ...col,
             trips: trips.filter(
-                (t) =>
-                    t.status.toLowerCase() === col.key ||
-                    (col.key === "booked" && t.status.toLowerCase() === "confirmed")
+                (t) => normalizeItineraryStatus(t.status) === normalizeItineraryStatus(col.key)
             ),
         }));
     }, [trips, itineraryStatuses]);
@@ -700,17 +683,14 @@ export const TripsView = ({
 
         // Exclude completed/rejected from the active trips view
         trips = trips.filter((t) => {
-            const s = t.status.toLowerCase();
+            const s = normalizeItineraryStatus(t.status);
             return s !== "completed" && s !== "rejected";
         });
 
         // Pipeline stage filter
         if (tripsPipelineFilter !== "all") {
-            trips = trips.filter(
-                (t) =>
-                    t.status.toLowerCase() === tripsPipelineFilter ||
-                    (tripsPipelineFilter === "booked" && t.status.toLowerCase() === "confirmed")
-            );
+            const target = normalizeItineraryStatus(tripsPipelineFilter);
+            trips = trips.filter((t) => normalizeItineraryStatus(t.status) === target);
         }
 
         // Search filter (title, destination, client name)

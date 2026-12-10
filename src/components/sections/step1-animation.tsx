@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { Calendar as CalendarIcon, Check, ArrowRight, ChevronDown } from "lucide-react";
+import { Calendar as CalendarIcon, Check, ArrowRight, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";

@@ -1,7 +1,7 @@
 'use client'
 
 import { FC, ButtonHTMLAttributes } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from "@/components/icons"
 import { clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 

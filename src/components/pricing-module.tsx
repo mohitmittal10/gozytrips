@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Wallet, Settings, AlertCircle, Minimize2, Maximize2, Link, Plane, Hotel, Car, Bus, Percent, Activity, Compass, Lock, Unlink, Zap, Check, Copy, Info, Users, Tag, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Wallet, Settings, AlertCircle, Minimize2, Maximize2, Link, Plane, Hotel, Car, Bus, Percent, Activity, Compass, Lock, Unlink, Zap, Check, Copy, Info, Users, Tag, ChevronDown } from "@/components/icons";
 import { type Currency, type PaymentMilestone, type PricingTier, type ManualCostItem, type PricingConfig } from "@/types/pricing";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useItineraryPricing } from "@/hooks/use-itinerary-pricing";
@@ -643,7 +643,7 @@ export default function PricingModule({
       <div className="bg-[#EFECE5]/95 dark:bg-obsidian-dark/95 backdrop-blur-xl border border-primary/20 rounded-2xl p-4 mb-6 shadow-[0_0_25px_rgba(255,92,51,0.12)]">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-primary/10 rounded-lg border border-primary/20">
+            <div className="p-1.5 bg-primary/10 rounded-lg">
               <Wallet className="w-4 h-4 text-primary" />
             </div>
             <div>
@@ -1356,7 +1356,7 @@ export default function PricingModule({
                                     </div>
                                     <button 
                                       aria-label="Copy subtotal" 
-                                      className="p-1 rounded text-slate-400 hover:text-emerald-300 hover:bg-slate-800 border border-transparent transition-colors cursor-pointer shrink-0" 
+                                      className="p-1 rounded text-slate-400 hover:text-emerald-300 hover:bg-slate-800 transition-colors cursor-pointer shrink-0" 
                                       data-purpose="copy-subtotal" 
                                       title="Copy calculated subtotal" 
                                       type="button"

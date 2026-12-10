@@ -5,13 +5,15 @@ import { MorphingSquare } from "@/components/ui/morphing-square";
 import { useReferenceOptions } from '@/hooks/use-reference-options';
 import { 
   Sliders, MapPin, Calendar, Compass, Sparkles, ChevronDown, Plus, 
-  Edit3, Save, X, RotateCcw, Check, MessageSquare
-} from "lucide-react";
+  Edit3, Save, X, RotateCcw, Check, MessageSquare, PersonOff
+} from "@/components/icons";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { GlassDatePicker } from "@/components/ui/glass-date-picker";
 import { useToast } from "@/hooks/use-toast";
 import type { TripMetadata } from '@/types/the-lab';
 import { formatTitleCase } from "@/components/pdf/utils";
+import { getUnifiedStatusLabel, normalizeItineraryStatus } from '@/services/itinerary';
 
 interface TheLabSummaryPanelProps {
   itinerary: any;
@@ -128,7 +130,10 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
 
   if (!itinerary || !itinerary.itinerary || itinerary.itinerary.length === 0) return null;
 
-  const statusOption = itineraryStatuses.find(opt => opt.value === selectedStatus);
+  const normalizedStatus = normalizeItineraryStatus(selectedStatus);
+  const statusOption = itineraryStatuses.find(
+    opt => normalizeItineraryStatus(opt.value) === normalizedStatus
+  );
 
   const toggleTravelMethod = (method: string) => {
     setEditForm(prev => {
@@ -271,10 +276,12 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
               statusOption?.metadata?.color === 'amber' && "bg-amber-400 shadow-amber-500/20",
               statusOption?.metadata?.color === 'red' && "bg-rose-400 shadow-rose-500/20",
               !statusOption && (
-                selectedStatus === 'draft' ? "bg-zinc-400 shadow-zinc-400/20" :
-                selectedStatus === 'sent' ? "bg-primary shadow-primary/20" :
-                selectedStatus === 'confirmed' || selectedStatus === 'booked' ? "bg-emerald-600 dark:bg-emerald-400 shadow-emerald-500/20" :
-                selectedStatus === 'rejected' ? "bg-rose-400 shadow-rose-500/20" :
+                normalizedStatus === 'draft' ? "bg-sky-400 shadow-sky-400/20" :
+                normalizedStatus === 'proposed' ? "bg-amber-400 shadow-amber-400/20" :
+                normalizedStatus === 'sent' ? "bg-purple-400 shadow-purple-400/20" :
+                normalizedStatus === 'booked' ? "bg-emerald-600 dark:bg-emerald-400 shadow-emerald-500/20" :
+                normalizedStatus === 'rejected' ? "bg-rose-400 shadow-rose-500/20" :
+                normalizedStatus === 'completed' ? "bg-teal-400 shadow-teal-500/20" :
                 "bg-slate-400 dark:bg-zinc-500"
               )
             )} />
@@ -287,14 +294,16 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
               statusOption?.metadata?.color === 'amber' && "text-amber-400",
               statusOption?.metadata?.color === 'red' && "text-rose-400",
               !statusOption && (
-                selectedStatus === 'draft' ? "text-slate-600 dark:text-zinc-400" :
-                selectedStatus === 'sent' ? "text-primary" :
-                selectedStatus === 'confirmed' || selectedStatus === 'booked' ? "text-emerald-700 dark:text-emerald-500 dark:text-emerald-400" :
-                selectedStatus === 'rejected' ? "text-rose-500 dark:text-rose-400" :
+                normalizedStatus === 'draft' ? "text-sky-600 dark:text-sky-400" :
+                normalizedStatus === 'proposed' ? "text-amber-600 dark:text-amber-400" :
+                normalizedStatus === 'sent' ? "text-purple-600 dark:text-purple-400" :
+                normalizedStatus === 'booked' ? "text-emerald-700 dark:text-emerald-400" :
+                normalizedStatus === 'rejected' ? "text-rose-500 dark:text-rose-400" :
+                normalizedStatus === 'completed' ? "text-teal-600 dark:text-teal-400" :
                 "text-slate-500 dark:text-zinc-500"
               )
             )}>
-              {statusOption?.label || selectedStatus}
+              {getUnifiedStatusLabel(selectedStatus, itineraryStatuses)}
             </span>
           </div>
         </div>
@@ -444,20 +453,26 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[9px] text-slate-600 dark:text-zinc-400 font-bold block mb-1">Start Date *</label>
-                      <input
-                        type="date"
+                      <GlassDatePicker
                         value={editForm.startDate}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, startDate: e.target.value }))}
-                        className="w-full bg-slate-50 dark:bg-slate-100/50 dark:bg-white/5 border border-slate-300/60 dark:border-slate-300/60 dark:border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-primary"
+                        onChange={(v) => setEditForm(prev => ({ ...prev, startDate: v }))}
+                        maxDate={editForm.endDate || undefined}
+                        placeholder="Start date"
+                        displayFormat="MMM dd, yyyy"
+                        iconClassName="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400 opacity-100"
+                        className="w-full h-8 bg-slate-50 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 rounded-lg px-2 text-xs text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10"
                       />
                     </div>
                     <div>
                       <label className="text-[9px] text-slate-600 dark:text-zinc-400 font-bold block mb-1">End Date *</label>
-                      <input
-                        type="date"
+                      <GlassDatePicker
                         value={editForm.endDate}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, endDate: e.target.value }))}
-                        className="w-full bg-slate-50 dark:bg-slate-100/50 dark:bg-white/5 border border-slate-300/60 dark:border-slate-300/60 dark:border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-primary"
+                        onChange={(v) => setEditForm(prev => ({ ...prev, endDate: v }))}
+                        minDate={editForm.startDate || undefined}
+                        placeholder="End date"
+                        displayFormat="MMM dd, yyyy"
+                        iconClassName="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400 opacity-100"
+                        className="w-full h-8 bg-slate-50 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 rounded-lg px-2 text-xs text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10"
                       />
                     </div>
                   </div>
@@ -901,8 +916,8 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
           if (!selectedClient) {
             return (
               <div className="flex flex-col items-center justify-center py-4 text-center">
-                <div className="w-10 h-10 rounded-full bg-slate-100/80 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 flex items-center justify-center mb-3">
-                  <span className="material-symbols-outlined text-[18px] text-slate-500 dark:text-zinc-500">person_off</span>
+                <div className="w-10 h-10 rounded-full bg-slate-100/80 dark:bg-white/5 flex items-center justify-center mb-3">
+                  <PersonOff className="w-[18px] h-[18px] text-slate-500 dark:text-zinc-500" />
                 </div>
                 <p className="text-[11px] font-bold text-slate-700 dark:text-zinc-400">No Client Assigned</p>
                 <p className="text-[9px] text-slate-500 dark:text-zinc-500 mt-0.5 mb-3">Assign a client from the dropdown above or create a new client.</p>

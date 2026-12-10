@@ -1,9 +1,8 @@
 // Collapsible desktop side navigation
 import React from 'react';
-import { Calendar as CalendarIcon, Plane, DollarSign, ChevronLeft, ChevronRight, History, Plus, List } from 'lucide-react';
+import { Calendar as CalendarIcon, Plane, DollarSign, ChevronLeft, ChevronRight, History, Plus, List, ArrowLeft } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { ActiveLabTab } from '@/types/the-lab';
-import Logo from '../layout/logo';
 
 interface TheLabSidebarProps {
   isSidebarExpanded: boolean;
@@ -11,6 +10,7 @@ interface TheLabSidebarProps {
   activeLabTab: ActiveLabTab;
   setActiveLabTab: (tab: ActiveLabTab) => void;
   handleCreateNew: () => void;
+  handleBackToForm?: () => void;
   onSubmit?: (values: any) => void;
   isGenerating?: boolean;
   isLoading?: boolean;
@@ -19,7 +19,7 @@ interface TheLabSidebarProps {
 const TheLabSidebar = React.memo(function TheLabSidebar({
   activeLabTab, setActiveLabTab,
   isSidebarExpanded, setIsSidebarExpanded,
-  handleCreateNew, isGenerating, isLoading
+  handleCreateNew, handleBackToForm
 }: TheLabSidebarProps) {
   const isFormOpened = activeLabTab === 'new';
 
@@ -32,17 +32,43 @@ const TheLabSidebar = React.memo(function TheLabSidebar({
         "flex flex-col items-center w-full bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all duration-300 overflow-x-hidden",
         "h-[calc(100vh-140px)] max-h-[880px] py-4 px-2"
       )}>
-        {/* Logo Section */}
-        <div className={cn(
-          "mb-6 transition-all duration-300 flex items-center",
-          isSidebarExpanded ? "px-4 w-full" : "justify-center w-10"
-        )}>
-          <Logo
-            className={cn(isSidebarExpanded ? "gap-3" : "gap-0")}
-            isLoading={isGenerating || isLoading}
-            hideText={!isSidebarExpanded}
-          />
-        </div>
+        {/* Back to Form Button (in-place of WanderLabs logo) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (isFormOpened) return;
+            if (handleBackToForm) {
+              handleBackToForm();
+            } else {
+              setActiveLabTab('new');
+            }
+          }}
+          disabled={isFormOpened}
+          aria-label="Back to form"
+          className={cn(
+            "group relative flex items-center transition-all duration-200 rounded-xl mb-4",
+            isSidebarExpanded ? "w-full px-4 gap-3 h-11" : "justify-center w-10 h-10",
+            isFormOpened
+              ? "text-slate-400 dark:text-zinc-600 cursor-default opacity-45"
+              : "text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white bg-slate-200/50 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.12] cursor-pointer active:scale-95"
+          )}
+          title={isSidebarExpanded ? undefined : (isFormOpened ? "Trip Form" : "Back to Form")}
+        >
+          <ArrowLeft className={cn(
+            isSidebarExpanded ? "w-4 h-4 shrink-0" : "w-[18px] h-[18px] shrink-0",
+            !isFormOpened && "group-hover:-translate-x-0.5 transition-transform"
+          )} />
+          {isSidebarExpanded && (
+            <span className="text-sm font-semibold tracking-tight whitespace-nowrap">Back to Form</span>
+          )}
+
+          {!isSidebarExpanded && (
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#0c0c0e]/95 backdrop-blur-2xl border border-white/10 rounded-xl text-xs font-semibold text-white whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 shadow-xl pointer-events-none">
+              {isFormOpened ? "Trip Form" : "Back to Form"}
+              <div className="absolute top-1/2 -translate-y-1/2 -left-1 w-2 h-2 bg-[#0c0c0e] border-l border-b border-white/10 rotate-45" />
+            </div>
+          )}
+        </button>
 
         {/* Plus Button */}
         <button

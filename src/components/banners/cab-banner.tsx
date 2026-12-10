@@ -1,6 +1,6 @@
 "use client";
 
-import { Car } from "lucide-react";
+import { Car } from "@/components/icons";
 import type { CabInfo } from "@/components/hotel-flight-editor";
 
 interface CabBannerProps {

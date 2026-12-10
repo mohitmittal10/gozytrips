@@ -9,6 +9,10 @@ import { useLabStore } from "@/store/the-lab/labStore";
 
 import { formatTitleCase } from "@/components/pdf/utils";
 import { sanitizeItineraryObject } from "@/lib/sanitize-itinerary-html";
+import {
+  normalizeItineraryStatus,
+  syncLeadWorkflowStatusFromItinerary,
+} from "@/services/itinerary";
 
 export function buildComparisonPayload(data: Partial<LoadedPersistenceData>) {
   const pricingCfg = {
@@ -86,7 +90,7 @@ export function buildComparisonPayload(data: Partial<LoadedPersistenceData>) {
 
   return {
     title: generatedTitle,
-    status: data.selectedStatus || "draft",
+    status: normalizeItineraryStatus(data.selectedStatus || "draft"),
     starting_location: formValues.startingLocation || "In Preparation",
     ending_location: formValues.endingLocation || formValues.startingLocation || "In Preparation",
     destinations: dests || "TBD",
@@ -111,6 +115,60 @@ export function buildComparisonPayload(data: Partial<LoadedPersistenceData>) {
   };
 }
 
+export function getStorePersistenceSnapshot(): Partial<LoadedPersistenceData> {
+  const s = useLabStore.getState();
+  return {
+    itinerary: s.itinerary as any,
+    hotels: s.hotels,
+    flights: s.flights,
+    cabs: s.cabs,
+    buses: s.buses,
+    pricing: s.pricing,
+    selectedClientId: s.selectedClientId,
+    selectedStatus: s.selectedStatus,
+    tripMetadata: s.tripMetadata,
+    showTimestamps: s.showTimestamps,
+    selectedTheme: s.selectedTheme,
+    pdfOverrides: s.pdfOverrides,
+    inclusions: s.inclusions,
+    exclusions: s.exclusions,
+    termsAndConditions: s.termsAndConditions,
+    cancellationPolicy: s.cancellationPolicy,
+    paymentMethods: s.paymentMethods,
+  };
+}
+
+export function shouldSkipSilentRefetch({
+  hasPendingSaveTimer,
+  inFlightSaves,
+  autosaveStatus,
+  currentStorePayload,
+  lastSavedPayload,
+}: {
+  hasPendingSaveTimer: boolean;
+  inFlightSaves: number;
+  autosaveStatus: string;
+  currentStorePayload: string;
+  lastSavedPayload: string;
+}): boolean {
+  if (hasPendingSaveTimer || inFlightSaves > 0 || autosaveStatus === "saving") {
+    return true;
+  }
+  if (lastSavedPayload && currentStorePayload !== lastSavedPayload) {
+    return true;
+  }
+  return false;
+}
+
+function parseStoredDate(raw: any) {
+  if (!raw) return raw;
+  if (raw instanceof Date) return raw;
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return new Date(`${raw}T00:00:00`);
+  }
+  return new Date(raw);
+}
+
 export function useItineraryPersistence({
   currentTripId,
   setCurrentTripId
@@ -122,6 +180,7 @@ export function useItineraryPersistence({
   const [isLoading, setIsLoading] = useState(false);
   const saveTimer = useRef<NodeJS.Timeout | null>(null);
   const lastPayloadRef = useRef<string>("");
+  const inFlightSavesRef = useRef(0);
   const supabase = createClient();
   const mounted = useRef(false);
   const initialized = useRef(false);
@@ -180,11 +239,25 @@ export function useItineraryPersistence({
       await _fetchAndApply(active);
     };
 
+    const hasLocalPendingChanges = () => {
+      const currentStorePayload = JSON.stringify(buildComparisonPayload(getStorePersistenceSnapshot()));
+      return shouldSkipSilentRefetch({
+        hasPendingSaveTimer: saveTimer.current !== null,
+        inFlightSaves: inFlightSavesRef.current,
+        autosaveStatus: useLabStore.getState().autosaveStatus,
+        currentStorePayload,
+        lastSavedPayload: lastPayloadRef.current,
+      });
+    };
+
     // Force-refetch from DB, bypassing the lastFetchedIdRef guard.
     // Used by the focus handler to pick up external changes (e.g. from
     // the HTML itinerary editor) without requiring a trip ID change.
+    // Never refetch when local edits are unsaved, queued, or actively saving
+    // (e.g. when returning focus from the OS file picker after adding a photo).
     const refetchDraft = async () => {
       if (!currentTripId) return;
+      if (hasLocalPendingChanges()) return;
       await _fetchAndApply(active, { silent: true });
     };
 
@@ -214,6 +287,11 @@ export function useItineraryPersistence({
         const { data, error } = await query.single();
 
         if (isActive && data) {
+          // Abort silent background refetch if local edits or saves happened while fetching.
+          if (opts?.silent && hasLocalPendingChanges()) {
+            return;
+          }
+
           lastFetchedIdRef.current = data.id;
 
           // Sync the ID if we just auto-loaded a draft
@@ -228,8 +306,8 @@ export function useItineraryPersistence({
 
           let _tripMetadata = data.generation_preferences || {};
 
-          if (_tripMetadata.startDate) _tripMetadata.startDate = new Date(_tripMetadata.startDate);
-          if (_tripMetadata.endDate) _tripMetadata.endDate = new Date(_tripMetadata.endDate);
+          if (_tripMetadata.startDate) _tripMetadata.startDate = parseStoredDate(_tripMetadata.startDate);
+          if (_tripMetadata.endDate) _tripMetadata.endDate = parseStoredDate(_tripMetadata.endDate);
           if (!_tripMetadata.destinations && data.destinations) _tripMetadata.destinations = data.destinations;
           if (!_tripMetadata.startingLocation && data.starting_location) _tripMetadata.startingLocation = data.starting_location;
 
@@ -283,18 +361,18 @@ export function useItineraryPersistence({
            lastPayloadRef.current = newPayload;
 
            setLoadedData(newData);
-        } else if (isActive) {
+        } else if (isActive && !opts?.silent) {
           setLoadedData(getEmptyData());
         }
       } catch (err) {
         console.warn("Failed to load itinerary from Supabase", err);
-        if (isActive) {
+        if (isActive && !opts?.silent) {
           setLoadedData(getEmptyData());
           lastFetchedIdRef.current = null;
         }
       } finally {
         initialized.current = true;
-        if (isActive) setIsLoading(false);
+        if (isActive && !opts?.silent) setIsLoading(false);
       }
     }
 
@@ -318,10 +396,11 @@ export function useItineraryPersistence({
   }, [currentTripId, supabase, setCurrentTripId]);
 
 
-  const executeSave = useCallback(async (data: Partial<LoadedPersistenceData>, id: string | null, allowInsert = true) => {
+  const executeSave = useCallback(async (data: Partial<LoadedPersistenceData>, id: string | null, allowInsert = true): Promise<{ id: string | null; ok: boolean }> => {
+    inFlightSavesRef.current += 1;
     try {
       const session = await getValidSession();
-      if (!session?.user) return null;
+      if (!session?.user) return { id: null, ok: true };
 
       const comparisonPayload = buildComparisonPayload(data);
       const payloadString = JSON.stringify(comparisonPayload);
@@ -329,9 +408,8 @@ export function useItineraryPersistence({
       // Dirty check: Only skip if payload matches AND we aren't trying to perform 
       // an initial insertion that was previously blocked by a background no-op (allowInsert=false).
       if (payloadString === lastPayloadRef.current && (id || !allowInsert)) {
-        return id;
+        return { id, ok: true };
       }
-      lastPayloadRef.current = payloadString;
 
       const now = new Date().toISOString();
       const updatePayload: any = {
@@ -352,7 +430,9 @@ export function useItineraryPersistence({
           console.error("[Persistence] Update failed:", error);
           throw error;
         }
-        return id;
+        await syncLeadWorkflowStatusFromItinerary(id, comparisonPayload.status, supabase);
+        lastPayloadRef.current = payloadString;
+        return { id, ok: true };
       } else if (allowInsert) {
         // INSERT new record — only when explicitly permitted (e.g. pre-generation saveNow)
         const { data: newRow, error } = await supabase
@@ -368,17 +448,21 @@ export function useItineraryPersistence({
         if (newRow?.id) {
           // Mark ID as already synced before updating currentTripId so loadDraft()
           // does not immediately re-fetch and trigger stale hydration.
+          lastPayloadRef.current = payloadString;
           lastFetchedIdRef.current = newRow.id;
           currentTripIdRef.current = newRow.id;
           setCurrentTripId(newRow.id);
-          return newRow.id;
+          return { id: newRow.id, ok: true };
         }
       }
       // allowInsert=false and id=null → no-op: don't create a phantom empty record
+      return { id, ok: true };
     } catch (err: any) {
       console.error("[Persistence] Supabase draft save failed", err);
+      return { id, ok: false };
+    } finally {
+      inFlightSavesRef.current = Math.max(0, inFlightSavesRef.current - 1);
     }
-    return id;
   }, [supabase, getValidSession, setCurrentTripId]);
 
   // saveAll reads currentTripIdRef at *fire-time*, not at creation-time,
@@ -389,10 +473,11 @@ export function useItineraryPersistence({
     // Capture data in the closure so the correct snapshot is used when the timer fires.
     const snapshot = data;
     saveTimer.current = setTimeout(async () => {
+      saveTimer.current = null;
       useLabStore.getState().setAutosaveStatus("saving");
       try {
-        await executeSave(snapshot, currentTripIdRef.current, false);
-        useLabStore.getState().setAutosaveStatus("saved");
+        const res = await executeSave(snapshot, currentTripIdRef.current, false);
+        useLabStore.getState().setAutosaveStatus(res.ok ? "saved" : "error");
       } catch {
         useLabStore.getState().setAutosaveStatus("error");
       }
@@ -400,7 +485,10 @@ export function useItineraryPersistence({
   }, [executeSave]);
 
   const saveNow = useCallback(async (data: Partial<LoadedPersistenceData>, explicitId?: string | null) => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
     const targetId = explicitId !== undefined ? explicitId : currentTripIdRef.current;
     // Immediately sync the ref so any concurrent saveAll timers use the correct ID.
     if (explicitId !== undefined) {
@@ -409,27 +497,44 @@ export function useItineraryPersistence({
     useLabStore.getState().setAutosaveStatus("saving");
     try {
       const res = await executeSave(data, targetId, true);
-      useLabStore.getState().setAutosaveStatus("saved");
-      return res;
+      useLabStore.getState().setAutosaveStatus(res.ok ? "saved" : "error");
+      return res.id;
     } catch (err) {
       useLabStore.getState().setAutosaveStatus("error");
       throw err;
     }
   }, [executeSave]);
 
+  // Syncs lastPayloadRef when an external save (e.g. manual Save button) succeeds,
+  // preventing focus-refetch from treating that DB write as an external overwrite.
+  const syncSavedPayload = useCallback((data: Partial<LoadedPersistenceData>, savedTripId?: string | null) => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (savedTripId) {
+      lastFetchedIdRef.current = savedTripId;
+      currentTripIdRef.current = savedTripId;
+    }
+    lastPayloadRef.current = JSON.stringify(buildComparisonPayload(data));
+  }, []);
+
   // Cleanly resets persistence state for a new trip WITHOUT writing to the DB.
   // This cancels any pending auto-save timers and nulls the ref, ensuring
   // that no phantom records are created when the user clicks "New Itinerary"
   // or starts filling a form before generation.
   const resetForNewTrip = useCallback(() => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
     currentTripIdRef.current = null;
     lastPayloadRef.current = ""; // Reset dirty-check so next real save always writes
     lastFetchedIdRef.current = null; // Allow a fresh fetch if needed
     useLabStore.getState().setAutosaveStatus("saved");
   }, []);
 
-  return { loadedData, isLoading, saveAll, saveNow, resetForNewTrip };
+  return { loadedData, isLoading, saveAll, saveNow, resetForNewTrip, syncSavedPayload };
 }
 
 function getEmptyData(): LoadedPersistenceData {

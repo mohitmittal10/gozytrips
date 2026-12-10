@@ -1,6 +1,6 @@
 "use client";
 
-import { Hotel, Star } from "lucide-react";
+import { Hotel, Star } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { HotelInfo } from "@/components/hotel-flight-editor";
 

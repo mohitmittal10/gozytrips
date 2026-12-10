@@ -1,6 +1,6 @@
 "use client";
 
-import { Bus } from "lucide-react";
+import { Bus } from "@/components/icons";
 import type { BusInfo } from "@/components/hotel-flight-editor";
 
 interface BusBannerProps {

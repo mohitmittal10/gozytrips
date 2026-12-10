@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { GlassDatePicker } from "@/components/ui/glass-date-picker";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -14,9 +15,11 @@ import {
 import { Label } from "@/components/ui/label";
 import {
     Plus, Trash2, Sparkles, Check, ArrowDownToLine, Hotel,
-    Plane, Car, Search, TrendingUp, AlertTriangle, CheckCircle2
-} from "lucide-react";
+    Plane, Car, TrendingUp, AlertTriangle, CheckCircle2
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { ScrollDockToolbar } from "@/components/crm/ScrollDockToolbar";
+import { StitchIcon } from "@/components/pdf/logistics-helpers";
 import type { TripFinancial, Expense, SuggestedExpense } from "@/types/financial";
 import type { Currency } from "@/types/pricing";
 
@@ -119,21 +122,62 @@ export function ExpensesTab({
         <>
             <div className="space-y-5">
                 {/* Header & Search Bar */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white/60 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] p-3 rounded-xl backdrop-blur-sm shadow-sm">
-                    <div className="relative flex-1">
-                        <Search className="w-4 h-4 text-slate-600 dark:text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <Input
-                            placeholder="Search by client, trip, or vendor..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-9 bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-gray-500 h-9 text-xs"
-                        />
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-gray-400 bg-slate-100 dark:bg-white/5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 shrink-0">
-                        <span>Total Tracked Expenses:</span>
-                        <strong className="text-red-500 dark:text-red-400 font-bold">{fm(totalExpenses)}</strong>
-                    </div>
-                </div>
+                <ScrollDockToolbar dockId="crm-finance-expenses-toolbar">
+                    {({ mode, inputRef, tabFocusable }) => {
+                        const tabIndex = tabFocusable ? undefined : -1;
+                        const isCompact = mode === "docked";
+
+                        return (
+                            <div
+                                className={cn(
+                                    "flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5",
+                                    !isCompact &&
+                                        "bg-white/70 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/[0.08] p-2.5 sm:p-3 rounded-2xl backdrop-blur-xl shadow-[0_6px_28px_rgba(15,23,42,0.05)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+                                )}
+                            >
+                                <div className="group relative flex-1">
+                                    <StitchIcon
+                                        name="search"
+                                        size={17}
+                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
+                                    />
+                                    <Input
+                                        ref={inputRef}
+                                        tabIndex={tabIndex}
+                                        placeholder="Search by client, trip, or vendor..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className={cn(
+                                            "pl-10 pr-9 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 h-9 sm:h-10",
+                                            isCompact
+                                                ? "bg-white/85 dark:bg-white/[0.06] border-slate-200/90 dark:border-white/10"
+                                                : "bg-slate-100/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10"
+                                        )}
+                                    />
+                                    {searchQuery && (
+                                        <button
+                                            type="button"
+                                            tabIndex={tabIndex}
+                                            onClick={() => setSearchQuery("")}
+                                            aria-label="Clear search"
+                                            title="Clear search"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                        >
+                                            <StitchIcon name="close" size={15} />
+                                        </button>
+                                    )}
+                                </div>
+                                <div
+                                    title="Total Tracked Expenses"
+                                    className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300 bg-slate-100/90 dark:bg-white/[0.05] px-3 h-9 sm:h-10 rounded-xl border border-slate-200/80 dark:border-white/10 shrink-0"
+                                >
+                                    <StitchIcon name="receipt_long" size={15} className="text-red-500 dark:text-red-400" />
+                                    <strong className="text-red-500 dark:text-red-400 font-bold">{fm(totalExpenses)}</strong>
+                                </div>
+                            </div>
+                        );
+                    }}
+                </ScrollDockToolbar>
 
                 {/* List of Trip Expense Cards */}
                 <div className="space-y-4">
@@ -343,11 +387,11 @@ export function ExpensesTab({
 
                             <div>
                                 <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">Expense Date</Label>
-                                <Input
-                                    type="date"
+                                <GlassDatePicker
                                     value={expDate}
-                                    onChange={(e) => setExpDate(e.target.value)}
-                                    className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-9 text-xs rounded-xl"
+                                    onChange={setExpDate}
+                                    placeholder="Select expense date"
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 h-9 px-3 text-xs rounded-xl"
                                 />
                             </div>
                         </div>

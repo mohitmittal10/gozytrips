@@ -3,7 +3,7 @@
 import Image from "next/image";
 import React from "react";
 import { Timeline } from "@/components/ui/timeline";
-import { TextCursorInput, Workflow, FileStack, Database } from "lucide-react";
+import { TextCursorInput, Workflow, FileStack, Database } from "@/components/icons";
 import Step1Animation from "./step1-animation";
 import Step2Animation from "./step2-animation";
 import Step3Animation from "./step3-animation";
@@ -16,7 +16,7 @@ export default function HowItWorksTimeline() {
             content: (
                 <div>
                     <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2.5 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
+                        <div className="p-2.5 bg-white/5 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
                             <TextCursorInput className="h-5 w-5 text-[#71717A]" />
                         </div>
                         <h4 className="text-xl md:text-2xl font-bold text-neutral-800 dark:text-neutral-200">
@@ -37,7 +37,7 @@ export default function HowItWorksTimeline() {
             content: (
                 <div>
                     <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2.5 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
+                        <div className="p-2.5 bg-white/5 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
                             <Workflow className="h-5 w-5 text-[#71717A]" />
                         </div>
                         <h4 className="text-xl md:text-2xl font-bold text-neutral-800 dark:text-neutral-200">
@@ -58,7 +58,7 @@ export default function HowItWorksTimeline() {
             content: (
                 <div>
                     <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2.5 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
+                        <div className="p-2.5 bg-white/5 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
                             <FileStack className="h-5 w-5 text-[#71717A]" />
                         </div>
                         <h4 className="text-xl md:text-2xl font-bold text-neutral-800 dark:text-neutral-200">
@@ -79,7 +79,7 @@ export default function HowItWorksTimeline() {
             content: (
                 <div>
                     <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2.5 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
+                        <div className="p-2.5 bg-white/5 rounded-2xl backdrop-blur-md shadow-lg shadow-indigo-500/5">
                             <Database className="h-5 w-5 text-[#71717A]" />
                         </div>
                         <h4 className="text-xl md:text-2xl font-bold text-neutral-800 dark:text-neutral-200">

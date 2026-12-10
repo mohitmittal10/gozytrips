@@ -82,10 +82,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         const params = new URLSearchParams(window.location.search);
         const urlTab = params.get("tab");
         const storedTab = localStorage.getItem("crm_active_tab");
-        if (urlTab) {
+        const removedTabs = new Set(["enquiry", "client-forms"]);
+        if (urlTab && !removedTabs.has(urlTab)) {
             setActiveTabState(urlTab);
-        } else if (storedTab) {
+        } else if (storedTab && !removedTabs.has(storedTab)) {
             setActiveTabState(storedTab);
+        } else if ((urlTab && removedTabs.has(urlTab)) || (storedTab && removedTabs.has(storedTab))) {
+            localStorage.setItem("crm_active_tab", "dashboard");
         }
     }, []);
 

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ReactNode, useState } from "react";
 import MotionButton from "@/components/ui/motion-button";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 
 interface MarqueeProps {
   children: ReactNode;

@@ -12,6 +12,13 @@
 
 export type EnquiryFormStatus = 'draft' | 'active' | 'expired' | 'archived';
 export type EnquiryResponseStatus = 'pending' | 'viewed' | 'converted' | 'archived';
+export type WorkflowStatus =
+  | 'submitted'
+  | 'under_review'
+  | 'itinerary_ready'
+  | 'booked'
+  | 'rejected'
+  | 'completed';
 
 export type TripType =
   | 'adventurous' | 'scenic' | 'relaxed' | 'cultural'
@@ -130,4 +137,89 @@ export interface PublicEnquiryFormMeta {
   agent_brand_name: string | null;
   agent_avatar_url: string | null;
 }
+
+// ── Agent Form Dashboard types (accessible via form link) ─────────────────────
+
+export type PortalViewerRole = 'agent_owner' | 'client' | 'anonymous';
+
+export interface PortalAccessResponse {
+  viewerRole: PortalViewerRole;
+  authenticated: boolean;
+  isFormActive: boolean;
+  existingResponseId: string | null;
+  form: PublicEnquiryFormMeta;
+}
+
+export interface LabItinerarySummary {
+  id: string;
+  title: string | null;
+  destinations: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: string | null;
+  client_price: number | null;
+  currency: string | null;
+  share_token: string | null;
+  share_enabled: boolean | null;
+  updated_at: string;
+}
+
+export interface AgentEnquiryResponseItem extends ClientEnquiryResponse {
+  form_title?: string;
+  form_share_token?: string;
+  workflow_status?: WorkflowStatus;
+  agent_note?: string | null;
+  agent_note_updated_at?: string | null;
+  itinerary_share_url?: string | null;
+  itinerary_visible_to_client?: boolean;
+  itinerary_last_pushed_at?: string | null;
+  unread_messages_count: number;
+  total_messages_count: number;
+  last_message_at: string | null;
+  last_message_preview: string | null;
+  linked_itinerary: LabItinerarySummary | null;
+}
+
+export interface AgentFormMetrics {
+  totalResponses: number;
+  pendingCount: number;
+  underReviewCount: number;
+  itineraryReadyCount: number;
+  bookedCount: number;
+  convertedCount: number;
+  unreadMessagesTotal: number;
+  conversionRate: number;
+  pipelineValueByCurrency: Record<string, number>;
+}
+
+export interface AgentFormDashboardData {
+  form: ClientEnquiryForm;
+  agent: {
+    brand_name: string;
+    full_name: string | null;
+    avatar_url: string | null;
+    email: string | null;
+    phone: string | null;
+    default_currency: string;
+  };
+  responses: AgentEnquiryResponseItem[];
+  labItineraries: LabItinerarySummary[];
+  metrics: AgentFormMetrics;
+}
+
+export interface AgentLeadsWorkspaceData {
+  forms: ClientEnquiryForm[];
+  agent: {
+    brand_name: string;
+    full_name: string | null;
+    avatar_url: string | null;
+    email: string | null;
+    phone: string | null;
+    default_currency: string;
+  };
+  responses: AgentEnquiryResponseItem[];
+  labItineraries: LabItinerarySummary[];
+  metrics: AgentFormMetrics;
+}
+
 

@@ -4,13 +4,13 @@ import type { TravelItineraryOutput } from "@/ai/flows/generate-travel-itinerary
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Trash2, Plus, Minus, Sparkles, Camera, Users, Building2, Utensils } from "lucide-react";
+import { Trash2, Plus, Minus, Sparkles, Camera, Users, Building2, Utensils, Clock, GripVertical, Pencil, Check, X, ChevronDown, ChevronsUpDown } from "@/components/icons";
 import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
-import { useState, useCallback, useContext, useEffect, useRef } from "react";
+import React, { useState, useCallback, useContext, useEffect, useRef, useMemo } from "react";
 import { CustomTabs } from "@/components/ui/custom-tabs";
 import { ItineraryContext } from "@/contexts/itinerary-context";
 import { getCurrencySymbol } from "@/lib/utils/currency";
-import { renderFormattedText } from "./pdf/utils";
+import { renderFormattedText, stripLeadingActivityTimestamp } from "./pdf/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +47,12 @@ import { cleanHtmlToBulletText } from "@/lib/sanitize-itinerary-html";
 
 import { PhotoSelectDialog } from "@/components/itinerary/PhotoSelectDialog";
 import { fetchVerifiedItineraryStopImages } from "@/ai/flows/fetch-itinerary-images";
+import {
+  parseTimelineDetails,
+  parseInlineBold,
+  countCollapsibleItems,
+  decodeHtmlEntities,
+} from "@/lib/utils/timeline-details";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -90,49 +96,144 @@ const parseStepId = (id: string): { dayIndex: number; stepIndex: number } | null
   return { dayIndex: Number(m[1]), stepIndex: Number(m[2]) };
 };
 
-// ── Timeline Step Details (rich bullet rendering) ──────────────────────────────
+// ── Timeline Step Details (rich bullet & subpoint rendering) ─────────────────────
 
-function TimelineStepDetails({ details }: { details: string }) {
-  if (!details) return null;
-  const cleanText = cleanHtmlToBulletText(details);
-  if (!cleanText) return null;
-  const lines = cleanText.split('\n').filter(l => l.trim().length > 0);
-  const hasBullets = lines.some(l => /^[•]/.test(l.trim()) || /^\s*[-–]\s/.test(l));
+function renderRichInline(text: string) {
+  const segments = parseInlineBold(text);
+  return segments.map((seg, idx) =>
+    seg.bold ? (
+      <strong key={idx} className="font-semibold text-slate-900 dark:text-zinc-100">
+        {seg.text}
+      </strong>
+    ) : (
+      <span key={idx}>{seg.text}</span>
+    )
+  );
+}
 
-  if (!hasBullets) {
+function parseNoteSubpoint(sub: string): string | null {
+  const parenMatch = sub.match(/^\(\s*Note:\s*([\s\S]+?)\s*\)$/i);
+  if (parenMatch) return parenMatch[1].trim();
+  const prefixMatch = sub.match(/^Note:\s*([\s\S]+)$/i);
+  if (prefixMatch) return prefixMatch[1].trim();
+  return null;
+}
+
+export function TimelineStepDetails({
+  details,
+  showSubpoints = true,
+}: {
+  details: string;
+  showSubpoints?: boolean;
+}) {
+  const blocks = useMemo(() => parseTimelineDetails(details), [details]);
+  if (blocks.length === 0) return null;
+
+  if (blocks.length === 1 && blocks[0].type === 'plain') {
     return (
-      <p className="text-slate-800 dark:text-zinc-300 text-xs leading-relaxed font-normal whitespace-pre-line m-0">
-        {cleanText}
+      <p className="text-[12.5px] sm:text-[13px] leading-[1.65] text-slate-700 dark:text-zinc-300 font-normal whitespace-pre-line m-0">
+        {renderRichInline(blocks[0].text)}
       </p>
     );
   }
 
-  return (
-    <div className="flex flex-col gap-1.5">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        const isBullet = /^•\s*/.test(trimmed);
-        const isSub = !isBullet && (/^[-–]\s/.test(trimmed) || /^\s{2,}/.test(line));
-        const text = trimmed.replace(/^[•\-–]\s*/, '');
+  const hasAnyNestedSubpoints = blocks.some(
+    (b) => b.type === 'group' && b.subpoints.length > 0
+  );
+  const visibleBlocks =
+    !showSubpoints && !hasAnyNestedSubpoints && blocks.length > 1
+      ? blocks.slice(0, 1)
+      : blocks;
 
-        if (isBullet) {
+  return (
+    <div className="space-y-3">
+      {visibleBlocks.map((block, blockIdx) => {
+        if (block.type === 'plain') {
           return (
-            <div key={i} className="flex items-baseline gap-2">
-              <span className="flex-shrink-0 w-1.5 h-1.5 rounded-full bg-primary/70" />
-              <span className="text-slate-800 dark:text-zinc-200 text-xs leading-relaxed font-medium flex-1">{text}</span>
-            </div>
+            <p
+              key={blockIdx}
+              className="text-[12.5px] sm:text-[13px] leading-[1.6] text-slate-700 dark:text-zinc-300 font-normal m-0"
+            >
+              {renderRichInline(block.text)}
+            </p>
           );
         }
-        if (isSub) {
-          return (
-            <div key={i} className="flex items-baseline gap-2 pl-4">
-              <span className="flex-shrink-0 text-[8px] text-slate-400 dark:text-zinc-500">▸</span>
-              <span className="text-slate-600 dark:text-zinc-400 text-xs leading-relaxed font-normal flex-1">{text}</span>
-            </div>
-          );
-        }
+
+        const hasParent = Boolean(block.heading || block.text);
+        const shouldRenderSubpoints = block.subpoints.length > 0 && showSubpoints;
+
         return (
-          <span key={i} className="text-slate-800 dark:text-zinc-300 text-xs leading-relaxed font-normal block">{trimmed}</span>
+          <div key={blockIdx} className="group/group">
+            {hasParent && (
+              <div className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="mt-[7px] w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-500 flex-shrink-0"
+                />
+                <div className="flex-1 min-w-0 text-[12.5px] sm:text-[13px] leading-[1.55]">
+                  {block.heading && !block.text && (
+                    <span className="font-semibold text-slate-900 dark:text-zinc-100 tracking-[-0.01em]">
+                      {block.heading}
+                    </span>
+                  )}
+                  {block.heading && block.text && (
+                    <span className="text-slate-700 dark:text-zinc-200">
+                      <strong className="font-semibold text-slate-900 dark:text-white">
+                        {block.heading}:
+                      </strong>{' '}
+                      {renderRichInline(block.text)}
+                    </span>
+                  )}
+                  {!block.heading && block.text && (
+                    <span className="font-medium text-slate-800 dark:text-zinc-100">
+                      {renderRichInline(block.text)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {shouldRenderSubpoints && (
+              <ul
+                className={cn(
+                  "list-none flex flex-col gap-1.5",
+                  hasParent ? "pl-5 mt-1.5" : "pl-0 mt-0"
+                )}
+              >
+                {block.subpoints.map((sub, subIdx) => {
+                  const noteBody = parseNoteSubpoint(sub);
+                  if (noteBody) {
+                    return (
+                      <li
+                        key={subIdx}
+                        className="block rounded-lg bg-amber-500/[0.07] dark:bg-amber-400/[0.06] border border-amber-500/20 dark:border-amber-400/15 px-2.5 py-1.5 text-[12px] leading-[1.55] text-amber-900 dark:text-amber-200/90"
+                      >
+                        <span className="font-semibold text-amber-700 dark:text-amber-300 mr-1">
+                          Note:
+                        </span>
+                        {renderRichInline(noteBody)}
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li
+                      key={subIdx}
+                      className="flex items-start gap-2 text-[12.5px] leading-[1.6] text-slate-600 dark:text-zinc-300/95"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="text-slate-400 dark:text-zinc-500 select-none flex-shrink-0 leading-[1.6]"
+                      >
+                        –
+                      </span>
+                      <span className="flex-1 min-w-0 block">{renderRichInline(sub)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         );
       })}
     </div>
@@ -144,16 +245,19 @@ function TimelineStepDetails({ details }: { details: string }) {
 function SortableActivity({
   id,
   stepIndex,
+  isLast = false,
   step,
   isEditable,
   onUpdateStep,
   onDeleteStep,
   onEditingChange,
   showTimestamps,
-  currencySymbol,
+  defaultSubpointsExpanded = true,
+  subpointsResetKey = 0,
 }: {
   id: string;
   stepIndex: number;
+  isLast?: boolean;
   step: TimelineStep;
   isEditable: boolean;
   onUpdateStep: (field: keyof TimelineStep, value: string | number | undefined) => void;
@@ -161,6 +265,8 @@ function SortableActivity({
   onEditingChange?: (editing: boolean) => void;
   showTimestamps?: boolean;
   currencySymbol?: string;
+  defaultSubpointsExpanded?: boolean;
+  subpointsResetKey?: number;
 }) {
   const {
     attributes,
@@ -171,77 +277,364 @@ function SortableActivity({
     isDragging,
   } = useSortable({ id, disabled: !isEditable });
 
+  const [isEditingTime, setIsEditingTime] = useState(false);
+  const [timeDraft, setTimeDraft] = useState(decodeHtmlEntities(step.time) || "");
+  const timeInputRef = useRef<HTMLInputElement>(null);
+
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [detailsDraft, setDetailsDraft] = useState(() => cleanHtmlToBulletText(step.details));
+  const detailsTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const detailsEditorRef = useRef<HTMLDivElement>(null);
+
+  const [isSubpointsOpen, setIsSubpointsOpen] = useState(defaultSubpointsExpanded);
+
+  useEffect(() => {
+    setIsSubpointsOpen(defaultSubpointsExpanded);
+  }, [defaultSubpointsExpanded, subpointsResetKey]);
+
+  const collapsibleCount = useMemo(
+    () => countCollapsibleItems(parseTimelineDetails(step.details)),
+    [step.details]
+  );
+
+  useEffect(() => {
+    if (!isEditable) {
+      setIsEditingTime(false);
+      setIsEditingDetails(false);
+    }
+  }, [isEditable]);
+
+  useEffect(() => {
+    if (!isEditingTime) setTimeDraft(decodeHtmlEntities(step.time) || "");
+  }, [step.time, isEditingTime]);
+
+  useEffect(() => {
+    if (!isEditingDetails) setDetailsDraft(cleanHtmlToBulletText(step.details));
+  }, [step.details, isEditingDetails]);
+
+  useEffect(() => {
+    if (isEditingTime && timeInputRef.current) {
+      timeInputRef.current.focus();
+      timeInputRef.current.select();
+    }
+  }, [isEditingTime]);
+
+  useEffect(() => {
+    if (isEditingDetails && detailsTextareaRef.current) {
+      detailsTextareaRef.current.focus();
+    }
+  }, [isEditingDetails]);
+
+  const commitTime = () => {
+    const trimmed = timeDraft.trim();
+    if (trimmed && trimmed !== (step.time || "").trim()) {
+      onUpdateStep("time", trimmed);
+    } else {
+      setTimeDraft(step.time || "");
+    }
+    setIsEditingTime(false);
+  };
+
+  const cancelTime = () => {
+    setTimeDraft(step.time || "");
+    setIsEditingTime(false);
+  };
+
+  const commitDetails = () => {
+    const cleaned = cleanHtmlToBulletText(detailsDraft).trim();
+    const current = cleanHtmlToBulletText(step.details).trim();
+    if (cleaned && cleaned !== current) {
+      onUpdateStep("details", cleaned);
+    } else {
+      setDetailsDraft(cleanHtmlToBulletText(step.details));
+    }
+    setIsEditingDetails(false);
+  };
+
+  const cancelDetails = () => {
+    setDetailsDraft(cleanHtmlToBulletText(step.details));
+    setIsEditingDetails(false);
+  };
+
+  const insertMarker = (marker: "• " | "  - ") => {
+    const textarea = detailsTextareaRef.current;
+    if (!textarea) {
+      setDetailsDraft((prev) => (prev ? `${prev.trimEnd()}\n${marker}` : marker));
+      return;
+    }
+    const start = textarea.selectionStart ?? detailsDraft.length;
+    const end = textarea.selectionEnd ?? detailsDraft.length;
+    const before = detailsDraft.slice(0, start);
+    const after = detailsDraft.slice(end);
+    const needsNewline = before.length > 0 && !before.endsWith("\n");
+    const insertion = `${needsNewline ? "\n" : ""}${marker}`;
+    const next = before + insertion + after;
+    setDetailsDraft(next);
+    const caret = before.length + insertion.length;
+    requestAnimationFrame(() => {
+      if (detailsTextareaRef.current) {
+        detailsTextareaRef.current.focus();
+        detailsTextareaRef.current.setSelectionRange(caret, caret);
+      }
+    });
+  };
+
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
   };
 
+  const displayTime = decodeHtmlEntities(step.time).trim();
+  const showHeaderStrip = showTimestamps !== false || isEditable || collapsibleCount > 0;
+  const lineCount = (detailsDraft.match(/\n/g)?.length ?? 0) + 1;
+
   return (
     <div ref={setNodeRef} style={style} className="relative group/step">
-      <div className="flex items-start gap-2">
-        {/* Drag handle */}
-        {isEditable && (
-          <button
-            className="mt-2 cursor-grab active:cursor-grabbing text-primary/30 hover:text-primary/70 transition-colors opacity-0 group-hover/step:opacity-100 flex-shrink-0"
-            {...attributes}
-            {...listeners}
-            tabIndex={-1}
-            aria-label="Drag to reorder"
-          >
-            <span className="material-symbols-outlined text-[18px]">drag_indicator</span>
-          </button>
+      {/* Activity card */}
+      <div
+        className={cn(
+          "rounded-xl overflow-hidden transition-all duration-200",
+          "bg-white/75 dark:bg-white/[0.025]",
+          "border border-slate-200/80 dark:border-white/[0.06]",
+          "hover:border-slate-300 dark:hover:border-white/[0.12] hover:bg-white/95 dark:hover:bg-white/[0.04]",
+          "shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none",
+          isEditingDetails && "ring-1 ring-primary/40 border-primary/40 bg-white dark:bg-white/[0.04]"
         )}
+      >
+          {/* Timestamp & step controls header */}
+          {showHeaderStrip && (
+            <div className="px-3.5 py-2 sm:px-4 flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] bg-slate-100/55 dark:bg-white/[0.015]">
+              <div className="flex items-center gap-2 min-w-0">
+                {showTimestamps !== false ? (
+                  isEditingTime && isEditable ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <input
+                        ref={timeInputRef}
+                        type="text"
+                        value={timeDraft}
+                        onChange={(e) => setTimeDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            commitTime();
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            cancelTime();
+                          }
+                        }}
+                        onBlur={commitTime}
+                        placeholder="e.g. 09:00 AM"
+                        aria-label="Activity time"
+                        className="h-7 w-36 sm:w-44 rounded-lg bg-white dark:bg-zinc-900 border border-primary/50 px-2.5 text-xs font-semibold tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                  ) : isEditable ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onEditingChange?.(true);
+                        setTimeDraft(displayTime);
+                        setIsEditingTime(true);
+                      }}
+                      title="Click to edit time"
+                      className={cn(
+                        "group/time inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums tracking-tight transition-all cursor-pointer",
+                        displayTime
+                          ? "bg-primary/10 dark:bg-primary/15 text-primary border border-primary/20 dark:border-primary/25 hover:bg-primary/15 dark:hover:bg-primary/25 hover:border-primary/40"
+                          : "bg-slate-200/70 dark:bg-white/5 text-slate-500 dark:text-zinc-400 border border-dashed border-slate-300 dark:border-white/15 hover:border-primary/40 hover:text-primary"
+                      )}
+                    >
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-primary/85" />
+                      <span>{displayTime || "Add time"}</span>
+                      <Pencil className="w-2.5 h-2.5 text-primary/60 opacity-0 group-hover/time:opacity-100 transition-opacity ml-0.5" />
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums tracking-tight bg-primary/10 dark:bg-primary/15 text-primary border border-primary/20 dark:border-primary/25">
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-primary/85" />
+                      <span>{displayTime || "Flexible"}</span>
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    Activity {String(stepIndex + 1).padStart(2, "0")}
+                  </span>
+                )}
+              </div>
 
-        <div className="flex-1 min-w-0">
-          <div className="p-2.5 sm:p-3 rounded-xl flex flex-col gap-2 group/card transition-all bg-slate-50/60 dark:bg-white/[0.02] hover:bg-slate-100/80 dark:hover:bg-white/[0.05] border border-slate-200/60 dark:border-white/[0.04]">
-            {/* Time badge */}
-            {showTimestamps !== false && (
-              <div className="flex items-center gap-1.5">
-                <div className="flex-shrink-0 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-                  <InlineEdit
-                    value={step.time}
-                    onSave={(v) => onUpdateStep("time", v)}
-                    onEditStart={() => onEditingChange?.(true)}
-                    className="text-[10px] font-bold text-primary tracking-wide uppercase inline-block"
-                    inputClassName="text-[10px] font-bold"
-                    placeholder="e.g. 08:00 AM"
-                    disabled={!isEditable}
-                  />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {collapsibleCount > 0 && !isEditingDetails && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSubpointsOpen((prev) => !prev)}
+                    aria-expanded={isSubpointsOpen}
+                    title={isSubpointsOpen ? "Hide subpoints" : "Expand subpoints"}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-600 dark:text-zinc-300 bg-slate-200/70 dark:bg-white/[0.06] hover:bg-primary/10 hover:text-primary border border-slate-300/60 dark:border-white/[0.08] transition-colors cursor-pointer"
+                  >
+                    <ChevronDown
+                      className={cn(
+                        "w-3 h-3 transition-transform duration-200",
+                        !isSubpointsOpen && "-rotate-90"
+                      )}
+                    />
+                    <span>
+                      {isSubpointsOpen
+                        ? "Hide"
+                        : `${collapsibleCount} ${collapsibleCount === 1 ? "subpoint" : "subpoints"}`}
+                    </span>
+                  </button>
+                )}
+
+                {showTimestamps !== false && (
+                  <span className="hidden sm:inline-block text-[10px] font-mono font-medium text-slate-400 dark:text-zinc-500 tabular-nums mr-0.5">
+                    #{String(stepIndex + 1).padStart(2, "0")}
+                  </span>
+                )}
+
+                {isEditable && (
+                  <>
+                    {!isEditingDetails && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onEditingChange?.(true);
+                          setDetailsDraft(cleanHtmlToBulletText(step.details));
+                          setIsEditingDetails(true);
+                        }}
+                        className="p-1 rounded-md text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors opacity-70 group-hover/step:opacity-100 cursor-pointer"
+                        title="Edit activity details"
+                        aria-label="Edit activity details"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="p-1 rounded-md cursor-grab active:cursor-grabbing text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors opacity-70 group-hover/step:opacity-100"
+                      {...attributes}
+                      {...listeners}
+                      tabIndex={-1}
+                      aria-label="Drag to reorder"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onDeleteStep}
+                      className="p-1 rounded-md text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors opacity-70 group-hover/step:opacity-100 cursor-pointer"
+                      title="Delete activity"
+                      aria-label="Delete activity"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Structured details body */}
+          <div className="px-3.5 py-3 sm:px-4 sm:py-3.5">
+            {isEditable && isEditingDetails ? (
+              <div
+                ref={detailsEditorRef}
+                className="space-y-2"
+                onBlur={(e) => {
+                  if (!detailsEditorRef.current?.contains(e.relatedTarget as Node)) {
+                    commitDetails();
+                  }
+                }}
+              >
+                <textarea
+                  ref={detailsTextareaRef}
+                  value={detailsDraft}
+                  onChange={(e) => setDetailsDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      commitDetails();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      cancelDetails();
+                    }
+                  }}
+                  rows={Math.min(12, Math.max(4, lineCount + 1))}
+                  placeholder="• Highlights & Experience:&#10;  - Add key activity details..."
+                  className="w-full rounded-lg bg-slate-50 dark:bg-zinc-900/90 border border-primary/35 px-3 py-2 text-[12.5px] leading-relaxed text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertMarker("• ")}
+                      className="px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-white/5 hover:bg-primary/10 hover:text-primary border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
+                    >
+                      + Point (•)
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertMarker("  - ")}
+                      className="px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-white/5 hover:bg-primary/10 hover:text-primary border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
+                    >
+                      + Sub-point (-)
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="hidden sm:inline text-[10px] text-slate-400 dark:text-zinc-500 mr-1">
+                      Ctrl+Enter to save
+                    </span>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={cancelDetails}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={commitDetails}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-primary text-white hover:bg-primary/90 transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3 h-3" />
+                      Save
+                    </button>
+                  </div>
                 </div>
               </div>
+            ) : isEditable ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  onEditingChange?.(true);
+                  setDetailsDraft(cleanHtmlToBulletText(step.details));
+                  setIsEditingDetails(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onEditingChange?.(true);
+                    setDetailsDraft(cleanHtmlToBulletText(step.details));
+                    setIsEditingDetails(true);
+                  }
+                }}
+                title="Click to edit activity details"
+                className="cursor-pointer rounded-lg -m-1.5 p-1.5 transition-colors hover:bg-slate-200/45 dark:hover:bg-white/[0.03] focus:outline-none focus:ring-2 focus:ring-primary/30"
+              >
+                <TimelineStepDetails details={step.details} showSubpoints={isSubpointsOpen} />
+              </div>
+            ) : (
+              <TimelineStepDetails details={step.details} showSubpoints={isSubpointsOpen} />
             )}
-
-            {/* Details body */}
-            <div className="flex-1 w-full min-w-0">
-              {isEditable ? (
-                <InlineEdit
-                  value={cleanHtmlToBulletText(step.details)}
-                  onSave={(v) => onUpdateStep("details", cleanHtmlToBulletText(v))}
-                  onEditStart={() => onEditingChange?.(true)}
-                  className="text-slate-800 dark:text-zinc-300 text-xs leading-relaxed font-normal block whitespace-pre-line"
-                  inputClassName="text-xs font-normal"
-                  multiline
-                  placeholder="Activity description..."
-                  disabled={false}
-                />
-              ) : (
-                <TimelineStepDetails details={step.details} />
-              )}
-            </div>
           </div>
-        </div>
-
-        {/* Delete button */}
-        {isEditable && (
-          <button
-            onClick={onDeleteStep}
-            className="mt-2 text-red-400/50 hover:text-red-400 transition-colors opacity-0 group-hover/step:opacity-100 flex-shrink-0"
-            title="Delete activity"
-          >
-            <span className="material-symbols-outlined text-[16px]">delete</span>
-          </button>
-        )}
       </div>
     </div>
   );
@@ -250,10 +643,18 @@ function SortableActivity({
 // ── Activity Overlay (shown while dragging) ────────────────────────────────────
 
 function ActivityOverlay({ step, showTimestamps }: { step: TimelineStep, showTimestamps?: boolean }) {
+  const displayTime = decodeHtmlEntities(step.time).trim();
   return (
-    <div className="bg-primary/20 backdrop-blur-md border border-primary/40 rounded-lg px-4 py-3 shadow-2xl max-w-md">
-      {showTimestamps !== false && <p className="font-bold text-primary text-lg">{step.time}</p>}
-      <div className="text-foreground/80 text-sm line-clamp-2">{renderFormattedText(cleanHtmlToBulletText(step.details))}</div>
+    <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-primary/40 rounded-xl px-4 py-3 shadow-2xl max-w-md space-y-1.5">
+      {showTimestamps !== false && displayTime && (
+        <span className="inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums bg-primary/15 text-primary border border-primary/25">
+          <Clock className="w-3 h-3" />
+          {displayTime}
+        </span>
+      )}
+      <div className="text-slate-700 dark:text-zinc-300 text-xs line-clamp-2">
+        {renderFormattedText(cleanHtmlToBulletText(step.details))}
+      </div>
     </div>
   );
 }
@@ -262,13 +663,16 @@ function ActivityOverlay({ step, showTimestamps }: { step: TimelineStep, showTim
 
 function AddActivityButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className="w-full flex items-center justify-center gap-2 py-2 mt-2 rounded-lg border-2 border-dashed border-primary/20 text-primary/50 hover:border-primary/40 hover:text-primary/80 hover:bg-primary/5 transition-all text-sm"
-    >
-      <Plus className="w-4 h-4" />
-      Add Activity
-    </button>
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-primary/25 text-primary/65 hover:border-primary/50 hover:text-primary hover:bg-primary/5 transition-all text-xs font-semibold cursor-pointer"
+      >
+        <Plus className="w-4 h-4" />
+        Add Activity
+      </button>
+    </div>
   );
 }
 
@@ -312,6 +716,17 @@ const ItineraryTimeline = ({
   const [regeneratingDayIndex, setRegeneratingDayIndex] = useState<number | null>(null);
   const [promptText, setPromptText] = useState("");
   const [isRegeneratingDay, setIsRegeneratingDay] = useState(false);
+  const [allSubpointsExpanded, setAllSubpointsExpanded] = useState(true);
+  const [subpointsResetKey, setSubpointsResetKey] = useState(0);
+
+  const hasAnySubpoints = useMemo(
+    () =>
+      Array.isArray(itinerary) &&
+      itinerary.some((day) =>
+        day.timeline?.some((step) => countCollapsibleItems(parseTimelineDetails(step.details)) > 0)
+      ),
+    [itinerary]
+  );
 
   const MAX_WORDS = 25;
   const getWordCount = (text: string) => {
@@ -828,7 +1243,9 @@ const ItineraryTimeline = ({
               <p className="text-[10px] font-semibold text-primary uppercase tracking-wider mb-0.5 transition-colors">
                 Day {String(dIdx + 1).padStart(2, '0')}
               </p>
-              <p className="text-xs font-medium text-slate-800 dark:text-white/90 truncate">{day.areaFocus}</p>
+              <p className="text-xs font-medium text-slate-800 dark:text-white/90 truncate">
+                {decodeHtmlEntities(day.areaFocus)}
+              </p>
             </div>
           </button>
         ))}
@@ -842,6 +1259,23 @@ const ItineraryTimeline = ({
           </button>
         )}
       </div>
+
+      {hasAnySubpoints && (
+        <div className="flex items-center justify-end mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              setAllSubpointsExpanded((prev) => !prev);
+              setSubpointsResetKey((k) => k + 1);
+            }}
+            aria-expanded={allSubpointsExpanded}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/80 dark:bg-white/[0.04] hover:bg-primary/10 text-slate-700 dark:text-zinc-200 hover:text-primary border border-slate-300/60 dark:border-white/10 transition-all cursor-pointer shadow-sm"
+          >
+            <ChevronsUpDown className="w-3.5 h-3.5 text-primary" />
+            <span>{allSubpointsExpanded ? "Hide All Subpoints" : "Expand All Subpoints"}</span>
+          </button>
+        </div>
+      )}
 
       {editable && (
         <div className="mb-6 px-4 py-3 rounded-xl border border-primary/20 bg-primary/5 text-slate-900 dark:text-zinc-300 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in duration-300">
@@ -951,7 +1385,7 @@ const ItineraryTimeline = ({
                             {editable ? (
                               <>
                                 <InlineEdit
-                                  value={day.date}
+                                  value={decodeHtmlEntities(day.date)}
                                   onSave={(v) => updateDayField(dayIndex, "date", v)}
                                   onEditStart={() => onEditingChange?.(true)}
                                   className="text-[11px] font-normal text-slate-600 dark:text-zinc-400 uppercase tracking-wider block"
@@ -962,7 +1396,7 @@ const ItineraryTimeline = ({
                                     Day {String(day.day).padStart(2, '0')}:
                                   </span>
                                   <InlineEdit
-                                    value={day.areaFocus}
+                                    value={decodeHtmlEntities(day.areaFocus)}
                                     onSave={(v) => updateDayField(dayIndex, "areaFocus", v)}
                                     onEditStart={() => onEditingChange?.(true)}
                                     className="text-base font-semibold text-slate-900 dark:text-white tracking-tight block"
@@ -974,10 +1408,10 @@ const ItineraryTimeline = ({
                             ) : (
                               <>
                                 <span className="text-[11px] font-normal text-slate-600 dark:text-zinc-400 uppercase tracking-wider block">
-                                  {day.date || `Day ${String(day.day).padStart(2, '0')}`}
+                                  {decodeHtmlEntities(day.date) || `Day ${String(day.day).padStart(2, '0')}`}
                                 </span>
                                 <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                                  Day {String(day.day).padStart(2, '0')}: <span className="text-slate-800 dark:text-zinc-200 font-medium">{day.areaFocus}</span>
+                                  Day {String(day.day).padStart(2, '0')}: <span className="text-slate-800 dark:text-zinc-200 font-medium">{decodeHtmlEntities(day.areaFocus)}</span>
                                 </h3>
                               </>
                             )}
@@ -990,14 +1424,14 @@ const ItineraryTimeline = ({
                                   <span className="text-[10px] uppercase font-bold tracking-wider opacity-75">Stay:</span>
                                   {editable ? (
                                     <InlineEdit
-                                      value={day.stayCity || ""}
+                                      value={decodeHtmlEntities(day.stayCity || "")}
                                       onSave={(v) => updateDayField(dayIndex, "stayCity", v)}
                                       onEditStart={() => onEditingChange?.(true)}
                                       className="font-medium text-xs text-blue-700 dark:text-blue-300"
                                       placeholder="e.g. Jaipur"
                                     />
                                   ) : (
-                                    <span className="font-medium">{day.stayCity || "Not specified"}</span>
+                                    <span className="font-medium">{decodeHtmlEntities(day.stayCity) || "Not specified"}</span>
                                   )}
                                 </div>
                               )}
@@ -1008,14 +1442,14 @@ const ItineraryTimeline = ({
                                   <span className="text-[10px] uppercase font-bold tracking-wider opacity-75">Meals:</span>
                                   {editable ? (
                                     <InlineEdit
-                                      value={day.meals || ""}
+                                      value={decodeHtmlEntities(day.meals || "")}
                                       onSave={(v) => updateDayField(dayIndex, "meals", v)}
                                       onEditStart={() => onEditingChange?.(true)}
                                       className="font-medium text-xs text-amber-800 dark:text-amber-300"
                                       placeholder="e.g. Breakfast included"
                                     />
                                   ) : (
-                                    <span className="font-medium">{day.meals || "Not specified"}</span>
+                                    <span className="font-medium">{decodeHtmlEntities(day.meals) || "Not specified"}</span>
                                   )}
                                 </div>
                               )}
@@ -1057,7 +1491,7 @@ const ItineraryTimeline = ({
                       </div>
                     </CardHeader>
 
-                    <CardContent className="py-3 px-4 sm:px-6 font-body">
+                    <CardContent className="py-4 px-4 sm:px-6 font-body">
                       <SortableContext
                         items={dayStepIds}
                         strategy={verticalListSortingStrategy}
@@ -1069,6 +1503,7 @@ const ItineraryTimeline = ({
                               key={stepId(dayIndex, stepIndex)}
                               id={stepId(dayIndex, stepIndex)}
                               stepIndex={stepIndex}
+                              isLast={stepIndex === day.timeline.length - 1}
                               step={step}
                               isEditable={editable}
                               onUpdateStep={(field, value) => updateStep(dayIndex, stepIndex, field, value)}
@@ -1076,6 +1511,8 @@ const ItineraryTimeline = ({
                               onEditingChange={onEditingChange}
                               showTimestamps={showTimestamps}
                               currencySymbol={currencySymbol}
+                              defaultSubpointsExpanded={allSubpointsExpanded}
+                              subpointsResetKey={subpointsResetKey}
                             />
                           ))}
                         </div>

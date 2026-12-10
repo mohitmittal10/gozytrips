@@ -7,6 +7,29 @@
  */
 
 /**
+ * Decodes common HTML entities (including malformed `&amp` without semicolon and double-encoded forms).
+ */
+function decodeEntities(str: string): string {
+  if (!str || !str.includes('&')) return str;
+  let prev = '';
+  let current = str;
+  for (let pass = 0; pass < 3 && current !== prev; pass++) {
+    prev = current;
+    current = current
+      .replace(/&amp(?:;|(?![a-zA-Z0-9]))/gi, '&')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0*39;|&#x0*27;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&ldquo;|&rdquo;/gi, '"')
+      .replace(/&ndash;/gi, '–')
+      .replace(/&mdash;/gi, '—');
+  }
+  return current;
+}
+
+/**
  * Checks if a string contains HTML tags.
  */
 export function containsHtml(str: any): boolean {
@@ -27,8 +50,22 @@ export function cleanHtmlToBulletText(str: any): string {
   const textStr = String(str);
 
   if (!containsHtml(textStr)) {
-    return textStr;
+    return decodeEntities(textStr);
   }
+
+  const formatLinePreservingHierarchy = (rawLine: string): string => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return '';
+    if (trimmed === '●' || trimmed === '•' || trimmed === '▸' || trimmed === '-' || trimmed === '*') {
+      return '';
+    }
+    if (/^(?:[-–—▸▹◦○])\s*/.test(trimmed)) {
+      const subText = trimmed.replace(/^(?:[-–—▸▹◦○])\s*/, '').trim();
+      return subText ? `  - ${decodeEntities(subText)}` : '';
+    }
+    const withoutBullet = trimmed.replace(/^[●•\*\+]\s*/, '').trim();
+    return withoutBullet ? `• ${decodeEntities(withoutBullet)}` : '';
+  };
 
   // 1. Browser DOM environment: use DOM parser for exact rendering
   if (typeof document !== 'undefined') {
@@ -42,12 +79,7 @@ export function cleanHtmlToBulletText(str: any): string {
       const raw = div.innerText || div.textContent || '';
       const lines = raw
         .split('\n')
-        .map(l => l.trim())
-        .filter(Boolean)
-        .map(l => {
-          const cleaned = l.replace(/^[●•\-\*▸▸\+]\s*/, '').trim();
-          return cleaned ? `• ${cleaned}` : '';
-        })
+        .map(formatLinePreservingHierarchy)
         .filter(Boolean);
 
       if (lines.length > 0) {
@@ -70,25 +102,11 @@ export function cleanHtmlToBulletText(str: any): string {
     // Handle renderFormattedText span trees: </span\s*><span style="display: flex...
     .replace(/<\/span>\s*(?=<span[^>]*style=[^>]*display:\s*flex)/gi, '\n')
     // Remove all remaining HTML tags
-    .replace(/<[^>]+>/g, '')
-    // Decode HTML entities
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'");
+    .replace(/<[^>]+>/g, '');
 
-  const lines = cleaned
+  const lines = decodeEntities(cleaned)
     .split('\n')
-    .map(l => l.trim())
-    .filter(Boolean)
-    // Remove standalone bullet characters that were orphaned onto their own lines
-    .filter(l => l !== '●' && l !== '•' && l !== '▸' && l !== '-' && l !== '*')
-    .map(l => {
-      const withoutBullet = l.replace(/^[●•\-\*▸▸\+]\s*/, '').trim();
-      return withoutBullet ? `• ${withoutBullet}` : '';
-    })
+    .map(formatLinePreservingHierarchy)
     .filter(Boolean);
 
   return lines.length > 0 ? lines.join('\n') : '';
@@ -96,22 +114,14 @@ export function cleanHtmlToBulletText(str: any): string {
 
 /**
  * Cleans simple single-line text fields (such as titles, locations, notes)
- * ensuring no HTML tags are saved.
+ * ensuring no HTML tags or entities are saved.
  */
 export function cleanSimpleFieldText(str: any): string {
   if (str === undefined || str === null || str === '') return '';
   const textStr = String(str);
-  if (!containsHtml(textStr)) return textStr.trim();
+  if (!containsHtml(textStr)) return decodeEntities(textStr).trim();
 
-  return textStr
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .trim();
+  return decodeEntities(textStr.replace(/<[^>]+>/g, '')).trim();
 }
 
 /**

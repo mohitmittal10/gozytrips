@@ -102,6 +102,75 @@ describe('Itinerary bullet formatting and stayCity/meals support', () => {
     expect(result).toBeDefined();
     expect(Array.isArray(result?.props?.children)).toBe(true);
   });
+
+  it('strips duplicate leading timestamps and hides the leading bullet via renderActivityText', async () => {
+    const { renderActivityText, stripLeadingActivityTimestamp } = await import('@/components/pdf/utils');
+    expect(stripLeadingActivityTimestamp('09:00 AM - Visit Amber Fort')).toBe('Visit Amber Fort');
+    expect(stripLeadingActivityTimestamp('• 09:00 AM - Visit Amber Fort\n- Explore Sheesh Mahal')).toBe(
+      '• Visit Amber Fort\n- Explore Sheesh Mahal'
+    );
+    expect(stripLeadingActivityTimestamp('• Highlights:\n  - Reach by 09:30 AM')).toBe(
+      '• Highlights:\n  - Reach by 09:30 AM'
+    );
+
+    expect(renderActivityText('• 09:00 AM - Visit Amber Fort')).toBe('Visit Amber Fort');
+
+    const multi = renderActivityText('• 02:30 PM - Meet & greet at CDG\n- Direct transfer to hotel') as any;
+    expect(Array.isArray(multi?.props?.children)).toBe(true);
+    const firstChild = multi.props.children[0];
+    expect(firstChild.props.children).toBe('Meet & greet at CDG');
+  });
+});
+
+describe('Hotel stays and total nights calculation', () => {
+  it('does not multiply hotel nights by dayIndices length on multi-day stays (6 days / 5 nights)', async () => {
+    const { groupHotelsByName, getTotalHotelNights, formatHotelStays } = await import('@/components/pdf/shared-blocks');
+    const { formatStayChipLabel } = await import('@/components/pdf/logistics-helpers');
+
+    const hotels: any[] = [
+      {
+        id: 'h1',
+        name: 'Hotel Alpha',
+        dayIndex: 0,
+        dayIndices: [0, 1],
+        nights: 2,
+        address: 'City A',
+        checkIn: '14:00',
+        checkOut: '11:00',
+        starRating: 4,
+      },
+      {
+        id: 'h2',
+        name: 'Hotel Beta',
+        dayIndex: 2,
+        dayIndices: [2, 3, 4],
+        nights: 3,
+        address: 'City B',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        starRating: 5,
+      },
+    ];
+
+    const grouped = groupHotelsByName(hotels);
+    expect(grouped).toHaveLength(2);
+    expect(getTotalHotelNights(grouped)).toBe(5);
+    expect(formatStayChipLabel(grouped[0].stays, grouped[0].nights)).toBe('Day 1–2 • 2 Nights');
+    expect(formatStayChipLabel(grouped[1].stays, grouped[1].nights)).toBe('Day 3–5 • 3 Nights');
+    expect(formatHotelStays(grouped[1].stays)).toBe('Day 3, Day 4, Day 5 (3N)');
+  });
+
+  it('preserves explicit nights on single-day entries and merges duplicate-named hotels cleanly', async () => {
+    const { groupHotelsByName, getTotalHotelNights } = await import('@/components/pdf/shared-blocks');
+
+    const grouped = groupHotelsByName([
+      { id: '1', name: 'Taj', dayIndex: 0, dayIndices: [0], nights: 3 } as any,
+      { id: '2', name: 'Taj', dayIndex: 4, dayIndices: [4], nights: 2 } as any,
+    ]);
+
+    expect(grouped).toHaveLength(1);
+    expect(getTotalHotelNights(grouped)).toBe(5);
+  });
 });
 
 describe('AI Trip Title & Itinerary at a Glance', () => {

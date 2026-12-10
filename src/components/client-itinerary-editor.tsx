@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plane, DollarSign, Eye, AlertCircle, Edit, MapPin, Save, Loader2, ClipboardList, Lock } from "lucide-react";
+import { Plane, DollarSign, Eye, AlertCircle, Edit, MapPin, Save, Loader2, ClipboardList, Lock } from "@/components/icons";
 import { PdfPreviewEditor } from "@/components/pdf-preview-editor";
 import ItineraryTimeline from "@/components/itinerary-timeline";
 import HotelFlightEditor from "@/components/hotel-flight-editor";
@@ -22,6 +22,11 @@ import { defaultPricingConfig } from "@/types/pricing";
 import { useToast } from "@/hooks/use-toast";
 import { useReferenceOptions } from "@/hooks/use-reference-options";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getNormalizedItineraryStatusOptions,
+  getUnifiedStatusLabel,
+  normalizeItineraryStatus,
+} from "@/services/itinerary";
 
 // Store
 import { ItineraryProvider } from "@/contexts/itinerary-context";
@@ -66,7 +71,7 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
   } = useItinerary();
 
   const [isSaving, setIsSaving] = useState(false);
-  const [status, setStatus] = useState<string>(trip.status || "draft");
+  const [status, setStatus] = useState<string>(normalizeItineraryStatus(trip.status || "draft"));
   const [title, setTitle] = useState<string>(trip.title || "");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<PdfTheme>((trip.selected_theme as PdfTheme) || "classic");
@@ -198,9 +203,9 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
               <MapPin className="w-3.5 h-3.5" /> {trip.starting_location}
             </span>
             <span className="w-1 h-1 rounded-full bg-gray-500" />
-            <span className="flex items-center gap-1.5 capitalize">
+            <span className="flex items-center gap-1.5">
               <ClipboardList className="w-3.5 h-3.5 text-slate-400" />
-              Status: {status}
+              Status: {getUnifiedStatusLabel(status, itineraryStatuses)}
             </span>
           </div>
 
@@ -219,18 +224,9 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent className="bg-[#1a1a2e] border-white/10 text-white">
-              {itineraryStatuses.length > 0 ? (
-                itineraryStatuses.map(opt => (
-                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                ))
-              ) : (
-                <>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="sent">Sent to Client</SelectItem>
-                  <SelectItem value="booked">Booked</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </>
-              )}
+              {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
 

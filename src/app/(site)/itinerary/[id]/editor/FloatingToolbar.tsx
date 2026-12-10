@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Bold, Italic, Clock, Camera, Check } from "lucide-react";
+import { Bold, Italic, Clock, Camera, Check } from "@/components/icons";
 
 interface FloatingToolbarProps {
     editMode: boolean;

@@ -6,9 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
     TrendingUp, DollarSign, ArrowUpRight, ArrowDownRight,
-    Search, Download, BarChart3, PieChart
-} from "lucide-react";
+    Download, BarChart3, PieChart
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { ScrollDockToolbar } from "@/components/crm/ScrollDockToolbar";
+import { StitchIcon } from "@/components/pdf/logistics-helpers";
 import type { TripFinancial } from "@/types/financial";
 import type { Currency } from "@/types/pricing";
 
@@ -194,18 +196,45 @@ export function ReportsTab({ financials, stats, monthlyData, cs, fm }: ReportsTa
 
             {/* Per-Trip Profitability Table */}
             <div className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] rounded-2xl overflow-hidden shadow-xl space-y-3 p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Trip-by-Trip Profitability</h4>
-                    <div className="relative w-full sm:w-64">
-                        <Search className="w-3.5 h-3.5 text-slate-600 dark:text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                        <Input
-                            placeholder="Filter trips..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-8 bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-gray-500 h-8 text-xs rounded-xl"
-                        />
-                    </div>
-                </div>
+                <ScrollDockToolbar dockId="crm-finance-reports-toolbar">
+                    {({ mode, inputRef, tabFocusable }) => {
+                        const tabIndex = tabFocusable ? undefined : -1;
+                        const isCompact = mode === "docked";
+
+                        return (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Trip-by-Trip Profitability</h4>
+                                <div className={cn("group relative w-full", isCompact ? "sm:w-72" : "sm:w-64")}>
+                                    <StitchIcon
+                                        name="search"
+                                        size={16}
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
+                                    />
+                                    <Input
+                                        ref={inputRef}
+                                        tabIndex={tabIndex}
+                                        placeholder="Filter trips..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="pl-9 pr-8 bg-slate-100/80 dark:bg-white/[0.06] border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 h-9 text-xs rounded-xl"
+                                    />
+                                    {searchQuery && (
+                                        <button
+                                            type="button"
+                                            tabIndex={tabIndex}
+                                            onClick={() => setSearchQuery("")}
+                                            aria-label="Clear search"
+                                            title="Clear search"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                        >
+                                            <StitchIcon name="close" size={14} />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    }}
+                </ScrollDockToolbar>
 
                 <div className="overflow-x-auto">
                     <table className="w-full text-xs">

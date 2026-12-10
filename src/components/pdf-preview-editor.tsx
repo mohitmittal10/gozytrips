@@ -27,7 +27,7 @@ import {
   Zap,
   Minus,
   Plus,
-} from "lucide-react";
+} from "@/components/icons";
 import { PdfTemplate, type PdfTheme, type PdfTemplateProps } from "@/components/pdf-template";
 import { getMergedPdfThemeOptions } from "@/components/pdf/theme-config";
 import { useToast } from "@/hooks/use-toast";
@@ -45,6 +45,8 @@ const ALL_THEMES: PdfTheme[] = [
   "desert",
   "tropical",
   "luxury",
+  "magazine",
+  "journal",
 ];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

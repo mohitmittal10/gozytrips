@@ -1,12 +1,124 @@
-import React from 'react';
+"use client";
+
+import React, { useState, useEffect } from 'react';
 import type { TravelItineraryOutput } from '@/ai/flows/generate-travel-itinerary';
 import type { HotelInfo, FlightInfo, CabInfo, BusInfo } from '@/components/hotel-flight-editor';
 import { DEFAULT_CURRENCY } from '@/types/pricing';
 import { getCurrencySymbol, formatCurrency } from '@/lib/utils/currency';
-import { getAgentInfo, getTotalBudget, getCoverImage, getDayImage, formatTitleCase, formatDistance, formatDate, renderFormattedText, cleanSummaryText } from '../utils';
+import { getAgentInfo, getTotalBudget, getCoverImage, getDayImage, formatTitleCase, formatDistance, formatDate, renderFormattedText, renderActivityText, cleanSummaryText } from '../utils';
 import { calcPricingFromBaseCost, calcItemClientPrice } from '@/services/financial';
-import { groupHotelsByName, formatHotelStays } from '../shared-blocks';
-import { PdfHotelIcon, PdfFlightIcon, PdfCabIcon, PdfBusIcon } from '../pdf-icons';
+import { groupHotelsByName, extractHotelImageUrls, getTotalHotelNights } from '../shared-blocks';
+import {
+    StitchIcon,
+    getValidDayNumbers,
+    formatDaySpan,
+    formatStayChipLabel,
+    splitRouteStops,
+    formatDurationMinutes,
+    calculateDuration,
+    parseAirportDisplay,
+} from '../logistics-helpers';
+import { AgencyLogoPlaque } from '../agency-brand';
+import { resolveAgencyBankDetails, PdfBankPaymentCards } from '../bank-details';
+
+type FlightLegRouteBoxProps = {
+    fromAirport?: string;
+    toAirport?: string;
+    departureTime?: string;
+    arrivalTime?: string;
+    duration?: string;
+};
+
+const FlightLegRouteBox = ({ fromAirport, toAirport, departureTime, arrivalTime, duration }: FlightLegRouteBoxProps) => {
+    const fromParsed = parseAirportDisplay(fromAirport);
+    const toParsed = parseAirportDisplay(toAirport);
+
+    return (
+        <div className="trop-route-box">
+            <div className="trop-route-endpoint">
+                <span className={`trop-iata ${fromParsed.code.length > 5 ? 'is-long' : ''}`}>{fromParsed.code}</span>
+                {departureTime && <span className="trop-mono-val">{departureTime}</span>}
+                {fromParsed.city && <span className="trop-footer-meta">{fromParsed.city}</span>}
+            </div>
+
+            <div className="trop-route-mid">
+                {duration && <span className="trop-route-mid-label">{duration}</span>}
+                <div className="trop-route-line">
+                    <span className="trop-route-dot" />
+                    <span className="trop-route-dash" />
+                    <StitchIcon name="flight" size={18} color="#3F5F92" />
+                    <span className="trop-route-dash" />
+                    <span className="trop-route-dot" />
+                </div>
+            </div>
+
+            <div className="trop-route-endpoint is-end">
+                <span className={`trop-iata ${toParsed.code.length > 5 ? 'is-long' : ''}`}>{toParsed.code}</span>
+                {arrivalTime && <span className="trop-mono-val">{arrivalTime}</span>}
+                {toParsed.city && <span className="trop-footer-meta">{toParsed.city}</span>}
+            </div>
+        </div>
+    );
+};
+
+type HotelPhotoBentoProps = {
+    images: string[];
+    hotelName: string;
+    interactive: boolean;
+    onOpenPhoto: (index: number) => void;
+};
+
+const HotelPhotoBento = ({ images, hotelName, interactive, onOpenPhoto }: HotelPhotoBentoProps) => {
+    const count = images.length;
+    if (count === 0) {
+        return (
+            <div className="trop-hotel-no-photo">
+                <div className="trop-hotel-no-photo-icon">
+                    <StitchIcon name="hotel" size={18} color="#004337" />
+                </div>
+                <div className="trop-hotel-no-photo-line" />
+            </div>
+        );
+    }
+
+    const layoutClass = count === 1 ? 'bento-1' : count === 2 ? 'bento-2' : 'bento-3';
+    const visibleImages = images.slice(0, 3);
+
+    return (
+        <div className="trop-bento-pad">
+            <div className={`trop-bento-grid ${layoutClass}`}>
+                {visibleImages.map((src, idx) => {
+                    const isPrimary = idx === 0;
+                    const cellClass = count >= 3
+                        ? (isPrimary ? 'trop-bento-cell trop-bento-main' : 'trop-bento-cell trop-bento-sub')
+                        : count === 2
+                            ? (isPrimary ? 'trop-bento-cell trop-bento-two-thirds' : 'trop-bento-cell trop-bento-one-third')
+                            : 'trop-bento-cell trop-bento-full';
+
+                    return interactive ? (
+                        <button
+                            key={idx}
+                            type="button"
+                            className={`${cellClass} trop-bento-btn`}
+                            onClick={() => onOpenPhoto(idx)}
+                            aria-label={`View ${hotelName} photo ${idx + 1}`}
+                        >
+                            <img src={src} alt={`${hotelName} view ${idx + 1}`} crossOrigin="anonymous" />
+                        </button>
+                    ) : (
+                        <div key={idx} className={cellClass}>
+                            <img src={src} alt={`${hotelName} view ${idx + 1}`} crossOrigin="anonymous" />
+                        </div>
+                    );
+                })}
+                <span className="trop-photo-count-pill">
+                    <StitchIcon name={count === 1 ? 'photo' : 'photo_library'} size={14} />
+                    <span>{count} {count === 1 ? 'photo' : 'photos'}</span>
+                </span>
+            </div>
+        </div>
+    );
+};
 
 export type TropicalThemeProps = {
     itinerary: TravelItineraryOutput;
@@ -57,9 +169,9 @@ export const TropicalTheme = ({
 }: TropicalThemeProps) => {
     
     // Parse pax from pricing
-    const adultPax = Number(pricing?.adultPax || 2);
-    const childPax = Number(pricing?.childPax || 0);
-    const infantPax = Number(pricing?.infantPax || 0);
+    const adultPax = Number(pricing?.adultPax ?? 0);
+    const childPax = Number(pricing?.childPax ?? 0);
+    const infantPax = Number(pricing?.infantPax ?? 0);
     const totalPax = adultPax + childPax + infantPax;
     
     // Calculate total days
@@ -84,14 +196,45 @@ export const TropicalTheme = ({
     const resolvedBase = baseCost || 0;
     const { baseCost: resolvedBaseCost, markupAmount, costWithMarkup, taxAmount, finalTotal: calculatedFinalTotal } = calcPricingFromBaseCost(resolvedBase, pricing);
     const currency = pricing?.currency || DEFAULT_CURRENCY;
-    
-    // Parse list for cancellation policy
-    const parseListPolicy = parseList;
+
+    const [logisticsFilter, setLogisticsFilter] = useState<'all' | 'stays' | 'logistics'>('all');
+    const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+
+    useEffect(() => {
+        if (!lightbox) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLightbox(null);
+            if (e.key === 'ArrowRight') {
+                setLightbox((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null);
+            }
+            if (e.key === 'ArrowLeft') {
+                setLightbox((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [lightbox]);
+
+    const groupedHotels = groupHotelsByName(hotels);
+    const totalStayNights = getTotalHotelNights(groupedHotels);
+    const transitCount = flights.length + cabs.length + buses.length;
+    const totalLogisticsCount = groupedHotels.length + transitCount;
+    const transitSummaryText = [
+        flights.length > 0 ? `${flights.length} ${flights.length === 1 ? 'Flight' : 'Flights'}` : null,
+        cabs.length > 0 ? `${cabs.length} ${cabs.length === 1 ? 'Cab' : 'Cabs'}` : null,
+        buses.length > 0 ? `${buses.length} ${buses.length === 1 ? 'Bus' : 'Buses'}` : null,
+    ].filter(Boolean).join(' • ');
+
+    const effectiveFilter = isHtmlEditor ? logisticsFilter : 'all';
+    const showStays = groupedHotels.length > 0 && (effectiveFilter === 'all' || effectiveFilter === 'stays');
+    const showTransit = transitCount > 0 && (effectiveFilter === 'all' || effectiveFilter === 'logistics');
 
     return (
         <div style={{ width: "100%", backgroundColor: "var(--bg)" }}>
             <style>
                 {`
+                @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
                 .tropical-wrap *, .tropical-wrap *::before, .tropical-wrap *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
                 .tropical-wrap {
@@ -110,7 +253,7 @@ export const TropicalTheme = ({
                     --stone-700: #44403c;
                     --stone-800: #292524;
                     --font-serif: 'Playfair Display', Georgia, serif;
-                    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+                    --font-sans: 'Plus Jakarta Sans', var(--font-plus-jakarta-sans), system-ui, sans-serif;
                     --font-mono: 'JetBrains Mono', monospace;
 
                     background: var(--bg);
@@ -125,14 +268,14 @@ export const TropicalTheme = ({
                     height: 480px;
                     overflow: hidden;
                 }
-                .tropical-wrap .hero img {
+                .tropical-wrap .hero > img {
                     width: 100%; height: 100%;
                     object-fit: cover;
                     filter: brightness(0.85);
                 }
                 .tropical-wrap .hero-overlay {
                     position: absolute; inset: 0;
-                    background-color: rgba(0,0,0,0.25);
+                    background: linear-gradient(180deg, rgba(15,23,42,0.45) 0%, rgba(15,23,42,0.18) 55%, rgba(15,23,42,0.35) 100%);
                 }
 
                 .tropical-wrap .header-card-wrap {
@@ -400,16 +543,19 @@ export const TropicalTheme = ({
 
                 .tropical-wrap .day-badge {
                     display: inline-flex;
-                    background: rgba(191,209,229,0.4);
-                    color: var(--blue-deep);
+                    align-items: center;
+                    gap: 6px;
+                    background: var(--blue-dark);
+                    color: #ffffff;
                     border-radius: 999px;
-                    padding: 4px 14px;
+                    padding: 5px 14px;
                     font-size: 11px;
                     font-weight: 700;
                     font-family: var(--font-sans);
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
                     margin-bottom: 14px;
+                    box-shadow: 0 2px 8px rgba(27, 45, 69, 0.18);
                 }
                 .tropical-wrap .day-card h3 {
                     font-family: var(--font-serif);
@@ -484,64 +630,652 @@ export const TropicalTheme = ({
                 .tropical-wrap .card-list .n-blue { color: var(--blue-dark); font-family: var(--font-mono); font-size: 12px; font-weight: 700; flex-shrink: 0; width: 14px; }
                 .tropical-wrap .card-list .n-grey { color: var(--stone-400); font-family: var(--font-mono); font-size: 12px; font-weight: 700; flex-shrink: 0; width: 14px; }
 
-                .tropical-wrap .acc-heading {
+                /* ── ACCOMMODATIONS & TRANSIT LOGISTICS (Stitch Redesign) ── */
+                .tropical-wrap .trop-logistics-section {
+                    background: #FBF9F6;
+                    padding: 56px 40px;
+                    border-top: 1px solid var(--stone-100);
+                }
+                .tropical-wrap .trop-logistics-inner {
+                    max-width: 820px;
+                    margin: 0 auto;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 36px;
+                }
+                .tropical-wrap .trop-filter-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 14px;
+                    padding-bottom: 18px;
+                    border-bottom: 1px solid #BFC9C4;
+                }
+                .tropical-wrap .trop-filter-chips {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-filter-chip {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 7px 16px;
+                    border-radius: 9999px;
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    border: 1px solid #BFC9C4;
+                    background: #FFFFFF;
+                    color: #3F4945;
+                    transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+                }
+                .tropical-wrap .trop-filter-chip:hover {
+                    background: #F5F3F0;
+                }
+                .tropical-wrap .trop-filter-chip.is-active {
+                    background: #004337;
+                    color: #FFFFFF;
+                    border-color: #004337;
+                }
+                .tropical-wrap .trop-subsec {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 20px;
+                }
+                .tropical-wrap .trop-subsec-head {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                }
+                .tropical-wrap .trop-subsec-title-row {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .tropical-wrap .trop-subsec-title {
                     font-family: var(--font-serif);
-                    font-size: 20px;
+                    font-size: clamp(24px, 3vw, 30px);
+                    font-weight: 600;
+                    letter-spacing: -0.3px;
+                    line-height: 1.25;
+                    color: var(--stone-800);
+                }
+                .tropical-wrap .trop-count-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 4px 12px;
+                    border-radius: 9999px;
+                    background: #EFEEEB;
+                    color: #3F4945;
+                    font-family: var(--font-mono);
+                    font-size: 10px;
                     font-weight: 700;
                     text-transform: uppercase;
                     letter-spacing: 0.08em;
-                    color: var(--stone-800);
-                    border-bottom: 2px solid rgba(41,37,36,0.8);
-                    padding-bottom: 16px;
-                    margin-bottom: 32px;
-                    max-width: 820px;
-                    margin-left: auto;
-                    margin-right: auto;
                 }
-                .tropical-wrap .acc-grid {
-                    max-width: 820px;
-                    margin: 0 auto;
+
+                /* Stays Bento Cards Grid */
+                .tropical-wrap .trop-stays-grid {
                     display: grid;
-                    grid-template-columns: repeat(3, 1fr);
+                    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
                     gap: 20px;
+                    align-items: stretch;
                 }
-                .tropical-wrap .acc-card {
-                    background: white;
-                    border: 1px solid var(--stone-200);
+                .tropical-wrap .trop-stay-card {
+                    height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    background: #FFFFFF;
+                    border: 1px solid #BFC9C4;
                     border-radius: 16px;
                     overflow: hidden;
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-                    display: flex;
-                    flex-direction: column;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+                    transition: box-shadow 150ms ease-out;
                 }
-                .tropical-wrap .acc-card img {
+                .tropical-wrap .trop-stay-card:hover {
+                    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+                }
+                .tropical-wrap .trop-bento-pad {
+                    padding: 8px 8px 0 8px;
+                }
+                .tropical-wrap .trop-bento-grid {
+                    position: relative;
+                    display: grid;
+                    gap: 6px;
+                    height: 210px;
+                    border-radius: 12px;
+                    overflow: hidden;
+                }
+                .tropical-wrap .trop-bento-grid.bento-3 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-rows: repeat(2, minmax(0, 1fr));
+                }
+                .tropical-wrap .trop-bento-grid.bento-2 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-rows: 1fr;
+                }
+                .tropical-wrap .trop-bento-grid.bento-1 {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: 1fr;
+                }
+                .tropical-wrap .trop-bento-cell {
+                    position: relative;
+                    overflow: hidden;
                     width: 100%;
-                    height: 180px;
-                    object-fit: cover;
+                    height: 100%;
+                    min-width: 0;
+                    min-height: 0;
+                    background: #EFEEEB;
                 }
-                .tropical-wrap .acc-card-body {
-                    padding: 24px;
+                .tropical-wrap .trop-bento-main {
+                    grid-column: span 2;
+                    grid-row: span 2;
+                }
+                .tropical-wrap .trop-bento-sub {
+                    grid-column: span 1;
+                    grid-row: span 1;
+                }
+                .tropical-wrap .trop-bento-two-thirds {
+                    grid-column: span 2;
+                }
+                .tropical-wrap .trop-bento-one-third {
+                    grid-column: span 1;
+                }
+                .tropical-wrap .trop-bento-full {
+                    grid-column: span 1;
+                }
+                .tropical-wrap .trop-bento-btn {
+                    border: none;
+                    padding: 0;
+                    cursor: pointer;
+                    display: block;
+                    appearance: none;
+                }
+                .tropical-wrap .trop-bento-cell img {
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+                }
+                .tropical-wrap .trop-bento-btn:hover img {
+                    transform: scale(1.05);
+                }
+                .tropical-wrap .trop-photo-count-pill {
+                    pointer-events: none;
+                    position: absolute;
+                    bottom: 8px;
+                    right: 8px;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 4px 10px;
+                    border-radius: 9999px;
+                    background: rgba(48, 49, 47, 0.86);
+                    color: #F2F0ED;
+                    font-family: var(--font-sans);
+                    font-size: 11px;
+                    font-weight: 500;
+                }
+                .tropical-wrap .trop-hotel-no-photo {
+                    padding: 18px 20px 0 20px;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .tropical-wrap .trop-hotel-no-photo-icon {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 10px;
+                    background: #E9F3EE;
+                    border: 1px solid #C5DFD3;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                }
+                .tropical-wrap .trop-hotel-no-photo-line {
                     flex: 1;
+                    height: 2px;
+                    background: linear-gradient(to right, #8FD4C1, transparent);
+                }
+                .tropical-wrap .trop-stay-body {
+                    padding: 18px 20px;
                     display: flex;
                     flex-direction: column;
+                    gap: 14px;
                 }
-                .tropical-wrap .acc-card h4 {
-                    font-family: var(--font-serif);
-                    font-size: 18px;
-                    font-weight: 700;
-                    color: var(--stone-800);
-                    margin-bottom: 8px;
+                .tropical-wrap .trop-stay-meta-top {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
                 }
-                .tropical-wrap .acc-subtitle {
-                    display: block;
-                    background: #e6f0fa;
-                    color: var(--blue-deep);
+                .tropical-wrap .trop-chip-stay {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 11px;
+                    border-radius: 9999px;
+                    background: #E9F3EE;
+                    color: #004337;
                     font-family: var(--font-sans);
                     font-size: 11px;
                     font-weight: 700;
-                    letter-spacing: 0.05em;
+                    letter-spacing: 0.04em;
+                }
+                .tropical-wrap .trop-stay-address {
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    color: #3F4945;
+                    font-weight: 500;
+                }
+                .tropical-wrap .trop-stay-title {
+                    font-family: var(--font-serif);
+                    font-size: 19px;
+                    font-weight: 600;
+                    line-height: 25px;
+                    letter-spacing: -0.2px;
+                    color: var(--stone-800);
+                }
+                .tropical-wrap .trop-stay-stars {
+                    color: #d97706;
+                    font-size: 12px;
+                    letter-spacing: 1px;
+                    margin-top: 2px;
+                }
+                .tropical-wrap .trop-checkin-strip {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                    padding: 16px;
                     border-radius: 8px;
-                    padding: 6px 10px;
+                    background: #F5F3F0;
+                }
+                .tropical-wrap .trop-strip-label {
+                    display: block;
+                    font-family: var(--font-mono);
+                    font-size: 10px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.1em;
+                    color: #3F4945;
+                    margin-bottom: 3px;
+                }
+                .tropical-wrap .trop-mono-val {
+                    font-family: var(--font-mono);
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: var(--stone-800);
+                    font-variant-numeric: tabular-nums;
+                }
+                .tropical-wrap .trop-stay-footer {
+                    padding: 16px 20px;
+                    border-top: 1px solid #BFC9C4;
+                    background: rgba(245, 243, 240, 0.5);
+                    color: #1B1C1A;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-ref-group {
+                    display: flex;
+                    align-items: center;
+                    gap: 5px;
+                    min-width: 0;
+                }
+                .tropical-wrap .trop-ref-label {
+                    font-family: var(--font-mono);
+                    font-size: 10px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.08em;
+                    color: #3F4945;
+                }
+                .tropical-wrap .trop-confirmed-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    font-family: var(--font-sans);
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.03em;
+                    color: #004337;
+                    flex-shrink: 0;
+                }
+
+                /* Transit & Logistics Photo-Free Cards */
+                .tropical-wrap .trop-transit-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                    gap: 20px;
+                    align-items: stretch;
+                }
+                .tropical-wrap .trop-transit-card {
+                    height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    gap: 24px;
+                    padding: 24px;
+                    background: #FFFFFF;
+                    border: 1px solid #BFC9C4;
+                    border-radius: 16px;
+                    transition: border-color 150ms ease-out;
+                }
+                .tropical-wrap .trop-transit-card.tone-secondary:hover {
+                    border-color: #3F5F92;
+                }
+                .tropical-wrap .trop-transit-card.tone-tertiary:hover {
+                    border-color: #682501;
+                }
+                .tropical-wrap .trop-transit-top {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 14px;
+                }
+                .tropical-wrap .trop-transit-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-chip-secondary {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 12px;
+                    border-radius: 9999px;
+                    background: #ECF0FF;
+                    color: #3F5F92;
+                    font-family: var(--font-sans);
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.04em;
+                }
+                .tropical-wrap .trop-chip-tertiary {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 12px;
+                    border-radius: 9999px;
+                    background: #FFEDE7;
+                    color: #682501;
+                    font-family: var(--font-sans);
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.04em;
+                }
+                .tropical-wrap .trop-type-pill {
+                    padding: 3px 10px;
+                    border-radius: 9999px;
+                    background: #F5F3F0;
+                    color: #3F4945;
+                    font-family: var(--font-mono);
+                    font-size: 10px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                }
+                .tropical-wrap .trop-transit-title {
+                    font-family: var(--font-serif);
+                    font-size: 19px;
+                    font-weight: 600;
+                    line-height: 25px;
+                    letter-spacing: -0.2px;
+                    color: var(--stone-800);
+                }
+                .tropical-wrap .trop-route-box {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) minmax(70px, auto) minmax(0, 1fr);
+                    align-items: center;
+                    gap: 8px;
+                    padding: 16px;
+                    border-radius: 12px;
+                    background: #F5F3F0;
+                }
+                .tropical-wrap .trop-route-endpoint {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    min-width: 0;
+                }
+                .tropical-wrap .trop-route-endpoint.is-end {
+                    align-items: flex-end;
+                    text-align: right;
+                }
+                .tropical-wrap .trop-iata {
+                    font-family: var(--font-serif);
+                    font-size: 24px;
+                    font-weight: 600;
+                    line-height: 30px;
+                    color: #1B1C1A;
+                    word-break: break-word;
+                }
+                .tropical-wrap .trop-iata.is-long {
+                    font-size: 16px;
+                    line-height: 22px;
+                }
+                .tropical-wrap .trop-city-title {
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    font-weight: 600;
+                    line-height: 20px;
+                    color: #1B1C1A;
+                    word-break: break-word;
+                }
+                .tropical-wrap .trop-route-mid {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 4px;
+                    min-width: 68px;
+                }
+                .tropical-wrap .trop-route-mid-label {
+                    font-family: var(--font-mono);
+                    font-size: 10px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                    color: #3F4945;
+                    text-align: center;
+                    font-variant-numeric: tabular-nums;
+                }
+                .tropical-wrap .trop-route-line {
+                    width: 100%;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                }
+                .tropical-wrap .trop-route-dot {
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 9999px;
+                    background: #3F5F92;
+                    flex-shrink: 0;
+                }
+                .tropical-wrap .trop-route-dash {
+                    flex: 1;
+                    border-top: 1px dashed #BFC9C4;
+                }
+                .tropical-wrap .trop-layover-pill {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    padding: 6px 12px;
+                    border-radius: 9999px;
+                    background: #FEF3C7;
+                    border: 1px solid #FDE68A;
+                    color: #92400E;
+                    font-family: var(--font-mono);
+                    font-size: 10px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.05em;
+                    text-align: center;
+                    flex-wrap: wrap;
+                }
+                .tropical-wrap .trop-connecting-leg {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-connecting-head {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 6px;
+                    padding: 0 4px;
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #3F5F92;
+                }
+                .tropical-wrap .trop-cab-route-box {
+                    padding: 16px;
+                    border-radius: 12px;
+                    background: #F5F3F0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-cab-stops {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-cab-stop {
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: #1B1C1A;
+                }
+                .tropical-wrap .trop-cab-arrow {
+                    color: #682501;
+                    display: inline-flex;
+                    align-items: center;
+                }
+                .tropical-wrap .trop-transit-footer {
+                    padding: 16px 0 0 0;
+                    margin-top: 0;
+                    background: transparent;
+                    color: #1B1C1A;
+                    border-top: 1px dashed #BFC9C4;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .tropical-wrap .trop-footer-meta {
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    color: #3F4945;
+                    font-weight: 500;
+                }
+
+                /* Interactive Lightbox */
+                .tropical-wrap .trop-lightbox-backdrop {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 99999;
+                    background: rgba(48, 49, 47, 0.86);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 24px;
+                }
+                .tropical-wrap .trop-lightbox-dialog {
+                    position: relative;
+                    max-width: 780px;
+                    width: 100%;
+                    background: #FFFFFF;
+                    border-radius: 16px;
+                    overflow: hidden;
+                    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+                }
+                .tropical-wrap .trop-lightbox-header {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    padding: 14px 20px;
+                    border-bottom: 1px solid #BFC9C4;
+                }
+                .tropical-wrap .trop-lightbox-title {
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: #1B1C1A;
+                }
+                .tropical-wrap .trop-lightbox-close {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 9999px;
+                    border: none;
+                    background: #F5F3F0;
+                    color: #1B1C1A;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .tropical-wrap .trop-lightbox-close:hover {
+                    background: #EFEEEB;
+                }
+                .tropical-wrap .trop-lightbox-body {
+                    position: relative;
+                    padding: 16px;
+                    background: #F5F3F0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .tropical-wrap .trop-lightbox-body img {
+                    max-width: 100%;
+                    max-height: 70vh;
+                    object-fit: contain;
+                    border-radius: 10px;
+                    display: block;
+                }
+                .tropical-wrap .trop-lightbox-nav {
+                    position: absolute;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 9999px;
+                    border: 1px solid #BFC9C4;
+                    background: rgba(255, 255, 255, 0.92);
+                    color: #1B1C1A;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .tropical-wrap .trop-lightbox-nav.prev { left: 24px; }
+                .tropical-wrap .trop-lightbox-nav.next { right: 24px; }
+
+                @media (max-width: 639px) {
+                    .tropical-wrap .trop-logistics-section { padding: 40px 20px; }
+                    .tropical-wrap .trop-stays-grid { grid-template-columns: 1fr; }
+                    .tropical-wrap .trop-transit-grid { grid-template-columns: 1fr; }
                 }
 
                 .tropical-wrap .invoice-section { background: var(--bg); }
@@ -692,7 +1426,7 @@ export const TropicalTheme = ({
                     pointer-events: none;
                 }
 
-                .tropical-wrap footer {
+                .tropical-wrap > footer {
                     position: relative;
                     background: linear-gradient(135deg, #4f80b5, #1e3c72);
                     color: white;
@@ -717,7 +1451,7 @@ export const TropicalTheme = ({
                 .tropical-wrap .footer-wave .shape-fill {
                     fill: var(--bg);
                 }
-                .tropical-wrap footer h2 {
+                .tropical-wrap > footer h2 {
                     font-family: var(--font-serif);
                     font-size: 26px;
                     font-weight: 500;
@@ -788,16 +1522,20 @@ export const TropicalTheme = ({
                         <img src={getCoverImage(itinerary)} alt="Resort Banner" crossOrigin="anonymous" />
                     ) : null}
                     <div className="hero-overlay"></div>
-                    {/* Agency logo badge — top right of hero (logo only, no name) */}
+                    {/* Agency brand lockup — top right of hero */}
                     {(agent.logoUrl || agent.companyName) && (
-                        <div style={{ position: "absolute", top: "24px", right: "28px", zIndex: 20, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.4)", borderRadius: "12px", padding: "8px 14px", boxShadow: "0 4px 20px rgba(0,0,0,0.15)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {agent.logoUrl ? (
-                                <img src={agent.logoUrl} alt={agent.companyName} crossOrigin="anonymous" style={{ maxHeight: "34px", maxWidth: "100px", objectFit: "contain", display: "block" }} />
-                            ) : (
-                                <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: "rgba(15,23,42,0.8)", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 800, fontSize: "14px", fontFamily: "var(--font-sans)" }}>
-                                    {(agent.companyName || "T").substring(0, 1).toUpperCase()}
-                                </div>
-                            )}
+                        <div style={{ position: "absolute", top: "24px", right: "28px", zIndex: 20 }}>
+                            <AgencyLogoPlaque
+                                theme="tropical"
+                                logoUrl={agent.logoUrl}
+                                companyName={agent.companyName}
+                                accentColor={agent.primaryColor}
+                                showName={Boolean(agent.companyName)}
+                                maxHeight={32}
+                                maxWidth={100}
+                                monogramSize={28}
+                                padding="7px 14px"
+                            />
                         </div>
                     )}
                 </div>
@@ -805,15 +1543,24 @@ export const TropicalTheme = ({
                 <div style={{ background: "var(--bg)", paddingBottom: "48px" }}>
                     <div className="header-card-wrap">
                         <div className="header-card">
-                            <div className="stars">★★★★★</div>
+                            {Number((itinerary as any)?.starRating) > 0 && (
+                                <div className="stars">{'★'.repeat(Math.min(5, Math.round(Number((itinerary as any).starRating))))}</div>
+                            )}
                             <h1 data-field="itinerary.title">{title}</h1>
                             {agent.tagline && <p data-field="agency.tagline">{agent.tagline}</p>}
-                            <div className="pills">
-                                <span className="pill">{totalDays} Days • {totalNights} Nights</span>
-                                {(
-                                    <span className="pill">Total {formatCurrency(finalTotal, pricing?.currency || DEFAULT_CURRENCY)}</span>
-                                )}
-                            </div>
+                            {(() => {
+                                const coverBudget = calculatedFinalTotal || finalTotal || getTotalBudget(itinerary);
+                                return (totalDays > 0 || coverBudget > 0) ? (
+                                    <div className="pills">
+                                        {totalDays > 0 && (
+                                            <span className="pill">{totalDays} {totalDays === 1 ? 'Day' : 'Days'} • {totalNights} {totalNights === 1 ? 'Night' : 'Nights'}</span>
+                                        )}
+                                        <span className="pill">
+                                            Total Budget: {coverBudget > 0 ? formatCurrency(coverBudget, currency) : 'On Request'}
+                                        </span>
+                                    </div>
+                                ) : null;
+                            })()}
                         </div>
                     </div>
 
@@ -821,23 +1568,23 @@ export const TropicalTheme = ({
                         <div className="meta-box">
                             <div className="meta-col">
                                 <span className="meta-label">Agency Details</span>
-                                <h3 data-field="agency.companyName">{agent.companyName}</h3>
+                                {agent.companyName && <h3 data-field="agency.companyName">{agent.companyName}</h3>}
                                 <ul className="meta-list">
                                     {agent.agentEmail && (
                                         <li>
-                                            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                            <StitchIcon name="mail" size={16} color="var(--blue)" className="icon" />
                                             <span data-field="agency.email">{agent.agentEmail}</span>
                                         </li>
                                     )}
                                     {agent.agentPhone && (
                                         <li>
-                                            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13 19.79 19.79 0 0 1 1.64 4.38 2 2 0 0 1 3.62 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                                            <StitchIcon name="phone" size={16} color="var(--blue)" className="icon" />
                                             <span data-field="agency.phone">{agent.agentPhone}</span>
                                         </li>
                                     )}
                                     {agent.agentWebsite && (
                                         <li>
-                                            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                                            <StitchIcon name="language" size={16} color="var(--blue)" className="icon" />
                                             {agent.agentWebsite}
                                         </li>
                                     )}
@@ -849,18 +1596,28 @@ export const TropicalTheme = ({
                                 <ul className="meta-list">
                                     {clientName && (
                                         <li>
-                                            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                            <StitchIcon name="person" size={16} color="var(--blue)" className="icon" />
                                             Client Name: <strong>{clientName}</strong>
                                         </li>
                                     )}
-                                    <li>
-                                        <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                        Adults: <strong>{adultPax}</strong>
-                                    </li>
-                                    <li>
-                                        <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                        Children: <strong>{childPax}</strong>
-                                    </li>
+                                    {adultPax > 0 && (
+                                        <li>
+                                            <StitchIcon name="group" size={16} color="var(--blue)" className="icon" />
+                                            Adults: <strong>{adultPax}</strong>
+                                        </li>
+                                    )}
+                                    {childPax > 0 && (
+                                        <li>
+                                            <StitchIcon name="group" size={16} color="var(--blue)" className="icon" />
+                                            Children: <strong>{childPax}</strong>
+                                        </li>
+                                    )}
+                                    {infantPax > 0 && (
+                                        <li>
+                                            <StitchIcon name="group" size={16} color="var(--blue)" className="icon" />
+                                            Infants: <strong>{infantPax}</strong>
+                                        </li>
+                                    )}
                                 </ul>
                             </div>
                         </div>
@@ -868,56 +1625,55 @@ export const TropicalTheme = ({
                 </div>
 
                 {/* ── ABOUT THE DESTINATION ── */}
-                <section data-pdf-section="about">
-                    <div className="about-grid">
-                        {Array.isArray(itinerary.itinerary) && itinerary.itinerary.length > 0 && getDayImage(itinerary.itinerary[0]) ? (
-                            <div className="about-img-wrap">
-                                <img className="about-img" src={getDayImage(itinerary.itinerary[0])} alt="Destination" crossOrigin="anonymous" />
-                                <div className="about-glow"></div>
-                            </div>
-                        ) : null}
-                        <div className="about-content">
-                            <span className="capsule-badge">About The Destination</span>
-                            <h2>{aboutPlace?.title || (itinerary.itinerary?.[0]?.areaFocus ? `Discover ${itinerary.itinerary[0].areaFocus.split(',')[0]}` : "")}</h2>
-                            {aboutPlace?.description && <div className="about-desc">{renderFormattedText(aboutPlace.description)}</div>}
-                            <ul className="highlights">
-                                {aboutPlace?.highlights ? (
-                                    aboutPlace.highlights.map((highlight: string, idx: number) => (
-                                        <li key={idx}>
-                                            <div className="check-icon">
-                                                <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg>
-                                            </div>
-                                            {renderFormattedText(highlight)}
-                                        </li>
-                                    ))
-                                ) : (
-                                    <>
-                                        <li><div className="check-icon"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg></div>Breathtaking natural landscapes</li>
-                                        <li><div className="check-icon"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg></div>Rich local history and culture</li>
-                                        <li><div className="check-icon"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg></div>Unforgettable guided experiences</li>
-                                        <li><div className="check-icon"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg></div>Vibrant culinary scenes</li>
-                                        <li><div className="check-icon"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="2,6 5,9 10,3"/></svg></div>Perfect blend of relaxation and adventure</li>
-                                    </>
+                {(aboutPlace?.title || aboutPlace?.description || (Array.isArray(aboutPlace?.highlights) && aboutPlace.highlights.length > 0)) && (
+                    <section data-pdf-section="about">
+                        <div className="about-grid">
+                            {Array.isArray(itinerary.itinerary) && itinerary.itinerary.length > 0 && getDayImage(itinerary.itinerary[0]) ? (
+                                <div className="about-img-wrap">
+                                    <img className="about-img" src={getDayImage(itinerary.itinerary[0])} alt="Destination" crossOrigin="anonymous" />
+                                    <div className="about-glow"></div>
+                                </div>
+                            ) : null}
+                            <div className="about-content">
+                                <span className="capsule-badge">About The Destination</span>
+                                {aboutPlace?.title && <h2>{aboutPlace.title}</h2>}
+                                {aboutPlace?.description && <div className="about-desc">{renderFormattedText(aboutPlace.description)}</div>}
+                                {Array.isArray(aboutPlace?.highlights) && aboutPlace.highlights.length > 0 && (
+                                    <ul className="highlights">
+                                        {aboutPlace.highlights.map((highlight: string, idx: number) => (
+                                            <li key={idx}>
+                                                <div className="check-icon">
+                                                    <StitchIcon name="check" size={12} color="var(--blue-dark)" />
+                                                </div>
+                                                {renderFormattedText(highlight)}
+                                            </li>
+                                        ))}
+                                    </ul>
                                 )}
-                            </ul>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
+                )}
 
                 {/* ── BRIEF PLAN ── */}
                 <section data-pdf-section="brief-plan">
                     <div className="brief-box">
                         <h2>Brief Plan</h2>
                         <ul className="timeline">
-                            {Array.isArray(itinerary.itinerary) && itinerary.itinerary.map((day, i) => (
-                                <li key={i}>
-                                    <span className="day-pill">Day {i + 1}</span>
-                                    <div className="timeline-info">
-                                        <h4>{formatTitleCase(day.areaFocus)}</h4>
-                                        <div className="timeline-desc" data-field={`daySummaries[${i}]`}>{renderFormattedText(cleanSummaryText(daySummaries && daySummaries[i] ? daySummaries[i] : ((day as any)?.summary || day.timeline?.[0]?.details || `Highlights of ${day.areaFocus}`)))}</div>
-                                    </div>
-                                </li>
-                            ))}
+                            {Array.isArray(itinerary.itinerary) && itinerary.itinerary.map((day, i) => {
+                                const rawSummary = daySummaries && daySummaries[i] ? daySummaries[i] : ((day as any)?.summary || day.timeline?.[0]?.details || '');
+                                return (
+                                    <li key={i}>
+                                        <span className="day-pill">Day {i + 1}</span>
+                                        <div className="timeline-info">
+                                            <h4>{formatTitleCase(day.areaFocus)}</h4>
+                                            {rawSummary && (
+                                                <div className="timeline-desc" data-field={`daySummaries[${i}]`}>{renderFormattedText(cleanSummaryText(rawSummary))}</div>
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
                 </section>
@@ -943,19 +1699,22 @@ export const TropicalTheme = ({
                             return (
                             <div key={index} className={`day-card ${index % 2 !== 0 && dayImg ? 'reversed' : ''}`} data-pdf-section={`day-${index}`}>
                                 <div>
-                                    <span className="day-badge">Day {index + 1} • {formatDate(day.date)}</span>
+                                    <span className="day-badge">Day {index + 1}{formatDate(day.date) ? ` • ${formatDate(day.date)}` : ''}</span>
                                     <h3 data-field={`days[${index}].location`}>{formatTitleCase(day.areaFocus)}</h3>
                                     <ul className="day-items">
-                                        {Array.isArray(day.timeline) && day.timeline.map((step, si) => (
+                                        {Array.isArray(day.timeline) && day.timeline.map((step, si) => {
+                                            const showTime = showTimestamps !== false && Boolean(step.time);
+                                            return (
                                             <li key={si}>
-                                                {showTimestamps !== false ? (
+                                                {showTime ? (
                                                     <span className="num">{step.time}</span>
                                                 ) : (
                                                     <span className="num" style={{width: '20px'}}>•</span>
                                                 )}
-                                                <div data-field={`days[${index}].activities[${si}]`} style={{ flex: 1 }}>{renderFormattedText(step.details)}</div>
+                                                <div data-field={`days[${index}].activities[${si}]`} style={{ flex: 1 }}>{renderActivityText(step.details)}</div>
                                             </li>
-                                        ))}
+                                            );
+                                        })}
                                     </ul>
                                 </div>
                                 {dayImg ? (
@@ -997,103 +1756,411 @@ export const TropicalTheme = ({
                     </section>
                 )}
 
-                {/* ── TRAVEL & ACCOMMODATIONS ── */}
-                {(hotels.length > 0 || flights.length > 0 || cabs.length > 0 || buses.length > 0) && (
-                    <section data-pdf-section="accommodations">
-                        <h2 className="acc-heading">Travel & Logistics</h2>
-                        <div className="acc-grid">
-                            {groupHotelsByName(hotels).map((hotel, i) => {
-                                const validImages = hotel.imageUrls ? hotel.imageUrls.filter(url => url && url.trim().length > 0) : [];
-                                const hasPhoto = validImages.length > 0;
-                                return (
-                                    <div key={`hotel-${i}`} className="acc-card" style={{ borderLeft: !hasPhoto ? "4px solid var(--emerald-500, #10b981)" : undefined }}>
-                                        {hasPhoto ? (
-                                            <img src={validImages[0]} alt={hotel.name} crossOrigin="anonymous" />
-                                        ) : (
-                                            <div style={{ padding: "16px 20px 0 20px", display: "flex", alignItems: "center", gap: "10px" }}>
-                                                <div style={{ width: "40px", height: "40px", borderRadius: "10px", background: "var(--emerald-50, #ecfdf5)", border: "1px solid var(--emerald-200, #a7f3d0)", display: "flex", alignItems: "center", justifyContent: "center" }}><PdfHotelIcon size={20} color="#059669" /></div>
-                                                <div style={{ flex: 1, height: "2px", background: "linear-gradient(to right, var(--emerald-300, #6ee7b7), transparent)" }} />
-                                            </div>
-                                        )}
-                                        <div className="acc-card-body">
-                                            <h4>{hotel.name}</h4>
-                                            <span className="acc-subtitle" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><PdfHotelIcon size={14} color="var(--emerald-600, #059669)" /> Hotel • {formatHotelStays(hotel.stays)}</span>
-                                            <div className="logistics-details">
-                                                <div className="logistics-row"><span className="label">Check-in</span><span className="value">{hotel.checkIn}</span></div>
-                                                <div className="logistics-row"><span className="label">Check-out</span><span className="value">{hotel.checkOut}</span></div>
-                                                {hotel.bookingRef && <div className="logistics-row"><span className="label">Booking Ref</span><span className="value">{hotel.bookingRef}</span></div>}
-                                            </div>
+                {/* ── TRAVEL & ACCOMMODATIONS (Accommodations + Transit & Logistics) ── */}
+                {totalLogisticsCount > 0 && (
+                    <section className="trop-logistics-section" data-pdf-section="accommodations">
+                        <div className="trop-logistics-inner">
+                            {isHtmlEditor && groupedHotels.length > 0 && transitCount > 0 && (
+                                <div className="trop-filter-bar">
+                                    <div className="trop-filter-chips" role="group" aria-label="Filter accommodations and logistics">
+                                        <button
+                                            type="button"
+                                            className={`trop-filter-chip ${logisticsFilter === 'all' ? 'is-active' : ''}`}
+                                            aria-pressed={logisticsFilter === 'all'}
+                                            onClick={() => setLogisticsFilter('all')}
+                                        >
+                                            All ({totalLogisticsCount})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`trop-filter-chip ${logisticsFilter === 'stays' ? 'is-active' : ''}`}
+                                            aria-pressed={logisticsFilter === 'stays'}
+                                            onClick={() => setLogisticsFilter('stays')}
+                                        >
+                                            Stays ({groupedHotels.length})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`trop-filter-chip ${logisticsFilter === 'logistics' ? 'is-active' : ''}`}
+                                            aria-pressed={logisticsFilter === 'logistics'}
+                                            onClick={() => setLogisticsFilter('logistics')}
+                                        >
+                                            Logistics ({transitCount})
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* SECTION 1: ACCOMMODATIONS (Adaptive 1-to-3 Photo Bento Cards) */}
+                            {showStays && (
+                                <div className="trop-subsec">
+                                    <div className="trop-subsec-head">
+                                        <div className="trop-subsec-title-row">
+                                            <h2 className="trop-subsec-title">Accommodations</h2>
+                                            <span className="trop-count-pill">
+                                                {groupedHotels.length} {groupedHotels.length === 1 ? 'Stay' : 'Stays'}
+                                                {totalStayNights > 0 ? ` • ${totalStayNights} ${totalStayNights === 1 ? 'Night' : 'Nights'}` : ''}
+                                            </span>
                                         </div>
                                     </div>
-                                );
-                            })}
 
-                            {flights.map((flight, i) => (
-                                <div key={`flight-${i}`} className="acc-card">
-                                    <div style={{ height: '180px', background: 'var(--stone-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottom: '1px solid var(--stone-200)' }}>
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '48px', height: '48px', color: 'var(--stone-400)' }}>
-                                            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.6L3 8l6 5-4 4-3.5-.5L1 18l5 2 2 5 1.5-1.5-.5-3.5 4-4 5 6 1.2-.7c.4-.2.7-.6.6-1.1z"/>
-                                        </svg>
+                                    <div className="trop-stays-grid">
+                                        {groupedHotels.map((hotel, i) => {
+                                            const validImages = extractHotelImageUrls(hotel);
+                                            const stayChipText = formatStayChipLabel(hotel.stays, hotel.nights);
+                                            const starsCount = hotel.starRating && hotel.starRating > 0 ? Math.min(5, Math.round(hotel.starRating)) : 0;
+                                            const hasCheckTimes = Boolean(hotel.checkIn || hotel.checkOut);
+                                            const hasFooter = Boolean(hotel.bookingRef || starsCount > 0);
+
+                                            return (
+                                                <article key={hotel.id || `hotel-${i}`} className="trop-stay-card">
+                                                    <div>
+                                                        <HotelPhotoBento
+                                                            images={validImages}
+                                                            hotelName={hotel.name}
+                                                            interactive={isHtmlEditor}
+                                                            onOpenPhoto={(idx) =>
+                                                                setLightbox({
+                                                                    images: validImages,
+                                                                    index: idx,
+                                                                    title: hotel.name,
+                                                                })
+                                                            }
+                                                        />
+
+                                                        <div className="trop-stay-body">
+                                                            <div>
+                                                                {(stayChipText || hotel.address) && (
+                                                                    <div className="trop-stay-meta-top">
+                                                                        {stayChipText && (
+                                                                            <span className="trop-chip-stay">
+                                                                                <StitchIcon name="hotel" size={15} color="#004337" />
+                                                                                <span>{stayChipText}</span>
+                                                                            </span>
+                                                                        )}
+                                                                        {hotel.address && (
+                                                                            <span className="trop-stay-address">{hotel.address}</span>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                                {hotel.name && (
+                                                                    <h3 className="trop-stay-title" style={{ marginTop: (stayChipText || hotel.address) ? '8px' : '0' }}>
+                                                                        {hotel.name}
+                                                                    </h3>
+                                                                )}
+                                                                {starsCount > 0 && (
+                                                                    <div className="trop-stay-stars" aria-label={`${starsCount} star hotel`}>
+                                                                        {'★'.repeat(starsCount)}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+
+                                                            {hasCheckTimes && (
+                                                                <div className="trop-checkin-strip">
+                                                                    {hotel.checkIn && (
+                                                                        <div>
+                                                                            <span className="trop-strip-label">Check-in</span>
+                                                                            <span className="trop-mono-val">{hotel.checkIn}</span>
+                                                                        </div>
+                                                                    )}
+                                                                    {hotel.checkOut && (
+                                                                        <div>
+                                                                            <span className="trop-strip-label">Check-out</span>
+                                                                            <span className="trop-mono-val">{hotel.checkOut}</span>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    {hasFooter && (
+                                                        <div className="trop-stay-footer">
+                                                            {hotel.bookingRef ? (
+                                                                <>
+                                                                    <div className="trop-ref-group">
+                                                                        <span className="trop-ref-label">Ref:</span>
+                                                                        <span className="trop-mono-val">{hotel.bookingRef}</span>
+                                                                    </div>
+                                                                    {(hotel as any).status && (
+                                                                        <span className="trop-confirmed-badge">
+                                                                            <StitchIcon name="check_circle" size={16} color="#004337" />
+                                                                            <span>{(hotel as any).status}</span>
+                                                                        </span>
+                                                                    )}
+                                                                </>
+                                                            ) : (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">{starsCount}-Star Stay</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </article>
+                                            );
+                                        })}
                                     </div>
-                                    <div className="acc-card-body">
-                                        <h4>{flight.airline} {flight.flightNumber}</h4>
-                                        <span className="acc-subtitle" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><PdfFlightIcon size={14} color="var(--emerald-600, #059669)" /> Flight • Day {flight.dayIndex + 1}</span>
-                                        <div className="logistics-details">
-                                            <div className="logistics-row"><span className="label">Route</span><span className="value">{flight.departureAirport} → {flight.arrivalAirport}</span></div>
-                                            <div className="logistics-row"><span className="label">Type</span><span className="value">{flight.flightType === 'connecting' ? 'Connecting' : 'Direct'}</span></div>
-                                            <div className="logistics-row"><span className="label">Departure / Arrival</span><span className="value">{flight.departure} – {flight.arrival}</span></div>
-                                            {flight.layover && <div className="logistics-row"><span className="label">Layover</span><span className="value" style={{ color: '#f59e0b' }}>{flight.layover}</span></div>}
-                                            {flight.flightType === 'connecting' && flight.connectingDepartureAirport && (
-                                                <>
-                                                    <div className="logistics-row"><span className="label">Connecting Route</span><span className="value">{flight.connectingDepartureAirport} → {flight.connectingArrivalAirport}</span></div>
-                                                    <div className="logistics-row"><span className="label">Connecting Flight</span><span className="value">{flight.connectingAirline} {flight.connectingFlightNumber}</span></div>
-                                                    <div className="logistics-row"><span className="label">Connecting Time</span><span className="value">{flight.connectingDeparture} – {flight.connectingArrival}</span></div>
-                                                    {flight.connectingPnr && <div className="logistics-row"><span className="label">Connecting PNR</span><span className="value">{flight.connectingPnr}</span></div>}
-                                                </>
+                                </div>
+                            )}
+
+                            {/* SECTION 2: TRANSIT & LOGISTICS (Photo-Free Flights, Cabs & Buses) */}
+                            {showTransit && (
+                                <div className="trop-subsec">
+                                    <div className="trop-subsec-head">
+                                        <div className="trop-subsec-title-row">
+                                            <h2 className="trop-subsec-title">Transit &amp; Logistics</h2>
+                                            {transitSummaryText && (
+                                                <span className="trop-count-pill">{transitSummaryText}</span>
                                             )}
-                                            {flight.pnr && <div className="logistics-row"><span className="label">PNR</span><span className="value">{flight.pnr}</span></div>}
                                         </div>
                                     </div>
-                                </div>
-                            ))}
 
-                            {cabs.map((cab, i) => (
-                                <div key={`cab-${i}`} className="acc-card">
-                                    <div style={{ height: '180px', background: 'var(--stone-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottom: '1px solid var(--stone-200)' }}>
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '48px', height: '48px', color: 'var(--stone-400)' }}>
-                                            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>
-                                        </svg>
-                                    </div>
-                                    <div className="acc-card-body">
-                                        {cab.vehicleType && <h4>{cab.vehicleType}</h4>}
-                                        <span className="acc-subtitle" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><PdfCabIcon size={14} color="var(--emerald-600, #059669)" /> Cab/Transfer • Day {cab.dayIndex + 1}</span>
-                                        <div className="logistics-details">
-                                            {cab.route && <div className="logistics-row"><span className="label">Route</span><span className="value">{cab.route}</span></div>}
-                                            {cab.pickupTime && <div className="logistics-row"><span className="label">Pickup</span><span className="value">{cab.pickupTime}</span></div>}
-                                            {cab.driverName && <div className="logistics-row"><span className="label">Driver</span><span className="value">{cab.driverName}</span></div>}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
+                                    <div className="trop-transit-grid">
+                                        {flights.map((flight, i) => {
+                                            const daySpan = formatDaySpan(getValidDayNumbers(flight.dayIndex, flight.dayIndices));
+                                            const titleText = [flight.airline, flight.flightNumber].filter(Boolean).join(' ');
+                                            const isConnecting = flight.flightType === 'connecting';
+                                            const hasConnectingLeg = isConnecting && Boolean(flight.connectingDepartureAirport || flight.connectingArrivalAirport);
+                                            const leg1Duration = calculateDuration(flight.departure, flight.arrival);
+                                            const leg2Duration = hasConnectingLeg
+                                                ? calculateDuration(flight.connectingDeparture, flight.connectingArrival)
+                                                : null;
+                                            const computedLayover = hasConnectingLeg
+                                                ? calculateDuration(flight.arrival, flight.connectingDeparture)
+                                                : null;
+                                            const arrivalAirportParsed = parseAirportDisplay(flight.arrivalAirport);
+                                            const layoverText = flight.layover?.trim() || (
+                                                computedLayover
+                                                    ? `${computedLayover.formatted}${arrivalAirportParsed.code ? ` at ${arrivalAirportParsed.code}` : ''}`
+                                                    : ''
+                                            );
+                                            const totalMins = hasConnectingLeg && leg1Duration && leg2Duration
+                                                ? leg1Duration.minutes + leg2Duration.minutes + (computedLayover ? computedLayover.minutes : 0)
+                                                : null;
+                                            const connectingTitle = [flight.connectingAirline, flight.connectingFlightNumber].filter(Boolean).join(' ');
+                                            const pnrCombined = [flight.pnr, flight.connectingPnr].filter(Boolean).join(' / ');
+                                            const hasFooter = Boolean(pnrCombined || flight.terminal);
 
-                            {buses.map((bus, i) => (
-                                <div key={`bus-${i}`} className="acc-card">
-                                    <div style={{ height: '180px', background: 'var(--stone-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottom: '1px solid var(--stone-200)' }}>
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '48px', height: '48px', color: 'var(--stone-400)' }}>
-                                            <path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>
-                                        </svg>
-                                    </div>
-                                    <div className="acc-card-body">
-                                        {bus.busType && <h4>{bus.busType}</h4>}
-                                        <span className="acc-subtitle" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><PdfBusIcon size={14} color="var(--emerald-600, #059669)" /> Bus • Day {bus.dayIndex + 1}</span>
-                                        <div className="logistics-details">
-                                            {bus.route && <div className="logistics-row"><span className="label">Route</span><span className="value">{bus.route}</span></div>}
-                                            {bus.departureTime && <div className="logistics-row"><span className="label">Departure</span><span className="value">{bus.departureTime}</span></div>}
-                                            {bus.pnr && <div className="logistics-row"><span className="label">PNR</span><span className="value">{bus.pnr}</span></div>}
-                                        </div>
+                                            return (
+                                                <article key={flight.id || `flight-${i}`} className="trop-transit-card tone-secondary">
+                                                    <div className="trop-transit-top">
+                                                        <div className="trop-transit-head">
+                                                            <span className="trop-chip-secondary">
+                                                                <StitchIcon
+                                                                    name={flights.length > 1 && i === flights.length - 1 ? 'flight_land' : 'flight_takeoff'}
+                                                                    size={15}
+                                                                    color="#3F5F92"
+                                                                />
+                                                                <span>Flight{daySpan ? ` • ${daySpan}` : ''}</span>
+                                                            </span>
+                                                            {flight.flightType && (
+                                                                <span className="trop-type-pill">
+                                                                    {isConnecting
+                                                                        ? (totalMins ? `Connecting • ${formatDurationMinutes(totalMins)}` : 'Connecting')
+                                                                        : 'Direct'}
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {titleText && <h3 className="trop-transit-title">{titleText}</h3>}
+
+                                                        <FlightLegRouteBox
+                                                            fromAirport={flight.departureAirport}
+                                                            toAirport={flight.arrivalAirport}
+                                                            departureTime={flight.departure}
+                                                            arrivalTime={flight.arrival}
+                                                            duration={leg1Duration?.formatted}
+                                                        />
+
+                                                        {layoverText && (
+                                                            <div className="trop-layover-pill">
+                                                                <StitchIcon name="schedule" size={13} color="#92400E" />
+                                                                <span>Layover: {layoverText}</span>
+                                                            </div>
+                                                        )}
+
+                                                        {hasConnectingLeg && (
+                                                            <div className="trop-connecting-leg">
+                                                                {(connectingTitle || flight.connectingTerminal) && (
+                                                                    <div className="trop-connecting-head">
+                                                                        <span>{connectingTitle}</span>
+                                                                        {flight.connectingTerminal && <span>Terminal {flight.connectingTerminal}</span>}
+                                                                    </div>
+                                                                )}
+                                                                <FlightLegRouteBox
+                                                                    fromAirport={flight.connectingDepartureAirport}
+                                                                    toAirport={flight.connectingArrivalAirport}
+                                                                    departureTime={flight.connectingDeparture}
+                                                                    arrivalTime={flight.connectingArrival}
+                                                                    duration={leg2Duration?.formatted}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {hasFooter && (
+                                                        <div className="trop-transit-footer">
+                                                            {pnrCombined ? (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">PNR:</span>
+                                                                    <span className="trop-mono-val">{pnrCombined}</span>
+                                                                </div>
+                                                            ) : <span />}
+                                                            {flight.terminal && (
+                                                                <span className="trop-footer-meta">Terminal {flight.terminal}</span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </article>
+                                            );
+                                        })}
+
+                                        {cabs.map((cab, i) => {
+                                            const daySpan = formatDaySpan(getValidDayNumbers(cab.dayIndex, cab.dayIndices));
+                                            const stops = splitRouteStops(cab.route, false);
+                                            const hasFooter = Boolean(cab.bookingRef || cab.driverName || cab.driverContact);
+
+                                            return (
+                                                <article key={cab.id || `cab-${i}`} className="trop-transit-card tone-tertiary">
+                                                    <div className="trop-transit-top">
+                                                        <div className="trop-transit-head">
+                                                            <span className="trop-chip-tertiary">
+                                                                <StitchIcon name="directions_car" size={15} color="#682501" />
+                                                                <span>Cab / Transfer{daySpan ? ` • ${daySpan}` : ''}</span>
+                                                            </span>
+                                                            {cab.pickupTime && (
+                                                                <span className="trop-type-pill">Pickup {cab.pickupTime}</span>
+                                                            )}
+                                                        </div>
+
+                                                        {cab.vehicleType && <h3 className="trop-transit-title">{cab.vehicleType}</h3>}
+
+                                                        {cab.route && (
+                                                            <div className="trop-cab-route-box">
+                                                                <span className="trop-strip-label">Covered Route</span>
+                                                                {stops.length >= 2 ? (
+                                                                    <div className="trop-cab-stops">
+                                                                        {stops.map((stop, sIdx) => (
+                                                                            <React.Fragment key={sIdx}>
+                                                                                <span className="trop-cab-stop">{stop}</span>
+                                                                                {sIdx < stops.length - 1 && (
+                                                                                    <span className="trop-cab-arrow">
+                                                                                        <StitchIcon name="arrow_forward" size={16} color="#682501" />
+                                                                                    </span>
+                                                                                )}
+                                                                            </React.Fragment>
+                                                                        ))}
+                                                                    </div>
+                                                                ) : (
+                                                                    <span className="trop-cab-stop">{cab.route}</span>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {hasFooter && (
+                                                        <div className="trop-transit-footer">
+                                                            {cab.bookingRef ? (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">Ref:</span>
+                                                                    <span className="trop-mono-val">{cab.bookingRef}</span>
+                                                                </div>
+                                                            ) : cab.driverName ? (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">Driver:</span>
+                                                                    <span className="trop-footer-meta" style={{ color: '#1B1C1A', fontWeight: 600 }}>{cab.driverName}</span>
+                                                                </div>
+                                                            ) : <span />}
+
+                                                            {((cab.bookingRef && cab.driverName) || cab.driverContact) && (
+                                                                <span className="trop-footer-meta">
+                                                                    {[cab.bookingRef && cab.driverName ? cab.driverName : null, cab.driverContact].filter(Boolean).join(' • ')}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </article>
+                                            );
+                                        })}
+
+                                        {buses.map((bus, i) => {
+                                            const daySpan = formatDaySpan(getValidDayNumbers(bus.dayIndex, bus.dayIndices));
+                                            const stops = splitRouteStops(bus.route, true);
+                                            const isTwoStop = stops.length === 2;
+                                            const hasFooter = Boolean(bus.reportingTime || bus.pnr);
+
+                                            return (
+                                                <article key={bus.id || `bus-${i}`} className="trop-transit-card tone-secondary">
+                                                    <div className="trop-transit-top">
+                                                        <div className="trop-transit-head">
+                                                            <span className="trop-chip-secondary">
+                                                                <StitchIcon name="directions_bus" size={15} color="#3F5F92" />
+                                                                <span>Bus / Coach{daySpan ? ` • ${daySpan}` : ''}</span>
+                                                            </span>
+                                                            {bus.departureTime && (
+                                                                <span className="trop-type-pill">Dep. {bus.departureTime}</span>
+                                                            )}
+                                                        </div>
+
+                                                        {bus.busType && <h3 className="trop-transit-title">{bus.busType}</h3>}
+
+                                                        {(bus.route || bus.departureTime) && (
+                                                            isTwoStop ? (
+                                                                <div className="trop-route-box">
+                                                                    <div className="trop-route-endpoint">
+                                                                        <span className="trop-city-title">{stops[0]}</span>
+                                                                        {bus.departureTime && <span className="trop-mono-val">{bus.departureTime}</span>}
+                                                                    </div>
+
+                                                                    <div className="trop-route-mid">
+                                                                        <div className="trop-route-line">
+                                                                            <span className="trop-route-dot" />
+                                                                            <span className="trop-route-dash" />
+                                                                            <StitchIcon name="directions_bus" size={18} color="#3F5F92" />
+                                                                            <span className="trop-route-dash" />
+                                                                            <span className="trop-route-dot" />
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="trop-route-endpoint is-end">
+                                                                        <span className="trop-city-title">{stops[1]}</span>
+                                                                        {bus.reportingTime && <span className="trop-footer-meta">Rpt {bus.reportingTime}</span>}
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <div className="trop-cab-route-box">
+                                                                    <span className="trop-strip-label">Coach Route</span>
+                                                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                                                        {bus.route && <span className="trop-cab-stop">{bus.route}</span>}
+                                                                        {bus.departureTime && <span className="trop-mono-val">{bus.departureTime}</span>}
+                                                                    </div>
+                                                                </div>
+                                                            )
+                                                        )}
+                                                    </div>
+
+                                                    {hasFooter && (
+                                                        <div className="trop-transit-footer">
+                                                            {bus.reportingTime ? (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">Reporting:</span>
+                                                                    <span className="trop-mono-val">{bus.reportingTime}</span>
+                                                                </div>
+                                                            ) : <span />}
+                                                            {bus.pnr && (
+                                                                <div className="trop-ref-group">
+                                                                    <span className="trop-ref-label">PNR:</span>
+                                                                    <span className="trop-mono-val">{bus.pnr}</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </article>
+                                            );
+                                        })}
                                     </div>
                                 </div>
-                            ))}
+                            )}
                         </div>
                     </section>
                 )}
@@ -1135,7 +2202,7 @@ export const TropicalTheme = ({
                                             })
                                         ) : (
                                             <tr>
-                                                <td>{title || (itinerary as any)?.tripTitle || (itinerary as any)?.title || 'Package'}{adultPax > 0 ? ` (for ${adultPax} Adults${childPax ? `, ${childPax} Children` : ''})` : ''}</td>
+                                                <td>{title || (itinerary as any)?.tripTitle || (itinerary as any)?.title || ''}{adultPax > 0 ? ` (for ${adultPax} ${adultPax === 1 ? 'Adult' : 'Adults'}${childPax ? `, ${childPax} ${childPax === 1 ? 'Child' : 'Children'}` : ''})` : ''}</td>
                                                 <td>1</td>
                                                 <td>{formatCurrency(costWithMarkup, currency)}</td>
                                                 <td>{formatCurrency(costWithMarkup, currency)}</td>
@@ -1165,7 +2232,7 @@ export const TropicalTheme = ({
                             {pricing?.milestones && pricing.milestones.length > 0 && (
                                 <div className="payment-section">
                                     <h2>
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+                                        <StitchIcon name="credit_card" size={20} color="var(--blue-dark)" />
                                         Payment Schedule
                                     </h2>
                                     <div className="table-wrap">
@@ -1185,13 +2252,14 @@ export const TropicalTheme = ({
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {pricing.milestones.map((m: any, i: number, arr: any[]) => {
-                                                    const amount = (calculatedFinalTotal * m.percentage) / 100;
+                                                {pricing.milestones.map((m: any, i: number) => {
+                                                    const pct = typeof m.percentage === 'number' ? m.percentage : Number(m.percentage || 0);
+                                                    const amount = typeof m.amount === 'number' ? m.amount : (calculatedFinalTotal * pct) / 100;
                                                     return (
                                                         <tr key={m.id || i}>
-                                                            <td>{m.name}</td>
-                                                            <td style={{ textAlign: "center", fontFamily: "var(--font-sans)", fontWeight: 600, color: "var(--stone-500)" }}>{m.dueDate}</td>
-                                                            <td style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--stone-500)" }}>{m.percentage}%</td>
+                                                            <td>{m.name || m.label || m.note || `Installment ${i + 1}`}</td>
+                                                            <td style={{ textAlign: "center", fontFamily: "var(--font-sans)", fontWeight: 600, color: "var(--stone-500)" }}>{m.dueDate || m.date || 'Upon Confirmation'}</td>
+                                                            <td style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--stone-500)" }}>{pct ? `${pct}%` : '—'}</td>
                                                             <td>{formatCurrency(amount, currency)}</td>
                                                         </tr>
                                                     );
@@ -1246,39 +2314,61 @@ export const TropicalTheme = ({
                             <path d="M0,0 L1200,0 L1200,80 C800,0 400,120 0,80 Z" className="shape-fill"></path>
                         </svg>
                     </div>
-                    {(agencySettings?.bankAccountNumber || agencySettings?.gstNumber || agencySettings?.upiId) && (
-                        <>
-                            <h2>Agency Account Details</h2>
-                            <div className="footer-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "24px", maxWidth: "900px", margin: "0 auto 32px auto" }}>
-                                {agencySettings?.bankAccountNumber && (
-                                    <div className="footer-card">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
-                                        <h4>Bank Details</h4>
-                                        <span className="bank-name">{agencySettings?.bankName || ''}</span>
-                                        <p>ACC: {agencySettings?.bankAccountNumber}{agencySettings?.bankIfscCode && <><br/>IFSC: {agencySettings?.bankIfscCode}</>}</p>
-                                    </div>
-                                )}
-                                {agencySettings?.gstNumber && (
-                                    <div className="footer-card">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                        <h4>GST / Tax ID Number</h4>
-                                        <span className="footer-tag">{agencySettings?.gstNumber}</span>
-                                    </div>
-                                )}
-                                {agencySettings?.upiId && (
-                                    <div className="footer-card">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                                        <h4>UPI ID</h4>
-                                        <span className="footer-tag">{agencySettings?.upiId}</span>
-                                    </div>
-                                )}
+                    {(() => {
+                        const bankDetailsObj = resolveAgencyBankDetails({
+                            agencySettings,
+                            agent,
+                            itinerary,
+                            companyName: agent.companyName,
+                        });
+                        if (!bankDetailsObj.hasBankData) return null;
+                        return (
+                            <div style={{ maxWidth: "900px", margin: "0 auto 32px auto" }}>
+                                <PdfBankPaymentCards
+                                    details={bankDetailsObj}
+                                    config={{
+                                        sectionTitle: "Agency Account Details",
+                                        sectionTitleStyle: {
+                                            textAlign: "center",
+                                            margin: "0 0 28px 0",
+                                            color: "#ffffff",
+                                        },
+                                        cardStyle: {
+                                            background: "rgba(255,255,255,0.1)",
+                                            backdropFilter: "blur(8px)",
+                                            border: "1px solid rgba(255,255,255,0.16)",
+                                            borderRadius: "16px",
+                                            padding: "20px",
+                                        },
+                                        eyebrowColor: "#a8c6e2",
+                                        labelColor: "rgba(255,255,255,0.68)",
+                                        valueColor: "#ffffff",
+                                        dividerColor: "rgba(255,255,255,0.16)",
+                                        showIcons: true,
+                                        companyName: agent.companyName,
+                                    }}
+                                />
                             </div>
-                        </>
-                    )}
+                        );
+                    })()}
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "32px", paddingTop: "24px", borderTop: "1px solid rgba(255,255,255,0.12)", flexWrap: "wrap", gap: "20px", textAlign: "left" }}>
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-                            <span style={{ fontSize: "18px", fontWeight: 800, letterSpacing: "1px", color: "#a8c6e2", fontFamily: "var(--font-sans)", textTransform: "uppercase" }}>{agent.companyName}</span>
-                            <p style={{ margin: "2px 0 0 0", fontSize: "11px", color: "rgba(255,255,255,0.6)", fontFamily: "var(--font-sans)" }}>Curated by {agent.agentName}</p>
+                        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                            {(agent.logoUrl || agent.companyName) && (
+                                <AgencyLogoPlaque
+                                    theme="tropical"
+                                    logoUrl={agent.logoUrl}
+                                    companyName={agent.companyName}
+                                    accentColor={agent.primaryColor}
+                                    maxHeight={34}
+                                    maxWidth={108}
+                                    monogramSize={32}
+                                    padding="6px 12px"
+                                />
+                            )}
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                                <span style={{ fontSize: "18px", fontWeight: 800, letterSpacing: "1px", color: "#a8c6e2", fontFamily: "var(--font-sans)", textTransform: "uppercase" }}>{agent.companyName}</span>
+                                {agent.agentName && <p style={{ margin: "2px 0 0 0", fontSize: "11px", color: "rgba(255,255,255,0.6)", fontFamily: "var(--font-sans)" }}>Curated by {agent.agentName}</p>}
+                            </div>
                         </div>
                         
                         <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "11px", color: "rgba(255,255,255,0.8)", textAlign: "right", fontFamily: "var(--font-mono)" }}>
@@ -1292,6 +2382,68 @@ export const TropicalTheme = ({
                         Generated on {new Date().toLocaleDateString()} • Designed in The Lab
                     </div>
                 </footer>
+
+                {isHtmlEditor && lightbox && lightbox.images.length > 0 && (
+                    <div
+                        className="trop-lightbox-backdrop"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={lightbox.title}
+                        onClick={() => setLightbox(null)}
+                    >
+                        <div className="trop-lightbox-dialog" onClick={(e) => e.stopPropagation()}>
+                            <div className="trop-lightbox-header">
+                                <p className="trop-lightbox-title">
+                                    {lightbox.title}
+                                    {lightbox.images.length > 1 ? ` (${lightbox.index + 1} / ${lightbox.images.length})` : ''}
+                                </p>
+                                <button
+                                    type="button"
+                                    className="trop-lightbox-close"
+                                    aria-label="Close photo preview"
+                                    onClick={() => setLightbox(null)}
+                                >
+                                    <StitchIcon name="close" size={18} color="#1B1C1A" />
+                                </button>
+                            </div>
+                            <div className="trop-lightbox-body">
+                                <img
+                                    src={lightbox.images[lightbox.index]}
+                                    alt={`${lightbox.title} view ${lightbox.index + 1}`}
+                                    crossOrigin="anonymous"
+                                />
+                                {lightbox.images.length > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="trop-lightbox-nav prev"
+                                            aria-label="Previous photo"
+                                            onClick={() =>
+                                                setLightbox((prev) =>
+                                                    prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null
+                                                )
+                                            }
+                                        >
+                                            <StitchIcon name="chevron_left" size={18} color="currentColor" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="trop-lightbox-nav next"
+                                            aria-label="Next photo"
+                                            onClick={() =>
+                                                setLightbox((prev) =>
+                                                    prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
+                                                )
+                                            }
+                                        >
+                                            <StitchIcon name="chevron_right" size={18} color="currentColor" />
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

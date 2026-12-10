@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
-import { Plane, Car, Bus, Train, Hotel, Plus, Trash2 } from 'lucide-react';
+import { Plane, Car, Bus, Train, Hotel, Plus, Trash2 } from "@/components/icons";
 
 import { StandaloneBookingDialog } from '@/components/standalone-bookings/booking-dialog';
 import type { BookingServiceType } from '@/types/standalone-bookings';

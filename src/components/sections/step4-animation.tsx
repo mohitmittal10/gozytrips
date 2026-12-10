@@ -15,7 +15,7 @@ import {
     UserPlus,
     Calendar,
     MapPin
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";

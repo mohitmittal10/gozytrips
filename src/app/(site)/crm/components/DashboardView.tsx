@@ -7,7 +7,7 @@ import {
     Plane, DollarSign, CalendarDays,
     Activity, TrendingUp as TrendingUpIcon, Clock, User, ArrowDown,
     LayoutDashboard, Target, Briefcase
-} from "lucide-react";
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { 
     Card, 
@@ -31,6 +31,10 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 import { getStatusHex } from "../utils/crm-colors";
+import {
+    getNormalizedItineraryStatusOptions,
+    normalizeItineraryStatus,
+} from "@/services/itinerary";
 
 interface MetricCardProps {
     title: string;
@@ -60,7 +64,7 @@ const MetricCard = ({ title, value, subtext, icon: Icon, iconBg = "bg-primary/10
                 ) : value}</p>
                 {subtext && <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-1 truncate font-semibold">{subtext}</p>}
             </div>
-            <div className={cn("p-2.5 rounded-xl shrink-0 border shadow-inner", iconBg)}>
+            <div className={cn("p-2.5 rounded-xl shrink-0", iconBg)}>
                 <Icon className={cn("w-5 h-5", iconColor)} />
             </div>
         </div>
@@ -122,29 +126,18 @@ export const DashboardView = (props: DashboardViewProps) => {
     const pipelineFunnel = useMemo(() => {
         const funnel: Record<string, { stage: string, count: number, color: string }> = {};
 
-        if (itineraryStatuses.length > 0) {
-            itineraryStatuses.forEach(opt => {
-                funnel[opt.value] = {
-                    stage: opt.label,
-                    count: 0,
-                    color: getStatusHex(opt.value)
-                };
-            });
-        } else {
-            ['draft', 'proposed', 'sent', 'booked', 'completed'].forEach(s => {
-                funnel[s] = { 
-                    stage: s.charAt(0).toUpperCase() + s.slice(1), 
-                    count: 0, 
-                    color: getStatusHex(s) 
-                };
-            });
-        }
+        getNormalizedItineraryStatusOptions(itineraryStatuses).forEach(opt => {
+            funnel[opt.value] = {
+                stage: opt.label,
+                count: 0,
+                color: getStatusHex(opt.value)
+            };
+        });
 
         enrichedClients.forEach(c => {
             if (!c.allTrips) return;
             c.allTrips.forEach((t: any) => {
-                let s = (t.status || '').toLowerCase();
-                if (s === 'confirmed') s = 'booked';
+                const s = normalizeItineraryStatus(t.status || '');
                 if (funnel[s]) {
                     funnel[s].count++;
                 }
@@ -401,7 +394,7 @@ export const DashboardView = (props: DashboardViewProps) => {
                         <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                             {recentActivity.slice(0, 10).map((activity) => (
                                 <div key={activity.id} className="flex items-start gap-4 p-3 rounded-xl bg-slate-50/60 dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-all border border-slate-200/60 dark:border-white/[0.06]">
-                                    <div className="p-2 rounded-xl shrink-0 border border-primary/20 bg-primary/10">
+                                    <div className="p-2 rounded-xl shrink-0 bg-primary/10">
                                         {activity.icon === 'user' ? (
                                             <User className="w-3.5 h-3.5 text-primary" />
                                         ) : (

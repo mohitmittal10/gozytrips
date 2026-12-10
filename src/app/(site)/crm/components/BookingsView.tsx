@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, FileText, Plane, Car, Bus, Hotel } from "lucide-react";
+import { Plus, FileText, Plane, Car, Bus, Hotel } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 interface Booking {
@@ -66,7 +66,7 @@ export const BookingsView = ({
                         >
                             <div className="flex items-center justify-between mb-3 relative">
                                 <div className="flex items-center gap-3">
-                                    <div className="p-2.5 bg-primary/10 border border-primary/20 rounded-xl">
+                                    <div className="p-2.5 bg-primary/10 rounded-xl">
                                         {getIcon(booking.service_type)}
                                     </div>
                                     <div>
