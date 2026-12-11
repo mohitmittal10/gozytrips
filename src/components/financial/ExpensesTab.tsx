@@ -20,6 +20,8 @@ import {
 import { cn } from "@/lib/utils";
 import { ScrollDockToolbar } from "@/components/crm/ScrollDockToolbar";
 import { StitchIcon } from "@/components/pdf/logistics-helpers";
+import { CRM_UI } from "@/app/(site)/crm/config/crm-ui";
+import { CrmEmptyState } from "@/app/(site)/crm/components/CrmPrimitives";
 import type { TripFinancial, Expense, SuggestedExpense } from "@/types/financial";
 import type { Currency } from "@/types/pricing";
 
@@ -120,7 +122,7 @@ export function ExpensesTab({
 
     return (
         <>
-            <div className="space-y-5">
+            <div className="space-y-3.5">
                 {/* Header & Search Bar */}
                 <ScrollDockToolbar dockId="crm-finance-expenses-toolbar">
                     {({ mode, inputRef, tabFocusable }) => {
@@ -130,16 +132,15 @@ export function ExpensesTab({
                         return (
                             <div
                                 className={cn(
-                                    "flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5",
-                                    !isCompact &&
-                                        "bg-white/70 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/[0.08] p-2.5 sm:p-3 rounded-2xl backdrop-blur-xl shadow-[0_6px_28px_rgba(15,23,42,0.05)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+                                    "flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2",
+                                    !isCompact && CRM_UI.toolbarCard
                                 )}
                             >
-                                <div className="group relative flex-1">
+                                <div className="group relative flex-1 min-w-[160px]">
                                     <StitchIcon
                                         name="search"
-                                        size={17}
-                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
+                                        size={15}
+                                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
                                     />
                                     <Input
                                         ref={inputRef}
@@ -148,7 +149,8 @@ export function ExpensesTab({
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         className={cn(
-                                            "pl-10 pr-9 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 h-9 sm:h-10",
+                                            CRM_UI.controlInput,
+                                            "h-8",
                                             isCompact
                                                 ? "bg-white/85 dark:bg-white/[0.06] border-slate-200/90 dark:border-white/10"
                                                 : "bg-slate-100/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10"
@@ -161,17 +163,17 @@ export function ExpensesTab({
                                             onClick={() => setSearchQuery("")}
                                             aria-label="Clear search"
                                             title="Clear search"
-                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
                                         >
-                                            <StitchIcon name="close" size={15} />
+                                            <StitchIcon name="close" size={14} />
                                         </button>
                                     )}
                                 </div>
                                 <div
                                     title="Total Tracked Expenses"
-                                    className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300 bg-slate-100/90 dark:bg-white/[0.05] px-3 h-9 sm:h-10 rounded-xl border border-slate-200/80 dark:border-white/10 shrink-0"
+                                    className="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-zinc-300 bg-slate-100/90 dark:bg-white/[0.05] px-2.5 h-8 rounded-lg border border-slate-200/80 dark:border-white/10 shrink-0 tabular-nums"
                                 >
-                                    <StitchIcon name="receipt_long" size={15} className="text-red-500 dark:text-red-400" />
+                                    <StitchIcon name="receipt_long" size={14} className="text-red-500 dark:text-red-400" />
                                     <strong className="text-red-500 dark:text-red-400 font-bold">{fm(totalExpenses)}</strong>
                                 </div>
                             </div>
@@ -180,7 +182,7 @@ export function ExpensesTab({
                 </ScrollDockToolbar>
 
                 {/* List of Trip Expense Cards */}
-                <div className="space-y-4">
+                <div className="space-y-3">
                     {filteredFinancials.map((fin) => {
                         const totalExp = fin.expenses.reduce((s, e) => s + e.amount, 0);
                         const netProfit = fin.clientPrice - totalExp;
@@ -189,20 +191,20 @@ export function ExpensesTab({
                         return (
                             <div
                                 key={fin.tripId || fin.itineraryId}
-                                className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] hover:border-primary/40 dark:hover:border-white/[0.15] transition-all rounded-2xl p-5 space-y-4 shadow-xl"
+                                className={cn(CRM_UI.surfaceCard, "hover:border-primary/40 transition-all p-3.5 space-y-2.5")}
                             >
                                 {/* Header */}
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] pb-3">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-wide">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 dark:border-white/[0.06] pb-2.5 min-w-0">
+                                    <div className="space-y-0.5 min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                            <span className="text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate max-w-[200px]">
                                                 {fin.clientName}
                                             </span>
-                                            <span className="text-xs text-slate-600 dark:text-gray-400">· {fin.tripTitle}</span>
+                                            <span className="text-[11px] text-slate-600 dark:text-gray-400 truncate max-w-[220px]">· {fin.tripTitle}</span>
                                             <Badge
                                                 variant="outline"
                                                 className={cn(
-                                                    "text-[10px] uppercase font-semibold tracking-wider px-2 py-0.5",
+                                                    "text-[9px] uppercase font-semibold tracking-wider px-1.5 py-0 leading-4",
                                                     fin.status === "booked" || fin.status === "confirmed"
                                                         ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
                                                         : "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20"
@@ -211,26 +213,26 @@ export function ExpensesTab({
                                                 {fin.status}
                                             </Badge>
                                         </div>
-                                        <p className="text-xs text-slate-500 dark:text-gray-500">
+                                        <p className="text-[11px] text-slate-500 dark:text-gray-500 truncate">
                                             Destination: <span className="text-slate-700 dark:text-gray-300 font-medium">{fin.destination}</span>
                                             {fin.startDate && (
-                                                <span className="ml-2">({new Date(fin.startDate).toLocaleDateString()})</span>
+                                                <span className="ml-1.5 tabular-nums">({new Date(fin.startDate).toLocaleDateString()})</span>
                                             )}
                                         </p>
                                     </div>
 
                                     {/* Financial Summary Strip */}
-                                    <div className="flex items-center gap-4 text-xs text-right">
+                                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 text-[11px] sm:text-right shrink-0 tabular-nums">
                                         <div>
-                                            <p className="text-[10px] text-slate-500 uppercase font-semibold">Client Price</p>
+                                            <p className="text-[9px] text-slate-500 uppercase font-semibold">Client Price</p>
                                             <p className="font-bold text-slate-900 dark:text-white">{fm(fin.clientPrice, fin.currency)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-[10px] text-slate-500 uppercase font-semibold">Vendor Costs</p>
+                                            <p className="text-[9px] text-slate-500 uppercase font-semibold">Vendor Costs</p>
                                             <p className="font-bold text-red-500 dark:text-red-400">-{fm(totalExp, fin.currency)}</p>
                                         </div>
-                                        <div className="border-l border-slate-200 dark:border-white/10 pl-4">
-                                            <p className="text-[10px] text-slate-500 uppercase font-semibold">Net Margin</p>
+                                        <div className="border-l border-slate-200 dark:border-white/10 pl-3">
+                                            <p className="text-[9px] text-slate-500 uppercase font-semibold">Net Margin</p>
                                             <p className={cn("font-bold", margin >= 20 ? "text-emerald-600 dark:text-emerald-400" : margin > 0 ? "text-amber-600 dark:text-amber-400" : "text-red-500 dark:text-red-400")}>
                                                 {margin.toFixed(0)}% ({fm(netProfit, fin.currency)})
                                             </p>
@@ -240,46 +242,47 @@ export function ExpensesTab({
 
                                 {/* Vendor & Custom Expenses List */}
                                 {fin.expenses.length > 0 ? (
-                                    <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-slate-600 dark:text-gray-400 uppercase tracking-wider">
-                                            Vendor & Trip Expenses ({fin.expenses.length})
+                                    <div className="space-y-1.5">
+                                        <p className="text-[10px] font-semibold text-slate-600 dark:text-gray-400 uppercase tracking-wider">
+                                            Vendor &amp; Trip Expenses ({fin.expenses.length})
                                         </p>
-                                        <div className="grid grid-cols-1 gap-1.5">
+                                        <div className="grid grid-cols-1 gap-1">
                                             {fin.expenses.map((e) => (
                                                 <div
                                                     key={e.id}
-                                                    className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.05] rounded-xl text-xs hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors"
+                                                    className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-50/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.05] rounded-lg text-[11px] hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors min-w-0"
                                                 >
-                                                    <div className="flex items-center gap-2.5 flex-wrap">
-                                                        <Badge variant="secondary" className="bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/10 text-[10px] capitalize font-medium flex items-center gap-1">
+                                                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                                        <Badge variant="secondary" className="bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/10 text-[9px] px-1.5 py-0 capitalize font-medium flex items-center gap-1 leading-4">
                                                             {getCategoryIcon(e.category)}
                                                             <span>{e.category}</span>
                                                         </Badge>
-                                                        <span className="text-slate-800 dark:text-zinc-200 font-semibold">{e.vendor}</span>
+                                                        <span className="text-slate-800 dark:text-zinc-200 font-semibold truncate max-w-[160px]">{e.vendor}</span>
                                                         {e.description && (
-                                                            <span className="text-slate-600 dark:text-gray-400">· {e.description}</span>
+                                                            <span className="text-slate-600 dark:text-gray-400 truncate max-w-[200px]">· {e.description}</span>
                                                         )}
                                                         {e.isAuto ? (
-                                                            <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20 text-[9px] font-semibold">
+                                                            <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20 text-[9px] px-1.5 py-0 font-semibold leading-4">
                                                                 Auto-synced
                                                             </Badge>
                                                         ) : (
-                                                            <Badge variant="outline" className="bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20 text-[9px] font-semibold">
+                                                            <Badge variant="outline" className="bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20 text-[9px] px-1.5 py-0 font-semibold leading-4">
                                                                 Custom
                                                             </Badge>
                                                         )}
                                                     </div>
-                                                    <div className="flex items-center gap-3 shrink-0">
-                                                        <span className="text-red-500 dark:text-red-400 font-bold">
+                                                    <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                                                        <span className="text-red-500 dark:text-red-400 font-bold tabular-nums">
                                                             -{fm(e.amount, fin.currency)}
                                                         </span>
-                                                        <span className="text-slate-500 dark:text-gray-500 text-[11px]">
+                                                        <span className="text-slate-500 dark:text-gray-500 text-[10px] tabular-nums whitespace-nowrap">
                                                             {new Date(e.date).toLocaleDateString()}
                                                         </span>
                                                         {!e.isAuto && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => deleteExpense(fin.itineraryId, e.id)}
-                                                                className="text-slate-500 hover:text-red-500 p-1 transition-colors cursor-pointer"
+                                                                className="text-slate-500 hover:text-red-500 p-0.5 transition-colors cursor-pointer"
                                                                 title="Delete Expense"
                                                             >
                                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -291,7 +294,7 @@ export function ExpensesTab({
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="text-xs text-slate-500 dark:text-gray-500 italic py-1">
+                                    <div className="text-[11px] text-slate-500 dark:text-gray-500 italic py-0.5">
                                         No expenses recorded yet. Click &quot;Add Custom Expense&quot; below to add one manually.
                                     </div>
                                 )}
@@ -301,10 +304,10 @@ export function ExpensesTab({
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="h-8 text-xs border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white w-full cursor-pointer rounded-xl font-semibold"
+                                        className="h-7 text-[11px] border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-white/10 w-full cursor-pointer rounded-lg font-semibold"
                                         onClick={() => handleOpen(fin)}
                                     >
-                                        <Plus className="w-3.5 h-3.5 mr-1.5" />
+                                        <Plus className="w-3 h-3 mr-1" />
                                         <span>Add Custom Expense</span>
                                     </Button>
                                 </div>
@@ -313,20 +316,22 @@ export function ExpensesTab({
                     })}
 
                     {filteredFinancials.length === 0 && (
-                        <div className="text-center py-16 bg-white/60 dark:bg-white/[0.01] border border-slate-200 dark:border-white/5 rounded-2xl space-y-2">
-                            <p className="text-sm text-slate-600 dark:text-gray-400 font-medium">No trips matched your search filter.</p>
-                            <p className="text-xs text-slate-500 dark:text-gray-600">Try searching a different client or itinerary name.</p>
-                        </div>
+                        <CrmEmptyState
+                            icon={<TrendingUp className="w-8 h-8" />}
+                            title="No trips matched your search filter."
+                            description="Try searching a different client or itinerary name."
+                            compact
+                        />
                     )}
                 </div>
             </div>
 
             {/* Smart Add Expense Dialog */}
             <Dialog open={showAddExpense} onOpenChange={setShowAddExpense}>
-                <DialogContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white sm:max-w-[440px] shadow-2xl rounded-2xl">
+                <DialogContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white sm:max-w-[420px] shadow-2xl rounded-xl p-4">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">Add Custom Expense</DialogTitle>
-                        <DialogDescription className="text-slate-600 dark:text-gray-400 text-xs">
+                        <DialogTitle className="text-sm font-bold text-slate-900 dark:text-white">Add Custom Expense</DialogTitle>
+                        <DialogDescription className="text-slate-600 dark:text-gray-400 text-[11px]">
                             {selectedTripFin
                                 ? `${selectedTripFin.clientName} · ${selectedTripFin.tripTitle}`
                                 : "Add an additional expense for this trip"}
@@ -334,24 +339,24 @@ export function ExpensesTab({
                     </DialogHeader>
 
                     {selectedTripFin && (
-                        <div className="space-y-4 py-2">
-                            <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-3 py-1">
+                            <div className="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">
+                                    <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">
                                         Amount ({cs(selectedTripFin.currency)})
                                     </Label>
                                     <Input
                                         type="number"
                                         value={expAmt}
                                         onChange={(e) => setExpAmt(e.target.value)}
-                                        className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-9 text-sm focus-visible:ring-primary/50 rounded-xl"
+                                        className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-8 text-xs focus-visible:ring-primary/50 rounded-lg"
                                         placeholder="0.00"
                                     />
                                 </div>
                                 <div>
-                                    <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">Category</Label>
+                                    <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">Category</Label>
                                     <Select value={expCat} onValueChange={setExpCat}>
-                                        <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-9 text-xs rounded-xl">
+                                        <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-8 text-xs rounded-lg">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
@@ -366,32 +371,32 @@ export function ExpensesTab({
                             </div>
 
                             <div>
-                                <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">Vendor / Supplier Name</Label>
+                                <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">Vendor / Supplier Name</Label>
                                 <Input
                                     value={expVendor}
                                     onChange={(e) => setExpVendor(e.target.value)}
-                                    className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-9 text-xs rounded-xl"
+                                    className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-8 text-xs rounded-lg"
                                     placeholder="e.g. Tour Guide, Local Driver, Activity Vendor"
                                 />
                             </div>
 
                             <div>
-                                <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">Description / Details</Label>
+                                <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">Description / Details</Label>
                                 <Input
                                     value={expDesc}
                                     onChange={(e) => setExpDesc(e.target.value)}
-                                    className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-9 text-xs rounded-xl"
+                                    className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-8 text-xs rounded-lg"
                                     placeholder="e.g. Full day guide allowance, Extra permits, Tips"
                                 />
                             </div>
 
                             <div>
-                                <Label className="text-xs text-slate-700 dark:text-gray-300 font-semibold mb-1.5 block">Expense Date</Label>
+                                <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">Expense Date</Label>
                                 <GlassDatePicker
                                     value={expDate}
                                     onChange={setExpDate}
                                     placeholder="Select expense date"
-                                    className="w-full bg-white/60 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 h-9 px-3 text-xs rounded-xl"
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 h-8 px-2.5 text-xs rounded-lg"
                                 />
                             </div>
                         </div>
@@ -400,16 +405,16 @@ export function ExpensesTab({
                     <DialogFooter className="gap-2">
                         <Button
                             variant="outline"
-                            className="border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 text-xs h-9 rounded-xl cursor-pointer"
+                            className="border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 text-xs h-8 rounded-lg cursor-pointer"
                             onClick={() => setShowAddExpense(false)}
                         >
                             Cancel
                         </Button>
                         <Button
-                            className="aurora-gradient text-slate-900 dark:text-white text-xs h-9 font-bold rounded-xl border-none shadow-md hover:brightness-110 cursor-pointer"
+                            className="aurora-gradient text-slate-900 dark:text-white text-xs h-8 font-bold rounded-lg border-none shadow-md hover:brightness-110 cursor-pointer"
                             onClick={handleSubmit}
                         >
-                            <Check className="w-3.5 h-3.5 mr-1" />
+                            <Check className="w-3 h-3 mr-1" />
                             Add Custom Expense
                         </Button>
                     </DialogFooter>

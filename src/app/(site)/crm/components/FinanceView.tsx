@@ -58,7 +58,7 @@ export const FinanceView = ({
     };
 
     return (
-        <div className="mt-4">
+        <div>
             <FinancialTracker
                 enrichedClients={enrichedClients}
                 userEmail={userEmail}

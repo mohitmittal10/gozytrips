@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { getAvatarColor } from "@/lib/utils";
 import { getTripCost } from "../utils/metrics-utils";
+import { CRM_UI } from "../config/crm-ui";
 import { History, UserPlus, Plane, Activity, Clock, Eye } from "@/components/icons";
 
 import type { SavedItinerary } from "@/components/trip-card";
@@ -166,11 +167,11 @@ export function CrmModals() {
             />
 
             <Dialog open={showModal} onOpenChange={setShowModal}>
-                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white shadow-2xl">
+                <DialogContent className="max-w-4xl max-h-[82vh] overflow-y-auto bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white shadow-2xl p-4 sm:p-5 rounded-xl">
                     <DialogHeader>
-                        <DialogTitle>{selectedTripForModal?.title}</DialogTitle>
-                        <DialogDescription className="text-slate-600 dark:text-zinc-400">{selectedTripForModal?.description}</DialogDescription>
-                        <div className="flex items-center gap-4 mt-4">
+                        <DialogTitle className="text-sm font-bold">{selectedTripForModal?.title}</DialogTitle>
+                        <DialogDescription className="text-xs text-slate-600 dark:text-zinc-400">{selectedTripForModal?.description}</DialogDescription>
+                        <div className="flex flex-wrap items-center gap-2 mt-2.5">
                             <Select 
                                 value={selectedTheme} 
                                 onValueChange={async (value) => {
@@ -182,15 +183,15 @@ export function CrmModals() {
                                     }
                                 }}
                             >
-                                <SelectTrigger className="w-[180px] bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white rounded-xl">
+                                <SelectTrigger className="w-[170px] h-8 text-xs bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white rounded-lg">
                                     <SelectValue placeholder="Select PDF Format" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
-                                    {pdfThemeOptions.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}
+                                    {pdfThemeOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            <Button onClick={handleDownloadPdf} disabled={!selectedTripForModal} className="w-fit aurora-gradient text-slate-900 dark:text-white border-none rounded-xl font-bold hover:brightness-110">
-                                <Eye className="mr-2 h-4 w-4" /> Preview & Export
+                            <Button onClick={handleDownloadPdf} disabled={!selectedTripForModal} className={CRM_UI.primaryCtaBtn}>
+                                <Eye className="w-3.5 h-3.5" /> Preview & Export
                             </Button>
                         </div>
                     </DialogHeader>
@@ -252,16 +253,16 @@ export function CrmModals() {
             />
 
             <Sheet open={isActivitySheetOpen} onOpenChange={setIsActivitySheetOpen}>
-                <SheetContent className="w-[400px] sm:w-[540px] bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-300 dark:border-white/10 text-slate-900 dark:text-white p-0 flex flex-col shadow-2xl">
-                    <SheetHeader className="p-6 border-b border-slate-200 dark:border-zinc-800">
-                        <SheetTitle className="text-xl flex items-center gap-2"><History className="w-5 h-5 text-slate-900 dark:text-white" />Activity Center</SheetTitle>
-                        <SheetDescription className="text-slate-600 dark:text-zinc-400">A complete history of all your CRM events.</SheetDescription>
-                        <div className="flex gap-2 mt-4 overflow-x-auto pb-2 scrollbar-none">
+                <SheetContent className="w-full sm:w-[480px] sm:max-w-[480px] bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-300 dark:border-white/10 text-slate-900 dark:text-white p-0 flex flex-col shadow-2xl">
+                    <SheetHeader className="p-4 border-b border-slate-200 dark:border-zinc-800 space-y-1">
+                        <SheetTitle className="text-base font-bold flex items-center gap-1.5"><History className="w-4 h-4 text-slate-900 dark:text-white" />Activity Center</SheetTitle>
+                        <SheetDescription className="text-xs text-slate-600 dark:text-zinc-400">A complete history of all your CRM events.</SheetDescription>
+                        <div className="flex gap-1.5 mt-2.5 overflow-x-auto pb-1 scrollbar-none">
                             {['all', 'client_added', 'trip_created', 'status_changed'].map(filter => (
                                 <button
                                     key={filter}
                                     onClick={() => context.filters.setActivityFilter(filter)}
-                                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${context.filters.activityFilter === filter ? 'bg-primary/10 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 border border-primary/20 dark:border-zinc-700 font-semibold' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400 border border-slate-300 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-zinc-200'}`}
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${context.filters.activityFilter === filter ? 'bg-primary/10 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 border border-primary/20 dark:border-zinc-700 font-semibold' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400 border border-slate-300 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-zinc-200'}`}
                                 >
                                     {filter === 'all' && 'All Activity'}
                                     {filter === 'client_added' && 'New Clients'}
@@ -271,20 +272,20 @@ export function CrmModals() {
                             ))}
                         </div>
                     </SheetHeader>
-                    <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                    <div className="flex-1 overflow-y-auto p-3.5 space-y-1.5">
                         {data.data.recentActivity.filter(a => context.filters.activityFilter === 'all' || a.type === context.filters.activityFilter).length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-3">
-                                <History className="w-8 h-8 opacity-50" /><p>No activity found for this filter.</p>
+                            <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-2 text-xs">
+                                <History className="w-6 h-6 opacity-50" /><p>No activity found for this filter.</p>
                             </div>
                         ) : (
                             data.data.recentActivity.filter(a => context.filters.activityFilter === 'all' || a.type === context.filters.activityFilter).map((event) => (
-                                <div key={event.id} className="flex items-start gap-3 p-3 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
-                                    <div className={`p-2 rounded-lg shrink-0 ${event.icon === 'user' ? 'bg-purple-500/10' : event.icon === 'plane' ? 'bg-blue-500/10' : 'bg-green-500/10'}`}>
-                                        {event.icon === 'user' ? <UserPlus className="w-4 h-4 text-purple-600 dark:text-purple-400" /> : event.icon === 'plane' ? <Plane className="w-4 h-4 text-blue-600 dark:text-blue-400" /> : <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
+                                <div key={event.id} className="flex items-start gap-2.5 p-2.5 rounded-lg bg-white/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
+                                    <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${event.icon === 'user' ? 'bg-purple-500/10' : event.icon === 'plane' ? 'bg-blue-500/10' : 'bg-green-500/10'}`}>
+                                        {event.icon === 'user' ? <UserPlus className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> : event.icon === 'plane' ? <Plane className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> : <Activity className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
                                     </div>
-                                    <div className="min-w-0 flex-1 pt-0.5">
-                                        <p className="text-sm text-slate-900 dark:text-zinc-100 font-semibold leading-snug">{event.label}</p>
-                                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 flex items-center gap-1.5"><Clock className="w-3 h-3 text-slate-400 dark:text-zinc-400" />{event.time.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} at {event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-xs text-slate-900 dark:text-zinc-100 font-semibold leading-snug">{event.label}</p>
+                                        <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1"><Clock className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400" />{event.time.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} at {event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                                     </div>
                                 </div>
                             ))

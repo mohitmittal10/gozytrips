@@ -29,6 +29,7 @@ import { getCurrencySymbol, formatMoney } from "@/lib/utils/currency";
 import { DEFAULT_CURRENCY } from "@/types/pricing";
 import { EnrichedClient } from "../utils/metrics-utils";
 import { useAuth } from "@/contexts/auth-context";
+import { CRM_UI } from "../config/crm-ui";
 
 const ClientUpdateSuggestions = dynamic(
   () => import("@/components/client-update-suggestions"),
@@ -111,16 +112,16 @@ const NoteLogCard = ({ log }: { log: NoteLog }) => {
       )}
     >
       {/* Header row */}
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex items-center gap-2.5 px-3 py-2">
         <div className={cn(
-          "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
+          "w-6 h-6 rounded-md flex items-center justify-center shrink-0",
           isEmail ? "bg-purple-500/15 text-purple-400" : "bg-zinc-500/10 text-slate-600 dark:text-zinc-400"
         )}>
-          {isEmail ? <Mail className="w-3.5 h-3.5" /> : <StickyNote className="w-3.5 h-3.5" />}
+          {isEmail ? <Mail className="w-3 h-3" /> : <StickyNote className="w-3 h-3" />}
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+          <p className="text-[11px] font-semibold text-slate-900 dark:text-white truncate">
             {isEmail ? log.subject : log.title}
           </p>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -133,7 +134,7 @@ const NoteLogCard = ({ log }: { log: NoteLog }) => {
             {(log.date || log.time) && (
               <>
                 <span className="w-0.5 h-0.5 rounded-full bg-gray-700 shrink-0" />
-                <span className="text-[10px] text-gray-600 flex items-center gap-1">
+                <span className="text-[10px] text-gray-500 flex items-center gap-1">
                   <Clock className="w-2.5 h-2.5 shrink-0" />
                   {fmtDate(log.date)}
                   {log.time && <span className="text-zinc-500">· {log.time}</span>}
@@ -145,7 +146,7 @@ const NoteLogCard = ({ log }: { log: NoteLog }) => {
 
         <div className={cn(
           "shrink-0 transition-colors",
-          isExpanded ? "text-gray-300" : "text-gray-600"
+          isExpanded ? "text-gray-300" : "text-gray-500"
         )}>
           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </div>
@@ -154,13 +155,13 @@ const NoteLogCard = ({ log }: { log: NoteLog }) => {
       {/* Expanded body */}
       {isExpanded && (
         <div className={cn(
-          "px-4 pb-4 border-t space-y-2",
+          "px-3 pb-3 border-t space-y-1.5",
           isEmail ? "border-purple-500/10" : "border-slate-200 dark:border-white/5"
         )}>
           {isEmail && log.subject && (
-            <div className="pt-3 pb-2 border-b border-white/[0.04]">
-              <p className="text-[10px] text-gray-600 uppercase tracking-wider font-semibold mb-0.5">Subject</p>
-              <p className="text-xs text-slate-800 dark:text-zinc-200 font-medium">{log.subject}</p>
+            <div className="pt-2 pb-1.5 border-b border-white/[0.04]">
+              <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-0.5">Subject</p>
+              <p className="text-[11px] text-slate-800 dark:text-zinc-200 font-medium">{log.subject}</p>
             </div>
           )}
           <p className="text-[11px] text-slate-600 dark:text-gray-300 leading-relaxed whitespace-pre-wrap font-light pt-1">
@@ -171,8 +172,8 @@ const NoteLogCard = ({ log }: { log: NoteLog }) => {
 
       {/* Preview line when collapsed */}
       {!isExpanded && (
-        <div className="px-4 pb-3 -mt-1">
-          <p className="text-[11px] text-slate-400 dark:text-gray-600 truncate">{log.body}</p>
+        <div className="px-3 pb-2 -mt-0.5">
+          <p className="text-[10px] text-slate-400 dark:text-gray-500 truncate">{log.body}</p>
         </div>
       )}
     </div>
@@ -194,18 +195,18 @@ const SectionHeading = ({
   iconColor?: string;
   badge?: string | number;
 }) => (
-  <div className="flex items-center justify-between mb-4">
-    <div className="flex items-center gap-2.5">
-      <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-white/5", iconColor)}>
+  <div className="flex items-center justify-between gap-2 mb-2.5">
+    <div className="flex items-center gap-2 min-w-0">
+      <div className={cn("w-6 h-6 rounded-md flex items-center justify-center bg-slate-100 dark:bg-white/5 shrink-0", iconColor)}>
         <Icon className="w-3.5 h-3.5" />
       </div>
-      <div>
-        <p className="text-sm font-semibold text-slate-900 dark:text-white">{label}</p>
-        {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{label}</p>
+        {sub && <p className="text-[10px] text-gray-500 truncate">{sub}</p>}
       </div>
     </div>
     {badge !== undefined && (
-      <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 text-gray-500 font-normal">
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-slate-300 dark:border-white/10 text-gray-500 font-normal shrink-0">
         {badge}
       </Badge>
     )}
@@ -275,40 +276,40 @@ export const ClientProfileSheet = ({
       <SheetContent className="bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-300 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-2xl lg:max-w-3xl overflow-y-auto p-0 shadow-2xl">
 
         {/* ── Sticky Header ── */}
-        <div className="sticky top-0 z-10 bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 px-6 pt-6 pb-4">
+        <div className="sticky top-0 z-10 bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 px-4 py-3">
           <SheetHeader>
             <SheetTitle className="sr-only">Client Profile</SheetTitle>
             <SheetDescription className="sr-only">Client details and trip history</SheetDescription>
           </SheetHeader>
           {selectedClient && (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className={cn(
-                  "w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold shrink-0",
+                  "w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold shrink-0",
                   CRM_AVATAR_CLASS
                 )}>
                   {selectedClient.name.charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{selectedClient.name}</h2>
-                  <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">{selectedClient.name}</h2>
+                  <p className="text-[10px] text-slate-600 dark:text-zinc-400">
                     Client since {new Date(selectedClient.created_at).getFullYear()}
                     {selectedClient.allTrips?.length ? ` · ${selectedClient.allTrips.length} trip${selectedClient.allTrips.length > 1 ? "s" : ""}` : ""}
                   </p>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-1.5 shrink-0">
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 rounded-xl"
+                  className="h-7 px-2.5 text-[11px] text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 rounded-lg cursor-pointer"
                   onClick={() => { setEditingClient(selectedClient); setIsEditDialogOpen(true); }}
                 >
                   Edit Info
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs aurora-gradient text-slate-900 dark:text-white border-none rounded-xl font-bold hover:brightness-110"
+                  className="h-7 px-2.5 text-[11px] aurora-gradient text-slate-900 dark:text-white border-none rounded-lg font-bold hover:brightness-110 cursor-pointer"
                   onClick={() => window.open(`/the-lab?clientId=${selectedClient.id}`, "_blank")}
                 >
                   + New Itinerary
@@ -319,21 +320,21 @@ export const ClientProfileSheet = ({
         </div>
 
         {selectedClient && (
-          <div className="px-6 py-5 space-y-5">
+          <div className="px-4 py-3.5 space-y-3">
 
             {/* ── Contact Details ── */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {[
                 { icon: AtSign, label: "Email", value: selectedClient.email },
                 { icon: Phone, label: "Phone", value: selectedClient.phone },
               ].map(({ icon: Icon, label, value }) => (
-                <div key={label} className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl p-3.5 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0">
+                <div key={label} className={cn(CRM_UI.surfaceCard, "p-2.5 flex items-center gap-2.5")}>
+                  <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0">
                     <Icon className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">{label}</p>
-                    <p className="text-xs text-slate-900 dark:text-white font-medium truncate mt-0.5">{value || "—"}</p>
+                    <p className="text-xs text-slate-900 dark:text-white font-medium truncate">{value || "—"}</p>
                   </div>
                 </div>
               ))}
@@ -341,11 +342,11 @@ export const ClientProfileSheet = ({
 
             {/* Tags */}
             {selectedClient.tags && selectedClient.tags.length > 0 && (
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <Tag className="w-3 h-3 text-slate-600 dark:text-zinc-400 shrink-0" />
                 {selectedClient.tags.map((tag: string, idx: number) => (
                   <Badge key={idx} variant="secondary"
-                    className="bg-primary/20 text-slate-900 dark:text-white border border-primary/40 font-bold px-2 py-0.5 text-[11px] rounded-full">
+                    className="bg-primary/20 text-slate-900 dark:text-white border border-primary/40 font-bold px-2 py-0 text-[10px] rounded-full">
                     {tag}
                   </Badge>
                 ))}
@@ -357,8 +358,8 @@ export const ClientProfileSheet = ({
               const logs = parseClientNotes(selectedClient.notes);
               if (logs.length === 0) return null;
               return (
-                <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden shadow-xl">
-                  <div className="px-5 pt-5 pb-3">
+                <div className={cn(CRM_UI.surfaceCard, "overflow-hidden")}>
+                  <div className="p-3.5">
                     <SectionHeading
                       icon={Mail}
                       label="Communication History"
@@ -366,7 +367,7 @@ export const ClientProfileSheet = ({
                       iconColor="text-primary"
                       badge={`${logs.length} record${logs.length > 1 ? "s" : ""}`}
                     />
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       {logs.map((log) => (
                         <NoteLogCard key={log.id} log={log} />
                       ))}
@@ -378,8 +379,8 @@ export const ClientProfileSheet = ({
 
             {/* ── Status Audit Trail ── */}
             {selectedClient.latestTripId && (statusHistory[selectedClient.latestTripId]?.length ?? 0) > 0 && (
-              <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden shadow-xl">
-                <div className="px-5 pt-5 pb-4">
+              <div className={cn(CRM_UI.surfaceCard, "overflow-hidden")}>
+                <div className="p-3.5">
                   <SectionHeading
                     icon={TrendingUp}
                     label="Trip Progress"
@@ -388,23 +389,23 @@ export const ClientProfileSheet = ({
                   />
                   <div className="space-y-0 relative">
                     {/* vertical line */}
-                    <div className="absolute left-[11px] top-3 bottom-3 w-px bg-slate-200 dark:bg-white/10" />
+                    <div className="absolute left-[10px] top-2.5 bottom-2.5 w-px bg-slate-200 dark:bg-white/10" />
                     {statusHistory[selectedClient.latestTripId!]?.map((entry, idx) => {
                       const cfg = statusConfig[entry.status?.toLowerCase()] || statusConfig.draft;
                       return (
-                        <div key={idx} className="flex items-start gap-4 relative py-2.5">
+                        <div key={idx} className="flex items-start gap-3 relative py-1.5">
                           <div className={cn("w-5 h-5 rounded-full border-2 border-[#EFECE5] dark:border-[#0c0c0e] flex items-center justify-center shrink-0 z-10 mt-0.5", cfg.bg)}>
                             <div className={cn("w-2 h-2 rounded-full", cfg.dot)} />
                           </div>
-                          <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
-                            <div>
-                              <p className="text-xs text-slate-900 dark:text-white">
+                          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[11px] text-slate-900 dark:text-white truncate">
                                 Moved to{" "}
                                 <span className={cn("font-bold", cfg.color)}>
                                   {getStatusLabel(entry.status, itineraryStatuses)}
                                 </span>
                               </p>
-                              <p className="text-[10px] text-slate-600 dark:text-zinc-400 mt-0.5">by {entry.by}</p>
+                              <p className="text-[10px] text-slate-600 dark:text-zinc-400 truncate">by {entry.by}</p>
                             </div>
                             <span className="text-[10px] text-slate-600 dark:text-zinc-400 shrink-0">
                               {new Date(entry.timestamp).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })}
@@ -419,8 +420,8 @@ export const ClientProfileSheet = ({
             )}
 
             {/* ── Trip History ── */}
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden shadow-xl">
-              <div className="px-5 pt-5 pb-2">
+            <div className={cn(CRM_UI.surfaceCard, "overflow-hidden")}>
+              <div className="px-3.5 pt-3.5 pb-1.5">
                 <SectionHeading
                   icon={Plane}
                   label="Trip History"
@@ -431,7 +432,7 @@ export const ClientProfileSheet = ({
               </div>
 
               {selectedClient.allTrips && selectedClient.allTrips.length > 0 ? (
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-slate-200/70 dark:divide-white/5">
                   {selectedClient.allTrips.map((trip) => {
                     const tripCost = getTripCost(trip);
                     const start = new Date(trip.start_date);
@@ -454,14 +455,14 @@ export const ClientProfileSheet = ({
                     const cfg = statusConfig[statusKey] || statusConfig.draft;
 
                     return (
-                      <div key={trip.id} className="px-5 py-4 hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors group">
-                        <div className="flex items-start gap-3">
+                      <div key={trip.id} className="px-3.5 py-2.5 hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors group">
+                        <div className="flex items-start gap-2.5">
                           {/* Destination + status */}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{destLabel}</p>
+                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{destLabel}</p>
                               </div>
                               {/* Status pill inline */}
                               <Select
@@ -477,7 +478,7 @@ export const ClientProfileSheet = ({
                                 </SelectTrigger>
                                 <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
                                   {getNormalizedItineraryStatusOptions(itineraryStatuses).map(opt => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                    <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
@@ -485,8 +486,8 @@ export const ClientProfileSheet = ({
 
                             {/* Route */}
                             {trip.starting_location && (
-                              <div className="flex items-center gap-1.5 mt-1">
-                                <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-medium">
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-medium truncate">
                                   {trip.starting_location}
                                   {trip.ending_location && trip.ending_location !== trip.starting_location && (
                                     <span className="inline-flex items-center gap-1">
@@ -499,7 +500,7 @@ export const ClientProfileSheet = ({
                             )}
 
                             {/* Meta chips */}
-                            <div className="flex items-center gap-3 mt-2">
+                            <div className="flex flex-wrap items-center gap-2.5 mt-1.5">
                               <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-zinc-400">
                                 <CalendarDays className="w-3 h-3 shrink-0 text-slate-600 dark:text-zinc-400" />
                                 <span>{start.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}</span>
@@ -507,7 +508,7 @@ export const ClientProfileSheet = ({
                                 <span className="text-slate-600 dark:text-zinc-400">{diffDays}D/{diffDays - 1}N</span>
                               </div>
                               {tripCost > 0 && (
-                                <div className="flex items-center gap-1 text-[11px] text-slate-900 dark:text-white font-bold">
+                                <div className="flex items-center gap-1 text-[11px] text-slate-900 dark:text-white font-bold tabular-nums">
                                   <DollarSign className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                   {formatMoney(tripCost, (agencySettings?.default_currency as any) || DEFAULT_CURRENCY)}
                                 </div>
@@ -529,7 +530,7 @@ export const ClientProfileSheet = ({
                           <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity shrink-0">
                             <Button
                               variant="ghost" size="icon"
-                              className="h-7 w-7 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 rounded-lg"
+                              className="h-7 w-7 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 rounded-lg cursor-pointer"
                               onClick={() => { setSelectedTripForModal(trip); setShowModal(true); }}
                               title="View itinerary"
                             >
@@ -537,7 +538,7 @@ export const ClientProfileSheet = ({
                             </Button>
                             <Button
                               variant="ghost" size="icon"
-                              className="h-7 w-7 text-slate-600 dark:text-zinc-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg"
+                              className="h-7 w-7 text-slate-600 dark:text-zinc-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg cursor-pointer"
                               onClick={() => handleDeleteTrip(trip.id)}
                               disabled={deleting === trip.id}
                               title="Delete"
@@ -551,14 +552,14 @@ export const ClientProfileSheet = ({
                   })}
                 </div>
               ) : (
-                <div className="px-5 pb-5">
-                  <div className="text-center py-10 border border-dashed border-slate-300 dark:border-white/10 rounded-xl">
-                    <Plane className="w-7 h-7 text-slate-600 dark:text-zinc-400 mx-auto mb-2 opacity-50" />
-                    <p className="text-slate-600 dark:text-zinc-400 text-sm">No trips yet</p>
+                <div className="px-3.5 pb-3.5">
+                  <div className="text-center py-8 border border-dashed border-slate-300 dark:border-white/10 rounded-xl">
+                    <Plane className="w-6 h-6 text-slate-600 dark:text-zinc-400 mx-auto mb-1.5 opacity-50" />
+                    <p className="text-slate-600 dark:text-zinc-400 text-xs">No trips yet</p>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-primary text-xs hover:bg-primary/10 mt-2 font-semibold"
+                      className="text-primary text-[11px] h-7 hover:bg-primary/10 mt-1.5 font-semibold cursor-pointer"
                       onClick={() => window.open(`/the-lab?clientId=${selectedClient.id}`, "_blank")}
                     >
                       Create first itinerary

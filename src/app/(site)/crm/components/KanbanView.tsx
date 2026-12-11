@@ -36,7 +36,7 @@ export const KanbanView = ({
     return (
         <div className="crm-kanban-grid">
             {columns.map(col => (
-                <div key={col.key} className={`bg-white/[0.03] backdrop-blur-xl border ${col.borderColor} rounded-2xl p-4 min-h-[300px] shadow-xl`}
+                <div key={col.key} className={`crm-kanban-col bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border ${col.borderColor} rounded-xl p-2.5 shadow-sm dark:shadow-lg flex flex-col gap-2`}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => {
                         e.preventDefault();
@@ -51,16 +51,16 @@ export const KanbanView = ({
                         }
                     }}
                 >
-                    <div className="flex items-center justify-between mb-3 text-slate-900 dark:text-white">
-                        <div className="flex items-center gap-2">
-                            <span className={`inline-block w-2 h-2 rounded-full ${col.dotClass}`} />
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{col.label}</h3>
+                    <div className="flex items-center justify-between gap-2 px-0.5 text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${col.dotClass}`} />
+                            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">{col.label}</h3>
                         </div>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${col.bgColor} text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 font-bold`}>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${col.bgColor} text-slate-900 dark:text-white font-bold tabular-nums shrink-0`}>
                             {kanbanColumns[col.key]?.length || 0}
                         </span>
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                         {kanbanColumns[col.key]?.map(client => (
                             <div
                                 key={client.id}
@@ -71,23 +71,23 @@ export const KanbanView = ({
                                         tripId: client.latestTripId 
                                     }));
                                 }}
-                                className="p-3.5 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-300 dark:border-white/10 hover:border-primary/40 transition-all cursor-grab active:cursor-grabbing group shadow-md"
+                                className="p-2.5 bg-slate-100/80 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10 hover:border-primary/40 transition-all cursor-grab active:cursor-grabbing group shadow-xs min-w-0"
                                 onClick={() => setSelectedClient(client)}
                             >
-                                <div className="flex items-center gap-2 mb-1.5">
-                                    <GripVertical className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                    <div className={cn("inline-flex w-6 h-6 rounded-full items-center justify-center text-[10px] font-bold shrink-0", CRM_AVATAR_CLASS)}>
+                                <div className="flex items-center gap-1.5 mb-1 min-w-0">
+                                    <GripVertical className="w-3 h-3 text-slate-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                    <div className={cn("inline-flex w-5 h-5 rounded-full items-center justify-center text-[9px] font-bold shrink-0", CRM_AVATAR_CLASS)}>
                                         {client.name.charAt(0).toUpperCase()}
                                     </div>
-                                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{client.name}</p>
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{client.name}</p>
                                 </div>
-                                <div className="ml-[22px] space-y-1">
-                                    <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-medium truncate">{client.latestDestination}</p>
+                                <div className="ml-[18px]">
+                                    <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium truncate">{client.latestDestination}</p>
                                 </div>
                             </div>
                         ))}
                         {(!kanbanColumns[col.key] || kanbanColumns[col.key].length === 0) && (
-                            <div className="flex items-center justify-center h-20 border-2 border-dashed border-slate-300 dark:border-white/10 rounded-xl">
+                            <div className="flex items-center justify-center h-16 border border-dashed border-slate-300 dark:border-white/10 rounded-lg">
                                 <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium">Drop here</p>
                             </div>
                         )}

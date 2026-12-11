@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { CRM_PAGINATION_CONFIG } from "../config/crm-ui";
 
 export interface FilterPreset {
     name: string;
@@ -37,7 +38,7 @@ export function useCrmFilters() {
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
     
     const [currentPage, setCurrentPage] = useState(1);
-    const PAGE_SIZE = 15;
+    const PAGE_SIZE = CRM_PAGINATION_CONFIG.defaultPageSize;
     
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     

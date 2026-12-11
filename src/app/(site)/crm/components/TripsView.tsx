@@ -39,6 +39,8 @@ import { DEFAULT_CURRENCY } from "@/types/pricing";
 import { useAuth } from "@/contexts/auth-context";
 import { getStatusBadgeClasses, getStatusLabel, getStatusStyle, CRM_AVATAR_CLASS } from "../utils/crm-colors";
 import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
+import { CRM_PAGINATION_CONFIG, CRM_UI } from "../config/crm-ui";
+import { CrmPagination } from "./CrmPrimitives";
 import type { EnrichedClient } from "../utils/metrics-utils";
 import type { FlatTrip } from "./TripDetailSheet";
 
@@ -142,37 +144,25 @@ function SkeletonRows() {
     return (
         <>
             {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-white/5">
-                    <td className="p-4 w-10">
-                        <div className="h-4 w-4 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
+                <tr key={i} className="border-b border-slate-200/60 dark:border-white/5">
+                    <td className={`${CRM_UI.tableCell} w-9`}>
+                        <div className="h-3.5 w-3.5 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
                     </td>
-                    <td className="p-4">
-                        <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-white/10 animate-pulse" />
+                    <td className={CRM_UI.tableCell}>
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-white/10 animate-pulse" />
                             <div>
-                                <div className="h-4 w-32 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                                <div className="h-3 w-40 bg-slate-100 dark:bg-white/5 rounded animate-pulse mt-1.5" />
+                                <div className="h-3.5 w-28 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
+                                <div className="h-2.5 w-32 bg-slate-100 dark:bg-white/5 rounded animate-pulse mt-1" />
                             </div>
                         </div>
                     </td>
-                    <td className="p-4">
-                        <div className="h-4 w-24 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                    </td>
-                    <td className="p-4">
-                        <div className="h-4 w-20 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                    </td>
-                    <td className="p-4">
-                        <div className="h-4 w-20 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                    </td>
-                    <td className="p-4">
-                        <div className="h-6 w-20 bg-slate-200 dark:bg-white/10 rounded-full animate-pulse" />
-                    </td>
-                    <td className="p-4">
-                        <div className="h-4 w-16 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                    </td>
-                    <td className="p-4">
-                        <div className="h-4 w-4 bg-slate-200 dark:bg-white/10 rounded animate-pulse ml-auto" />
-                    </td>
+                    <td className={CRM_UI.tableCell}><div className="h-3.5 w-20 bg-slate-200 dark:bg-white/10 rounded animate-pulse" /></td>
+                    <td className={CRM_UI.tableCell}><div className="h-3.5 w-20 bg-slate-200 dark:bg-white/10 rounded animate-pulse" /></td>
+                    <td className={CRM_UI.tableCell}><div className="h-3.5 w-20 bg-slate-200 dark:bg-white/10 rounded animate-pulse" /></td>
+                    <td className={CRM_UI.tableCell}><div className="h-5 w-16 bg-slate-200 dark:bg-white/10 rounded-full animate-pulse" /></td>
+                    <td className={CRM_UI.tableCell}><div className="h-3.5 w-14 bg-slate-200 dark:bg-white/10 rounded animate-pulse" /></td>
+                    <td className={CRM_UI.tableCell}><div className="h-3.5 w-3.5 bg-slate-200 dark:bg-white/10 rounded animate-pulse ml-auto" /></td>
                 </tr>
             ))}
         </>
@@ -233,7 +223,7 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
         return items;
     }, [trips, sortConfig]);
 
-    const ITEMS_PER_PAGE = 10;
+    const ITEMS_PER_PAGE = CRM_PAGINATION_CONFIG.defaultPageSize;
     const totalPages = Math.ceil(sortedTrips.length / ITEMS_PER_PAGE) || 1;
     const paginatedTrips = useMemo(() => {
         return sortedTrips.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
@@ -289,14 +279,14 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
     };
 
     return (
-        <div className="mt-4 space-y-4">
+        <div className="space-y-3">
             {/* Bulk Actions Bar */}
             {selectedIds.size > 0 && (
-                <div className="flex items-center gap-3 p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl animate-in fade-in slide-in-from-top-2 shadow-sm">
-                    <span className="text-sm text-purple-700 dark:text-purple-300 font-semibold">{selectedIds.size} selected</span>
-                    <div className="h-4 w-px bg-purple-500/30" />
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-purple-500/10 border border-purple-500/20 rounded-xl animate-in fade-in slide-in-from-top-2 shadow-sm">
+                    <span className="text-xs text-purple-700 dark:text-purple-300 font-semibold">{selectedIds.size} selected</span>
+                    <div className="h-3.5 w-px bg-purple-500/30" />
                     <Select onValueChange={(val) => handleBulkStatusChange(val)}>
-                        <SelectTrigger className="h-8 w-[140px] bg-white dark:bg-white/5 border-purple-500/30 dark:border-white/10 text-slate-900 dark:text-white text-xs font-medium">
+                        <SelectTrigger className="h-7 w-[135px] bg-white dark:bg-white/5 border-purple-500/30 dark:border-white/10 text-slate-900 dark:text-white text-xs font-medium rounded-lg">
                             <SelectValue placeholder="Set Status..." />
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-[#0c0c0e] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
@@ -305,26 +295,28 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="sm" className="h-8 border-purple-500/30 dark:border-white/10 bg-purple-500/10 dark:bg-white/5 text-purple-900 dark:text-purple-200 hover:bg-purple-500/20 dark:hover:bg-white/10 text-xs font-medium" onClick={handleExportCSV}>
-                        <Download className="w-3.5 h-3.5 mr-1.5" /> Export
+                    <Button variant="outline" size="sm" className="h-7 px-2.5 border-purple-500/30 dark:border-white/10 bg-purple-500/10 dark:bg-white/5 text-purple-900 dark:text-purple-200 hover:bg-purple-500/20 text-xs font-medium rounded-lg" onClick={handleExportCSV}>
+                        <Download className="w-3 h-3 mr-1" /> Export
                     </Button>
-                    <Button variant="ghost" size="sm" className="h-8 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white text-xs font-medium ml-auto" onClick={() => setSelectedIds(new Set())}>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white text-xs font-medium ml-auto rounded-lg" onClick={() => setSelectedIds(new Set())}>
                         Clear
                     </Button>
                 </div>
             )}
 
             {/* Table Toolbar */}
-            <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-600 dark:text-gray-400 font-medium">{sortedTrips.length} trip{sortedTrips.length !== 1 ? 's' : ''}</p>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" className="h-8 border-slate-300/80 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-800 dark:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white text-xs font-medium" onClick={handleExportCSV}>
-                        <Download className="w-3.5 h-3.5 mr-1.5" /> Export CSV
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-medium tabular-nums">
+                    {sortedTrips.length} trip{sortedTrips.length !== 1 ? 's' : ''}
+                </p>
+                <div className="flex items-center gap-1.5">
+                    <Button variant="outline" size="sm" className="h-7 px-2.5 border-slate-300/80 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-800 dark:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-white/10 text-[11px] font-medium rounded-lg" onClick={handleExportCSV}>
+                        <Download className="w-3 h-3 mr-1" /> Export CSV
                     </Button>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm" className="h-8 border-slate-300/80 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-800 dark:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white text-xs font-medium">
-                                <Columns3 className="w-3.5 h-3.5 mr-1.5" /> Columns
+                            <Button variant="outline" size="sm" className="h-7 px-2.5 border-slate-300/80 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-800 dark:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-white/10 text-[11px] font-medium rounded-lg">
+                                <Columns3 className="w-3 h-3 mr-1" /> Columns
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="bg-white dark:bg-[#0c0c0e] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
@@ -341,58 +333,58 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
             </div>
 
             {/* Table */}
-            <div className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-300/60 dark:border-white/[0.08] shadow-xl rounded-2xl overflow-hidden">
+            <div className={CRM_UI.tableCard}>
                 <div className="crm-table-wrapper">
-                    <table className="w-full text-left border-collapse min-w-[640px]">
+                    <table className="crm-trips-table w-full text-left border-collapse min-w-[600px]">
                         <thead>
-                            <tr className="border-b border-slate-300 dark:border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-semibold bg-white/[0.02]">
-                                <th className="p-4 w-10">
+                            <tr className={CRM_UI.tableHeadRow}>
+                                <th className={`${CRM_UI.tableHeadCell} w-9`}>
                                     <Checkbox
                                         checked={paginatedTrips.length > 0 && selectedIds.size === paginatedTrips.length}
                                         onCheckedChange={toggleSelectAll}
-                                        className="border-slate-300 dark:border-white/20 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
+                                        className="h-3.5 w-3.5 border-slate-300 dark:border-white/20 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
                                     />
                                 </th>
-                                <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('title')}>
+                                <th className={`${CRM_UI.tableHeadCell} cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('title')}>
                                     <span className="inline-flex items-center">Trip Info <SortIcon col="title" /></span>
                                 </th>
                                 {visibleColumns.destination && (
-                                    <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('destinations')}>
+                                    <th className={`${CRM_UI.tableHeadCell} crm-trip-destination cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('destinations')}>
                                         <span className="inline-flex items-center">Destination <SortIcon col="destinations" /></span>
                                     </th>
                                 )}
                                 {visibleColumns.dates && (
-                                    <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('dates')}>
+                                    <th className={`${CRM_UI.tableHeadCell} crm-trip-dates cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('dates')}>
                                         <span className="inline-flex items-center">Dates <SortIcon col="dates" /></span>
                                     </th>
                                 )}
                                 {visibleColumns.client && (
-                                    <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('clientName')}>
+                                    <th className={`${CRM_UI.tableHeadCell} crm-trip-client cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('clientName')}>
                                         <span className="inline-flex items-center">Client <SortIcon col="clientName" /></span>
                                     </th>
                                 )}
                                 {visibleColumns.status && (
-                                    <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('status')}>
+                                    <th className={`${CRM_UI.tableHeadCell} crm-trip-status cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('status')}>
                                         <span className="inline-flex items-center">Status <SortIcon col="status" /></span>
                                     </th>
                                 )}
                                 {visibleColumns.cost && (
-                                    <th className="p-4 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors" onClick={() => handleSort('tripCost')}>
+                                    <th className={`${CRM_UI.tableHeadCell} crm-trip-cost cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('tripCost')}>
                                         <span className="inline-flex items-center">Cost <SortIcon col="tripCost" /></span>
                                     </th>
                                 )}
-                                <th className="p-4"></th>
+                                <th className={`${CRM_UI.tableHeadCell} w-8`}></th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/5">
+                        <tbody className="divide-y divide-slate-200/70 dark:divide-white/5">
                             {loading ? (
                                 <SkeletonRows />
                             ) : paginatedTrips.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="p-8 text-center text-gray-500 bg-slate-100 dark:bg-white/5">
-                                        <div className="flex flex-col items-center justify-center py-6">
-                                            <Plane className="w-12 h-12 text-gray-600 mb-3 opacity-40" />
-                                            <p>No trips found matching your criteria.</p>
+                                    <td colSpan={8} className="p-6 text-center text-gray-500 bg-slate-50/70 dark:bg-white/[0.02]">
+                                        <div className="flex flex-col items-center justify-center py-4 gap-1.5">
+                                            <Plane className="w-8 h-8 text-gray-500 opacity-50" />
+                                            <p className="text-xs font-medium">No trips found matching your criteria.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -400,50 +392,53 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                                 paginatedTrips.map((trip) => (
                                     <tr 
                                         key={trip.id} 
-                                        className={cn(
-                                            "border-b border-white/5 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer group",
-                                            selectedIds.has(trip.id) && "bg-slate-100 dark:bg-white/5"
-                                        )}
+                                        className={cn(CRM_UI.tableRow, selectedIds.has(trip.id) && "bg-slate-100 dark:bg-white/5")}
                                         onClick={() => onTripClick(trip)}
                                     >
-                                        <td className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                                        <td className={`${CRM_UI.tableCell} w-9`} onClick={(e) => e.stopPropagation()}>
                                             <Checkbox
                                                 checked={selectedIds.has(trip.id)}
                                                 onCheckedChange={() => toggleSelectOne(trip.id)}
-                                                className="border-slate-300 dark:border-white/20 data-[state=checked]:bg-zinc-700 data-[state=checked]:text-slate-900 dark:text-white data-[state=checked]:border-zinc-600"
+                                                className="h-3.5 w-3.5 border-slate-300 dark:border-white/20 data-[state=checked]:bg-zinc-700 data-[state=checked]:text-slate-900 dark:text-white data-[state=checked]:border-zinc-600"
                                             />
                                         </td>
-                                        <td className="p-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className={cn("inline-flex w-8 h-8 rounded-full items-center justify-center text-xs shrink-0", CRM_AVATAR_CLASS)}>
-                                                    <Plane className="w-4 h-4 text-slate-800 dark:text-zinc-200" />
+                                        <td className={`${CRM_UI.tableCell} crm-trip-info`}>
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className={cn("inline-flex w-7 h-7 rounded-full items-center justify-center shrink-0", CRM_AVATAR_CLASS)}>
+                                                    <Plane className="w-3.5 h-3.5 text-slate-800 dark:text-zinc-200" />
                                                 </div>
-                                                <div>
-                                                    <p className="font-medium text-slate-900 dark:text-white text-sm group-hover:text-slate-900 dark:hover:text-white transition-colors">
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-slate-900 dark:text-white text-xs truncate max-w-[180px] sm:max-w-[220px]">
                                                         {trip.title}
                                                     </p>
-                                                    <p className="text-xs text-gray-500">{trip.destinations || 'No destination'}</p>
+                                                    <p className="text-[11px] text-gray-500 truncate max-w-[180px] sm:max-w-[220px]">
+                                                        {trip.destinations || 'No destination'}
+                                                    </p>
+                                                    <p className="crm-mobile-trip-date text-[10px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                                                        {formatShortDate(trip.start_date)}
+                                                        {trip.end_date && ` - ${formatShortDate(trip.end_date)}`}
+                                                    </p>
                                                 </div>
                                             </div>
                                         </td>
                                         {visibleColumns.destination && (
-                                            <td className="p-4 text-slate-600 dark:text-gray-300">
-                                                <div className="flex items-center gap-2 group/dest">
-                                                    <Compass className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 group-hover/dest:text-slate-900 dark:hover:text-white transition-colors shrink-0" />
-                                                    <span className="truncate max-w-[180px] text-xs font-medium text-slate-800 dark:text-zinc-200 group-hover/dest:text-slate-900 dark:hover:text-white transition-colors">
+                                            <td className={`${CRM_UI.tableCell} crm-trip-destination text-slate-600 dark:text-gray-300`}>
+                                                <div className="flex items-center gap-1.5 group/dest min-w-0">
+                                                    <Compass className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                                    <span className="truncate max-w-[140px] text-[11px] font-medium text-slate-800 dark:text-zinc-200">
                                                         {trip.destinations || "—"}
                                                     </span>
                                                 </div>
                                             </td>
                                         )}
                                         {visibleColumns.dates && (
-                                            <td className="p-4 text-xs text-gray-500">
-                                                <div className="flex items-center gap-1.5">
-                                                    <CalendarDays className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                                            <td className={`${CRM_UI.tableCell} crm-trip-dates text-[11px] text-gray-500 whitespace-nowrap tabular-nums`}>
+                                                <div className="flex items-center gap-1">
+                                                    <CalendarDays className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
                                                     <span>{formatShortDate(trip.start_date)}</span>
                                                     {trip.end_date && (
                                                         <>
-                                                            <ArrowRight className="w-3 h-3 text-slate-500 dark:text-zinc-500" />
+                                                            <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-500 shrink-0" />
                                                             <span>{formatShortDate(trip.end_date)}</span>
                                                         </>
                                                     )}
@@ -451,21 +446,21 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                                             </td>
                                         )}
                                         {visibleColumns.client && (
-                                            <td className="p-4 text-xs text-slate-600 dark:text-gray-300">
-                                                <div className="flex items-center gap-1.5">
-                                                    <User className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                                                    <span className="font-medium text-slate-800 dark:text-zinc-200">
+                                            <td className={`${CRM_UI.tableCell} crm-trip-client text-[11px] text-slate-600 dark:text-gray-300`}>
+                                                <div className="flex items-center gap-1 min-w-0">
+                                                    <User className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                                    <span className="font-medium text-slate-800 dark:text-zinc-200 truncate max-w-[130px]">
                                                         {trip.clientName || "—"}
                                                     </span>
                                                 </div>
                                             </td>
                                         )}
                                         {visibleColumns.status && (
-                                            <td className="p-4">
+                                            <td className={`${CRM_UI.tableCell} crm-trip-status whitespace-nowrap`}>
                                                 <Badge
                                                     variant="outline"
                                                     className={cn(
-                                                        "text-[10px] font-semibold px-2 py-0.5",
+                                                        CRM_UI.compactBadge,
                                                         statusClasses(trip.status)
                                                     )}
                                                 >
@@ -474,14 +469,14 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                                             </td>
                                         )}
                                         {visibleColumns.cost && (
-                                            <td className="p-4 text-xs font-bold text-slate-900 dark:text-white">
+                                            <td className={`${CRM_UI.tableCell} crm-trip-cost font-bold text-slate-900 dark:text-white whitespace-nowrap tabular-nums`}>
                                                 {trip.tripCost > 0
                                                     ? formatMoney(trip.tripCost, trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY)
                                                     : "—"}
                                             </td>
                                         )}
-                                        <td className="p-4">
-                                            <ArrowRight className="w-4 h-4 text-gray-600 group-hover:text-slate-900 dark:hover:text-white transition-colors ml-auto" />
+                                        <td className={`${CRM_UI.tableCell} w-8 text-right`}>
+                                            <ArrowRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-slate-900 dark:group-hover:text-white transition-colors ml-auto" />
                                         </td>
                                     </tr>
                                 ))
@@ -490,57 +485,12 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
                     </table>
                 </div>
 
-                {/* Pagination */}
-                {totalPages > 1 && (
-                    <div className="flex items-center justify-between p-4 border-t border-slate-300 dark:border-white/10">
-                        <p className="text-xs text-gray-500">
-                            Page {currentPage} of {totalPages} ({sortedTrips.length} total)
-                        </p>
-                        <div className="flex items-center gap-1">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                                disabled={currentPage === 1}
-                                onClick={() => setCurrentPage(p => p - 1)}
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </Button>
-                            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                                let page: number;
-                                if (totalPages <= 5) {
-                                    page = i + 1;
-                                } else if (currentPage <= 3) {
-                                    page = i + 1;
-                                } else if (currentPage >= totalPages - 2) {
-                                    page = totalPages - 4 + i;
-                                } else {
-                                    page = currentPage - 2 + i;
-                                }
-                                return (
-                                    <Button
-                                        key={page}
-                                        variant="ghost"
-                                        size="icon"
-                                        className={cn("h-8 w-8 text-xs", page === currentPage ? "bg-purple-500/20 text-purple-400" : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white")}
-                                        onClick={() => setCurrentPage(page)}
-                                    >
-                                        {page}
-                                    </Button>
-                                );
-                            })}
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                                disabled={currentPage === totalPages}
-                                onClick={() => setCurrentPage(p => p + 1)}
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </Button>
-                        </div>
-                    </div>
-                )}
+                <CrmPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={sortedTrips.length}
+                    onPageChange={setCurrentPage}
+                />
             </div>
         </div>
     );
@@ -583,7 +533,7 @@ const TripsKanbanView = ({
                 <div
                     key={col.key}
                     className={cn(
-                        "bg-white/60 dark:bg-white/[0.02] border rounded-xl p-4 min-h-[300px] flex flex-col gap-3",
+                        "crm-kanban-col bg-white/65 dark:bg-white/[0.02] border rounded-xl p-2.5 flex flex-col gap-2",
                         col.borderColor
                     )}
                     onDragOver={(e) => e.preventDefault()}
@@ -594,65 +544,62 @@ const TripsKanbanView = ({
                     }}
                 >
                     {/* Column Header */}
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <span className={cn("w-2 h-2 rounded-full", col.dotColor)} />
-                            <h3 className="text-sm font-semibold text-slate-800 dark:text-gray-300">{col.label}</h3>
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <span className={cn("w-2 h-2 rounded-full shrink-0", col.dotColor)} />
+                            <h3 className="text-xs font-bold text-slate-800 dark:text-zinc-200 truncate">{col.label}</h3>
                         </div>
-                        <span className="text-xs bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-500 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 px-1.5 py-0.5 rounded-full tabular-nums shrink-0">
                             {col.trips.length}
                         </span>
                     </div>
 
                     {/* Trip Cards */}
-                    <div className="flex flex-col gap-2">
-                        {col.trips.map((trip) => {
-                            const currencySymbol = getCurrencySymbol(
-                                trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY
-                            );
-                            return (
-                                <div
-                                    key={trip.id}
-                                    draggable
-                                    onDragStart={(e) => e.dataTransfer.setData("text/plain", trip.id)}
-                                    onClick={() => onTripClick(trip)}
-                                    className="p-3 bg-white/80 dark:bg-white/[0.04] border border-slate-200 dark:border-white/5 rounded-lg hover:border-slate-300 dark:hover:border-white/20 hover:bg-slate-100 dark:hover:bg-white/[0.07] transition-all cursor-pointer group shadow-sm dark:shadow-none"
-                                    role="button"
-                                    tabIndex={0}
-                                    onKeyDown={(e) => e.key === "Enter" && onTripClick(trip)}
-                                >
-                                    <div className="flex items-start gap-1.5 mb-1.5">
-                                        <GripVertical className="w-3 h-3 text-slate-600 dark:text-slate-400 dark:text-zinc-500 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                                        <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-slate-700 dark:group-hover:text-zinc-200 transition-colors">
-                                            {trip.title}
-                                        </p>
+                    <div className="flex flex-col gap-1.5">
+                        {col.trips.map((trip) => (
+                            <div
+                                key={trip.id}
+                                draggable
+                                onDragStart={(e) => e.dataTransfer.setData("text/plain", trip.id)}
+                                onClick={() => onTripClick(trip)}
+                                className="p-2.5 bg-white/85 dark:bg-white/[0.04] border border-slate-200 dark:border-white/5 rounded-lg hover:border-slate-300 dark:hover:border-white/20 hover:bg-slate-100 dark:hover:bg-white/[0.07] transition-all cursor-pointer group shadow-xs dark:shadow-none min-w-0"
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => e.key === "Enter" && onTripClick(trip)}
+                            >
+                                <div className="flex items-start gap-1 mb-1 min-w-0">
+                                    <GripVertical className="w-3 h-3 text-slate-500 dark:text-zinc-500 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1 leading-snug">
+                                        {trip.title}
+                                    </p>
+                                </div>
+                                {trip.destinations && (
+                                    <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-gray-400 mb-0.5 min-w-0">
+                                        <Compass className="w-2.5 h-2.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                        <span className="truncate">{trip.destinations}</span>
                                     </div>
-                                    {trip.destinations && (
-                                        <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-gray-400 mb-1">
-                                            <Compass className="w-3 h-3 text-slate-600 dark:text-slate-400 dark:text-zinc-400 shrink-0" />
-                                            <span className="truncate">{trip.destinations}</span>
-                                        </div>
-                                    )}
-                                    {trip.clientName && (
-                                        <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-gray-400">
-                                            <Users className="w-3 h-3 shrink-0" />
-                                            <span className="truncate">{trip.clientName}</span>
-                                        </div>
-                                    )}
-                                        <p className="text-[10px] text-slate-700 dark:text-zinc-200 font-semibold mt-1.5">
-                                            {formatMoney(trip.tripCost, trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY)}
-                                        </p>
+                                )}
+                                {trip.clientName && (
+                                    <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-gray-400 min-w-0">
+                                        <Users className="w-2.5 h-2.5 shrink-0" />
+                                        <span className="truncate">{trip.clientName}</span>
+                                    </div>
+                                )}
+                                <div className="flex items-center justify-between gap-2 mt-1.5 pt-1 border-t border-slate-200/60 dark:border-white/[0.05]">
+                                    <span className="text-[10px] text-slate-800 dark:text-zinc-200 font-bold tabular-nums">
+                                        {formatMoney(trip.tripCost, trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY)}
+                                    </span>
                                     {trip.start_date && (
-                                        <p className="text-[10px] text-slate-500 dark:text-gray-500 mt-0.5">
+                                        <span className="text-[10px] text-slate-500 dark:text-gray-500 tabular-nums shrink-0">
                                             {formatShortDate(trip.start_date)}
-                                        </p>
+                                        </span>
                                     )}
                                 </div>
-                            );
-                        })}
+                            </div>
+                        ))}
                         {col.trips.length === 0 && (
-                            <div className="flex items-center justify-center h-20 border-2 border-dashed border-slate-200 dark:border-white/5 rounded-lg">
-                                <p className="text-[10px] text-slate-600 dark:text-slate-400 dark:text-zinc-500">Drop here</p>
+                            <div className="flex items-center justify-center h-16 border border-dashed border-slate-200 dark:border-white/10 rounded-lg">
+                                <p className="text-[10px] text-slate-500 dark:text-zinc-500">Drop here</p>
                             </div>
                         )}
                     </div>

@@ -59,6 +59,18 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
     DropdownMenuLabel: ({ children }: any) => React.createElement("div", null, children),
 }));
 
+vi.mock("@/hooks/use-toast", () => ({
+    useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/components/ui/sheet", () => ({
+    Sheet: ({ open, children }: any) => (open ? React.createElement("div", null, children) : null),
+    SheetContent: ({ children, className }: any) => React.createElement("div", { className }, children),
+    SheetHeader: ({ children }: any) => React.createElement("div", null, children),
+    SheetTitle: ({ children }: any) => React.createElement("div", null, children),
+    SheetDescription: ({ children }: any) => React.createElement("div", null, children),
+}));
+
 vi.mock("@/components/ui/popover", () => ({
     Popover: ({ children }: any) => React.createElement("div", null, children),
     PopoverTrigger: ({ children }: any) => React.createElement("div", null, children),
@@ -71,8 +83,20 @@ import {
     ScrollDockToolbar,
 } from "@/components/crm/ScrollDockToolbar";
 import { ArchiveView } from "@/app/(site)/crm/components/ArchiveView";
+import { BookingDetailSheet } from "@/app/(site)/crm/components/BookingDetailSheet";
+import { CrmDesktopSidebar } from "@/app/(site)/crm/components/CrmDesktopSidebar";
+import { CrmEmptyState, CrmKpiCard, CrmPagination } from "@/app/(site)/crm/components/CrmPrimitives";
 import { CrmSearchFilterBar } from "@/app/(site)/crm/components/CrmSearchFilterBar";
 import { EditItineraryView } from "@/app/(site)/crm/components/EditItineraryView";
+import {
+    CRM_FINANCE_TABS,
+    CRM_PAGINATION_CONFIG,
+    CRM_TABS,
+    CRM_UI,
+    DEFAULT_PAYMENT_MILESTONES,
+    getCrmTabConfig,
+} from "@/app/(site)/crm/config/crm-ui";
+import { TrendingUp, FileText } from "@/components/icons";
 import { PaymentsTab } from "@/components/financial/PaymentsTab";
 import { ExpensesTab } from "@/components/financial/ExpensesTab";
 import { InvoicesTab } from "@/components/financial/InvoicesTab";
@@ -442,5 +466,127 @@ describe("CRM ScrollDockToolbar & Hide/Expand filter controls", () => {
         expect(lucideImporters).toEqual([]);
         expect(dateInputs).toEqual([]);
         expect(ligatureSpans).toEqual([]);
+    });
+
+    it("centralizes CRM config tokens, shared compact primitives, and responsive density variables", () => {
+        expect(CRM_TABS.length).toBeGreaterThanOrEqual(8);
+        expect(new Set(CRM_TABS.map((t) => t.id)).size).toBe(CRM_TABS.length);
+        expect(CRM_FINANCE_TABS.map((t) => t.key)).toEqual([
+            "payments",
+            "expenses",
+            "invoices",
+            "reports",
+        ]);
+        expect(CRM_PAGINATION_CONFIG.defaultPageSize).toBe(15);
+        expect(DEFAULT_PAYMENT_MILESTONES).toHaveLength(2);
+        expect(CRM_UI.controlHeight).toBe("h-8");
+        expect(getCrmTabConfig("itineraries").label).toBe("Itineraries");
+        expect(getCrmTabConfig("unknown-tab").id).toBe("dashboard");
+
+        const kpiHtml = renderToStaticMarkup(
+            <CrmKpiCard
+                title="Active Pipeline"
+                value="₹1,20,000"
+                subtext="3 active quotes"
+                icon={TrendingUp}
+                badge="+12%"
+            />
+        );
+        expect(kpiHtml).toContain("Active Pipeline");
+        expect(kpiHtml).toContain("₹1,20,000");
+        expect(kpiHtml).toContain("+12%");
+        expect(kpiHtml).toContain("p-3");
+
+        const emptyHtml = renderToStaticMarkup(
+            <CrmEmptyState
+                icon={<FileText className="w-8 h-8" />}
+                title="No bookings found"
+                description="Create a booking to track it here."
+            />
+        );
+        expect(emptyHtml).toContain("No bookings found");
+        expect(emptyHtml).not.toContain(">payments<");
+
+        expect(
+            renderToStaticMarkup(
+                <CrmPagination
+                    currentPage={1}
+                    totalPages={1}
+                    totalItems={8}
+                    onPageChange={() => {}}
+                />
+            )
+        ).toBe("");
+
+        const paginationHtml = renderToStaticMarkup(
+            <CrmPagination
+                currentPage={2}
+                totalPages={4}
+                totalItems={52}
+                itemLabel="clients"
+                onPageChange={() => {}}
+            />
+        );
+        expect(paginationHtml).toContain("52");
+        expect(paginationHtml).toContain("clients");
+
+        const bookingSheetHtml = renderToStaticMarkup(
+            <BookingDetailSheet
+                booking={{
+                    id: "b-1",
+                    title: "Bali Flight",
+                    service_type: "flight",
+                    status: "confirmed",
+                    net_cost: 45000,
+                    markup_percentage: 10,
+                    currency: "INR",
+                    booking_details: { provider: "Air India" },
+                }}
+                onClose={() => {}}
+                onDelete={() => {}}
+                deleting={null}
+            />
+        );
+        expect(bookingSheetHtml).toContain("Bali Flight");
+        expect(bookingSheetHtml).not.toContain(
+            "p-2 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-300 dark:border-white/10"
+        );
+
+        const cssPath = path.resolve(process.cwd(), "src/app/(site)/crm/crm-responsive.css");
+        const cssSource = fs.readFileSync(cssPath, "utf8");
+        expect(cssSource).toContain("--crm-cell-pad-x");
+        expect(cssSource).toContain("--crm-card-pad");
+        expect(cssSource).not.toContain("min-height: 36px;");
+
+        const collapsedSidebarHtml = renderToStaticMarkup(
+            <CrmDesktopSidebar
+                activeTab="clients"
+                setActiveTab={() => {}}
+                isSidebarExpanded={false}
+                setIsSidebarExpanded={() => {}}
+                topOffset={77}
+            />
+        );
+        expect(collapsedSidebarHtml).toContain("items-center fixed inset-x-0");
+        expect(collapsedSidebarHtml).toContain("h-fit");
+        expect(collapsedSidebarHtml).toContain("w-12");
+        expect(collapsedSidebarHtml).not.toContain("100vh");
+        expect(collapsedSidebarHtml).not.toContain("max-h-[860px]");
+        expect(collapsedSidebarHtml).not.toContain("mt-auto");
+        expect(collapsedSidebarHtml).toContain('aria-label="Clients"');
+        expect(collapsedSidebarHtml).toContain('aria-label="Expand sidebar"');
+
+        const expandedSidebarHtml = renderToStaticMarkup(
+            <CrmDesktopSidebar
+                activeTab="clients"
+                setActiveTab={() => {}}
+                isSidebarExpanded
+                setIsSidebarExpanded={() => {}}
+                topOffset={120}
+            />
+        );
+        expect(expandedSidebarHtml).toContain("w-52");
+        expect(expandedSidebarHtml).toContain("top:120px");
+        expect(expandedSidebarHtml).toContain("Collapse");
     });
 });

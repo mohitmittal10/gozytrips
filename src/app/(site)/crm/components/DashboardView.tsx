@@ -1,76 +1,41 @@
-import React from "react";
-import { useMemo } from "react";
+import React, { useMemo } from "react";
 import { getCurrencySymbol, formatCurrencyCompact } from "@/lib/utils/currency";
 import { DEFAULT_CURRENCY } from "@/types/pricing";
-import { 
-    Users, MapPin, TrendingUp, CheckCircle2, UserPlus, 
-    Plane, DollarSign, CalendarDays,
-    Activity, TrendingUp as TrendingUpIcon, Clock, User, ArrowDown,
-    LayoutDashboard, Target, Briefcase
+import {
+    Users,
+    TrendingUp,
+    CheckCircle2,
+    UserPlus,
+    Plane,
+    DollarSign,
+    CalendarDays,
+    Activity,
+    Clock,
+    User,
+    ArrowDown,
+    LayoutDashboard,
+    Target,
+    Briefcase,
 } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { 
-    Card, 
-    CardContent, 
-    CardHeader, 
-    CardTitle
-} from "@/components/ui/card";
-import { 
-    BarChart as RechartsBarChart, 
-    Bar, 
-    XAxis, 
-    YAxis, 
-    CartesianGrid, 
-    Tooltip, 
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+    BarChart as RechartsBarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
     ResponsiveContainer,
-    Cell,
-    PieChart,
-    Pie,
     AreaChart,
-    Area
+    Area,
 } from "recharts";
-import { cn } from "@/lib/utils";
 import { getStatusHex } from "../utils/crm-colors";
 import {
     getNormalizedItineraryStatusOptions,
     normalizeItineraryStatus,
 } from "@/services/itinerary";
-
-interface MetricCardProps {
-    title: string;
-    value: string | number;
-    subtext?: string;
-    icon: any;
-    iconBg?: string;
-    iconColor?: string;
-    loading?: boolean;
-    badge?: string;
-}
-
-const MetricCard = ({ title, value, subtext, icon: Icon, iconBg = "bg-primary/10 border-primary/20", iconColor = "text-primary", loading, badge }: MetricCardProps) => (
-    <div className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] rounded-2xl p-5 relative overflow-hidden group hover:border-primary/40 shadow-xl transition-all duration-300">
-        <div className="flex items-center justify-between relative z-10">
-            <div className="min-w-0 flex-1 pr-3">
-                <div className="flex items-center gap-1.5 mb-1.5">
-                    <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-bold uppercase tracking-wider">{title}</p>
-                    {badge && (
-                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-primary/30 text-primary h-4 shrink-0 font-bold bg-primary/10">
-                            {badge}
-                        </Badge>
-                    )}
-                </div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{loading ? (
-                    <span className="inline-block w-16 h-7 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
-                ) : value}</p>
-                {subtext && <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-1 truncate font-semibold">{subtext}</p>}
-            </div>
-            <div className={cn("p-2.5 rounded-xl shrink-0", iconBg)}>
-                <Icon className={cn("w-5 h-5", iconColor)} />
-            </div>
-        </div>
-    </div>
-);
-
+import { CRM_UI } from "../config/crm-ui";
+import { CrmKpiCard } from "./CrmPrimitives";
 
 interface DashboardViewProps {
     clients: any[];
@@ -113,31 +78,48 @@ interface DashboardViewProps {
 
 export const DashboardView = (props: DashboardViewProps) => {
     const {
-        clients, clientsLoading, isComputing, enrichedClients = [], itineraryStatuses = [],
-        activeTripsCount, bookingsCount,
-        conversionRate, bookedCount, totalProposals, bookedRevenue, standaloneRevenue,
-        newClientsThisMonth, repeatClientStats, avgBookedTripValue, blendedMarginPct,
-        packageVsStandaloneMix, departureCalendarStats, topDestinationsChart,
-        seasonalityChart, durationBucketsChart, durationMax, revenueByMonth,
-        recentActivity = [], unreadActivitiesCount = 0, agencySettings, handleOpenActivitySheet
+        clients,
+        clientsLoading,
+        isComputing,
+        enrichedClients = [],
+        itineraryStatuses = [],
+        activeTripsCount,
+        bookingsCount,
+        conversionRate,
+        bookedCount,
+        totalProposals,
+        bookedRevenue,
+        standaloneRevenue,
+        newClientsThisMonth,
+        repeatClientStats,
+        avgBookedTripValue,
+        blendedMarginPct,
+        packageVsStandaloneMix,
+        departureCalendarStats,
+        seasonalityChart,
+        revenueByMonth,
+        recentActivity = [],
+        unreadActivitiesCount = 0,
+        agencySettings,
+        handleOpenActivitySheet,
     } = props;
 
     // Pipeline funnel data using central status color schema
     const pipelineFunnel = useMemo(() => {
-        const funnel: Record<string, { stage: string, count: number, color: string }> = {};
+        const funnel: Record<string, { stage: string; count: number; color: string }> = {};
 
-        getNormalizedItineraryStatusOptions(itineraryStatuses).forEach(opt => {
+        getNormalizedItineraryStatusOptions(itineraryStatuses).forEach((opt) => {
             funnel[opt.value] = {
                 stage: opt.label,
                 count: 0,
-                color: getStatusHex(opt.value)
+                color: getStatusHex(opt.value),
             };
         });
 
-        enrichedClients.forEach(c => {
+        enrichedClients.forEach((c) => {
             if (!c.allTrips) return;
             c.allTrips.forEach((t: any) => {
-                const s = normalizeItineraryStatus(t.status || '');
+                const s = normalizeItineraryStatus(t.status || "");
                 if (funnel[s]) {
                     funnel[s].count++;
                 }
@@ -145,152 +127,190 @@ export const DashboardView = (props: DashboardViewProps) => {
         });
 
         const total = Object.values(funnel).reduce((a, b) => a + b.count, 0) || 1;
-        return Object.values(funnel).map(item => ({
+        return Object.values(funnel).map((item) => ({
             ...item,
-            pct: Math.round((item.count / total) * 100)
+            pct: Math.round((item.count / total) * 100),
         }));
     }, [enrichedClients, itineraryStatuses]);
 
     const totalBookedRevenue = bookedRevenue + (standaloneRevenue || 0);
+    const defaultCurrency = agencySettings?.default_currency || DEFAULT_CURRENCY;
 
-    const formatCurrency = (val: number) => {
-        return formatCurrencyCompact(val, agencySettings?.default_currency || DEFAULT_CURRENCY);
-    };
+    const formatCurrency = (val: number) => formatCurrencyCompact(val, defaultCurrency);
+
+    const kpiCards = [
+        {
+            title: "Total Clients",
+            value: clients.length,
+            loading: clientsLoading,
+            icon: Users,
+            subtext: "Total workspace directory",
+        },
+        {
+            title: "Active Trips",
+            value: activeTripsCount,
+            loading: isComputing,
+            badge: `${bookingsCount} Bookings`,
+            icon: Target,
+            subtext: "In-progress itineraries",
+        },
+        {
+            title: "Conversion Rate",
+            value: `${conversionRate.toFixed(1)}%`,
+            loading: isComputing,
+            subtext: `${bookedCount}/${totalProposals} proposals`,
+            icon: TrendingUp,
+        },
+        {
+            title: "Booked Revenue",
+            value: formatCurrency(totalBookedRevenue),
+            loading: isComputing,
+            subtext: "Incl. standalone bookings",
+            icon: CheckCircle2,
+        },
+        {
+            title: "New Clients (Mo)",
+            value: newClientsThisMonth,
+            loading: clientsLoading,
+            subtext: "Added this calendar month",
+            icon: UserPlus,
+        },
+        {
+            title: "Repeat Clients",
+            value: `${repeatClientStats.pct}%`,
+            loading: isComputing,
+            subtext: `${repeatClientStats.repeat} with 2+ trips`,
+            icon: Briefcase,
+        },
+        {
+            title: "Avg Package Trip",
+            value: formatCurrency(avgBookedTripValue),
+            loading: isComputing,
+            subtext: "Confirmed package mean",
+            icon: Plane,
+        },
+        {
+            title: "Est. Markup %",
+            value: blendedMarginPct == null ? "—" : `${blendedMarginPct}%`,
+            loading: isComputing,
+            subtext: "Blended portfolio margin",
+            icon: DollarSign,
+        },
+    ];
 
     return (
-        <div className="space-y-6">
-            {/* Metric Cards Rows */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <MetricCard 
-                    title="Total Clients"
-                    value={clients.length}
-                    loading={clientsLoading}
-                    icon={Users}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Active Trips"
-                    value={activeTripsCount}
-                    loading={isComputing}
-                    badge={`${bookingsCount} Bookings`}
-                    icon={Target}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Conversion Rate"
-                    value={`${conversionRate.toFixed(1)}%`}
-                    loading={isComputing}
-                    subtext={`${bookedCount}/${totalProposals} proposals`}
-                    icon={TrendingUp}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Booked Revenue"
-                    value={formatCurrency(totalBookedRevenue)}
-                    loading={isComputing}
-                    subtext="Incl. Standalone Bookings"
-                    icon={CheckCircle2}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <MetricCard 
-                    title="New Clients (month)"
-                    value={newClientsThisMonth}
-                    loading={clientsLoading}
-                    subtext="Created this calendar month"
-                    icon={UserPlus}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Repeat Clients"
-                    value={`${repeatClientStats.pct}%`}
-                    loading={isComputing}
-                    subtext={`${repeatClientStats.repeat} with 2+ trips/bookings`}
-                    icon={Briefcase}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Avg Package Trip"
-                    value={formatCurrency(avgBookedTripValue)}
-                    loading={isComputing}
-                    subtext="Booked and confirmed itineraries"
-                    icon={Plane}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
-                <MetricCard 
-                    title="Est. Markup %"
-                    value={blendedMarginPct == null ? "—" : `${blendedMarginPct}%`}
-                    loading={isComputing}
-                    subtext="Blended average across all business"
-                    icon={DollarSign}
-                    iconBg="bg-slate-100 dark:bg-white/5"
-                    iconColor="text-slate-900 dark:text-white"
-                />
+        <div className="space-y-3.5 sm:space-y-4">
+            {/* Compact Enterprise KPI Ribbon */}
+            <div className="crm-metrics-grid">
+                {kpiCards.map((card) => (
+                    <CrmKpiCard
+                        key={card.title}
+                        title={card.title}
+                        value={card.value}
+                        subtext={card.subtext}
+                        badge={card.badge}
+                        loading={card.loading}
+                        icon={card.icon}
+                        iconBg="bg-slate-100 dark:bg-white/5"
+                        iconColor="text-slate-900 dark:text-white"
+                    />
+                ))}
             </div>
 
             {/* Business Insights Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl">
-                    <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white text-[11px] flex items-center gap-2 font-bold uppercase tracking-widest">
-                            <Activity className="w-4 h-4 text-primary" />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                <Card className={`${CRM_UI.surfaceCard} lg:col-span-2`}>
+                    <CardHeader className="px-3.5 py-2.5 pb-1.5">
+                        <CardTitle className={CRM_UI.sectionTitle}>
+                            <Activity className="w-3.5 h-3.5 text-primary" />
                             Revenue Pipeline
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="h-[300px]">
+                    <CardContent className="h-[210px] px-2 pb-2.5 pt-1">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={revenueByMonth || []}>
                                 <defs>
                                     <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#ff5c33" stopOpacity={0.4} />
+                                        <stop offset="5%" stopColor="#ff5c33" stopOpacity={0.35} />
                                         <stop offset="95%" stopColor="#ff5c33" stopOpacity={0.02} />
                                     </linearGradient>
                                 </defs>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} />
-                                <XAxis dataKey="month" stroke="#64748b" fontSize={10} axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 10 }} />
-                                <YAxis stroke="#64748b" fontSize={10} axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 10 }} tickFormatter={(val) => `${getCurrencySymbol(agencySettings?.default_currency || DEFAULT_CURRENCY)}${val / 1000}k`} />
-                                <Tooltip
-                                    contentStyle={{ backgroundColor: '#0c0c0e', border: '1px solid rgba(255,92,51,0.3)', borderRadius: '12px', color: '#fff', fontSize: '12px', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.4)' }}
-                                    itemStyle={{ color: '#ff5c33', fontWeight: 600 }}
+                                <XAxis
+                                    dataKey="month"
+                                    stroke="#64748b"
+                                    fontSize={10}
+                                    axisLine={false}
+                                    tickLine={false}
+                                    tick={{ fill: "#64748b", fontSize: 10 }}
                                 />
-                                <Area type="monotone" dataKey="revenue" stroke="#ff5c33" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRev)" />
+                                <YAxis
+                                    stroke="#64748b"
+                                    fontSize={10}
+                                    axisLine={false}
+                                    tickLine={false}
+                                    width={44}
+                                    tick={{ fill: "#64748b", fontSize: 10 }}
+                                    tickFormatter={(val) => `${getCurrencySymbol(defaultCurrency)}${val / 1000}k`}
+                                />
+                                <Tooltip
+                                    contentStyle={{
+                                        backgroundColor: "#0c0c0e",
+                                        border: "1px solid rgba(255,92,51,0.3)",
+                                        borderRadius: "10px",
+                                        color: "#fff",
+                                        fontSize: "11px",
+                                        padding: "6px 10px",
+                                    }}
+                                    itemStyle={{ color: "#ff5c33", fontWeight: 600 }}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="revenue"
+                                    stroke="#ff5c33"
+                                    strokeWidth={2}
+                                    fillOpacity={1}
+                                    fill="url(#colorRev)"
+                                />
                             </AreaChart>
                         </ResponsiveContainer>
                     </CardContent>
                 </Card>
 
-                <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl">
-                    <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white text-[11px] flex items-center gap-2 font-bold uppercase tracking-widest">
-                            <LayoutDashboard className="w-4 h-4 text-primary" /> Revenue Mix
+                <Card className={CRM_UI.surfaceCard}>
+                    <CardHeader className="px-3.5 py-2.5 pb-1.5">
+                        <CardTitle className={CRM_UI.sectionTitle}>
+                            <LayoutDashboard className="w-3.5 h-3.5 text-primary" />
+                            Revenue Mix
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-8 py-6">
-                        <div className="space-y-3">
-                            <div className="flex justify-between text-xs">
+                    <CardContent className="px-3.5 pb-3.5 pt-2 space-y-4">
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between gap-2 text-xs">
                                 <span className="text-slate-700 dark:text-zinc-300 font-semibold">Packages</span>
-                                <span className="text-slate-900 dark:text-white font-bold">{formatCurrency(packageVsStandaloneMix.packageRev)} ({packageVsStandaloneMix.packagePct}%)</span>
+                                <span className="text-slate-900 dark:text-white font-bold tabular-nums truncate">
+                                    {formatCurrency(packageVsStandaloneMix.packageRev)} ({packageVsStandaloneMix.packagePct}%)
+                                </span>
                             </div>
                             <div className="h-1.5 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
-                                <div className="h-full bg-primary shadow-sm" style={{ width: `${packageVsStandaloneMix.packagePct}%` }} />
+                                <div
+                                    className="h-full bg-primary"
+                                    style={{ width: `${packageVsStandaloneMix.packagePct}%` }}
+                                />
                             </div>
                         </div>
-                        <div className="space-y-3">
-                            <div className="flex justify-between text-xs">
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between gap-2 text-xs">
                                 <span className="text-slate-700 dark:text-zinc-300 font-semibold">Standalone</span>
-                                <span className="text-slate-900 dark:text-white font-bold">{formatCurrency(packageVsStandaloneMix.standaloneRev)} ({packageVsStandaloneMix.standalonePct}%)</span>
+                                <span className="text-slate-900 dark:text-white font-bold tabular-nums truncate">
+                                    {formatCurrency(packageVsStandaloneMix.standaloneRev)} ({packageVsStandaloneMix.standalonePct}%)
+                                </span>
                             </div>
                             <div className="h-1.5 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
-                                <div className="h-full bg-zinc-600" style={{ width: `${packageVsStandaloneMix.standalonePct}%` }} />
+                                <div
+                                    className="h-full bg-zinc-500"
+                                    style={{ width: `${packageVsStandaloneMix.standalonePct}%` }}
+                                />
                             </div>
                         </div>
                     </CardContent>
@@ -298,35 +318,42 @@ export const DashboardView = (props: DashboardViewProps) => {
             </div>
 
             {/* Pipeline Funnel + Upcoming Departures Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl lg:col-span-2 rounded-2xl">
-                    <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white text-[11px] flex items-center gap-2 font-bold uppercase tracking-widest">
-                            <TrendingUp className="w-4 h-4 text-primary" /> Pipeline Funnel
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                <Card className={`${CRM_UI.surfaceCard} lg:col-span-2`}>
+                    <CardHeader className="px-3.5 py-2.5 pb-1.5">
+                        <CardTitle className={CRM_UI.sectionTitle}>
+                            <TrendingUp className="w-3.5 h-3.5 text-primary" />
+                            Pipeline Funnel
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="px-3.5 pb-3.5 pt-1 space-y-2.5">
                         {pipelineFunnel.map((stage, i) => (
-                            <div key={stage.stage} className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">{stage.stage}</span>
-                                        <span className="text-[10px] text-slate-600 dark:text-zinc-400 font-semibold">{stage.pct}%</span>
+                            <div key={stage.stage} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200 truncate">
+                                            {stage.stage}
+                                        </span>
+                                        <span className="text-[10px] text-slate-600 dark:text-zinc-400 font-semibold tabular-nums">
+                                            {stage.pct}%
+                                        </span>
                                     </div>
-                                    <span className="text-sm font-black text-slate-900 dark:text-white">{stage.count}</span>
+                                    <span className="text-xs font-black text-slate-900 dark:text-white tabular-nums">
+                                        {stage.count}
+                                    </span>
                                 </div>
-                                <div className="h-2 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
+                                <div className="h-1.5 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
                                     <div
-                                        className="h-full rounded-full transition-all duration-700 shadow-sm"
-                                        style={{ 
+                                        className="h-full rounded-full transition-all duration-500"
+                                        style={{
                                             width: `${Math.max(stage.pct, stage.count > 0 ? 4 : 0)}%`,
-                                            backgroundColor: stage.color 
+                                            backgroundColor: stage.color,
                                         }}
                                     />
                                 </div>
                                 {i < pipelineFunnel.length - 1 && (
-                                    <div className="flex justify-center opacity-30">
-                                        <ArrowDown className="w-3 h-3 text-slate-600 dark:text-zinc-400" />
+                                    <div className="flex justify-center opacity-25">
+                                        <ArrowDown className="w-2.5 h-2.5 text-slate-600 dark:text-zinc-400" />
                                     </div>
                                 )}
                             </div>
@@ -334,34 +361,56 @@ export const DashboardView = (props: DashboardViewProps) => {
                     </CardContent>
                 </Card>
 
-                <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl">
-                    <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white text-[11px] flex items-center gap-2 font-bold uppercase tracking-widest">
-                            <CalendarDays className="w-4 h-4 text-primary" /> Upcoming Departures
+                <Card className={CRM_UI.surfaceCard}>
+                    <CardHeader className="px-3.5 py-2.5 pb-1.5">
+                        <CardTitle className={CRM_UI.sectionTitle}>
+                            <CalendarDays className="w-3.5 h-3.5 text-primary" />
+                            Upcoming Departures
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-2xl text-center group hover:border-primary/40 transition-all">
-                                <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-widest mb-1.5 font-bold">This Month</p>
-                                <p className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">{departureCalendarStats.thisMonth}</p>
+                    <CardContent className="px-3.5 pb-3.5 pt-1 space-y-3">
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <div className="p-2.5 bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-center">
+                                <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-0.5 font-bold">
+                                    This Month
+                                </p>
+                                <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                                    {departureCalendarStats.thisMonth}
+                                </p>
                             </div>
-                            <div className="p-4 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-2xl text-center group hover:border-primary/40 transition-all">
-                                <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-widest mb-1.5 font-bold">Next Month</p>
-                                <p className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">{departureCalendarStats.nextMonth}</p>
+                            <div className="p-2.5 bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-center">
+                                <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-0.5 font-bold">
+                                    Next Month
+                                </p>
+                                <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                                    {departureCalendarStats.nextMonth}
+                                </p>
                             </div>
                         </div>
-                        <div className="pt-4 border-t border-slate-200 dark:border-white/5 space-y-3">
-                            <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-widest font-bold">Seasonality</p>
-                            <div className="h-[130px]">
+                        <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/5 space-y-2">
+                            <p className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-bold">
+                                Seasonality
+                            </p>
+                            <div className="h-[110px]">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <RechartsBarChart data={seasonalityChart}>
-                                        <XAxis dataKey="month" tick={{ fontSize: 9, fill: '#a1a1aa' }} axisLine={false} tickLine={false} />
+                                        <XAxis
+                                            dataKey="month"
+                                            tick={{ fontSize: 9, fill: "#94a3b8" }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
                                         <YAxis hide />
                                         <Tooltip
-                                            contentStyle={{ background: '#0c0c0e', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '10px', color: '#fff' }}
+                                            contentStyle={{
+                                                background: "#0c0c0e",
+                                                border: "1px solid rgba(255,255,255,0.1)",
+                                                borderRadius: "10px",
+                                                fontSize: "10px",
+                                                color: "#fff",
+                                            }}
                                         />
-                                        <Bar dataKey="trips" radius={[4, 4, 0, 0]} barSize={16} fill="#a1a1aa" />
+                                        <Bar dataKey="trips" radius={[3, 3, 0, 0]} barSize={14} fill="#94a3b8" />
                                     </RechartsBarChart>
                                 </ResponsiveContainer>
                             </div>
@@ -371,41 +420,59 @@ export const DashboardView = (props: DashboardViewProps) => {
             </div>
 
             {/* Recent Activity */}
-            <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle className="text-slate-900 dark:text-white text-[11px] flex items-center gap-2 font-bold uppercase tracking-widest">
-                        <Activity className="w-4 h-4 text-primary" /> Recent Activity
+            <Card className={CRM_UI.surfaceCard}>
+                <CardHeader className="flex flex-row items-center justify-between px-3.5 py-2.5 pb-1.5">
+                    <CardTitle className={CRM_UI.sectionTitle}>
+                        <Activity className="w-3.5 h-3.5 text-primary" />
+                        Recent Activity
                         {unreadActivitiesCount > 0 && (
-                            <span className="ml-2 text-[9px] bg-primary/10 text-primary dark:text-primary px-2.5 py-0.5 rounded-full font-bold border border-primary/20">
+                            <span className="ml-1 text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">
                                 {unreadActivitiesCount} new
                             </span>
                         )}
                     </CardTitle>
                     {handleOpenActivitySheet && (
-                        <button onClick={handleOpenActivitySheet} className="text-[10px] font-bold text-primary hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-widest cursor-pointer">
+                        <button
+                            type="button"
+                            onClick={handleOpenActivitySheet}
+                            className="text-[10px] font-bold text-primary hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider cursor-pointer"
+                        >
                             View All
                         </button>
                     )}
                 </CardHeader>
-                <CardContent>
+                <CardContent className="px-3.5 pb-3 pt-1">
                     {recentActivity.length === 0 ? (
-                        <p className="text-sm text-slate-600 dark:text-zinc-400 text-center py-8 font-medium">No recent activity</p>
+                        <p className="text-xs text-slate-600 dark:text-zinc-400 text-center py-5 font-medium">
+                            No recent activity
+                        </p>
                     ) : (
-                        <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                        <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
                             {recentActivity.slice(0, 10).map((activity) => (
-                                <div key={activity.id} className="flex items-start gap-4 p-3 rounded-xl bg-slate-50/60 dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-all border border-slate-200/60 dark:border-white/[0.06]">
-                                    <div className="p-2 rounded-xl shrink-0 bg-primary/10">
-                                        {activity.icon === 'user' ? (
+                                <div
+                                    key={activity.id}
+                                    className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-slate-50/70 dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors border border-slate-200/60 dark:border-white/[0.06]"
+                                >
+                                    <div className="w-7 h-7 rounded-lg shrink-0 bg-primary/10 flex items-center justify-center">
+                                        {activity.icon === "user" ? (
                                             <User className="w-3.5 h-3.5 text-primary" />
                                         ) : (
                                             <Plane className="w-3.5 h-3.5 text-primary" />
                                         )}
                                     </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-[13px] text-slate-900 dark:text-zinc-100 font-semibold truncate">{activity.label}</p>
-                                        <p className="text-[10px] text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 mt-1 font-medium">
+                                    <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
+                                        <p className="text-xs text-slate-900 dark:text-zinc-100 font-semibold truncate">
+                                            {activity.label}
+                                        </p>
+                                        <p className="text-[10px] text-slate-600 dark:text-zinc-400 flex items-center gap-1 font-medium shrink-0 tabular-nums">
                                             <Clock className="w-3 h-3 text-slate-500 dark:text-zinc-400" />
-                                            {activity.time instanceof Date ? activity.time.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown'}
+                                            {activity.time instanceof Date
+                                                ? activity.time.toLocaleDateString("en-IN", {
+                                                      day: "2-digit",
+                                                      month: "short",
+                                                      year: "numeric",
+                                                  })
+                                                : "Unknown"}
                                         </p>
                                     </div>
                                 </div>
@@ -417,4 +484,3 @@ export const DashboardView = (props: DashboardViewProps) => {
         </div>
     );
 };
-

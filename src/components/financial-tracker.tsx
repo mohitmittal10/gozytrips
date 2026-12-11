@@ -7,11 +7,13 @@ import { PaymentsTab } from "@/components/financial/PaymentsTab";
 import { ExpensesTab } from "@/components/financial/ExpensesTab";
 import { InvoicesTab } from "@/components/financial/InvoicesTab";
 import { ReportsTab } from "@/components/financial/ReportsTab";
+import { CheckCircle2, CreditCard, DollarSign, TrendingUp } from "@/components/icons";
 import {
-    CreditCard, Receipt, FileText, BarChart3,
-    Sparkles, RefreshCw, DollarSign, Wallet
-} from "@/components/icons";
-import { Button } from "@/components/ui/button";
+    CRM_FINANCE_TABS,
+    CRM_UI,
+    type FinanceTabId,
+} from "@/app/(site)/crm/config/crm-ui";
+import { CrmKpiCard } from "@/app/(site)/crm/components/CrmPrimitives";
 
 interface EnrichedClient {
     id: string;
@@ -31,89 +33,86 @@ interface FinancialTrackerProps {
     onOpenFinances?: (tripId: string) => void;
 }
 
-type FinanceTab = "payments" | "expenses" | "invoices" | "reports";
-
-const TABS: { key: FinanceTab; label: string; icon: React.ElementType }[] = [
-    { key: "payments", label: "Payments", icon: CreditCard },
-    { key: "expenses", label: "Vendor Expenses", icon: Receipt },
-    { key: "invoices", label: "Invoices", icon: FileText },
-    { key: "reports", label: "P&L Reports", icon: BarChart3 },
-];
-
 export default function FinancialTracker({
     enrichedClients,
     userEmail,
     userName,
-    onOpenFinances,
 }: FinancialTrackerProps) {
-    const [activeFinTab, setActiveFinTab] = useState<FinanceTab>("payments");
+    const [activeFinTab, setActiveFinTab] = useState<FinanceTabId>("payments");
 
     const fin = useFinancials(enrichedClients, userEmail, userName);
+    const realizationPct =
+        fin.stats.totalRevenue > 0
+            ? ((fin.stats.totalPaid / fin.stats.totalRevenue) * 100).toFixed(0)
+            : "0";
+
+    const kpis = [
+        {
+            label: "Total Gross Revenue",
+            value: fin.fm(fin.stats.totalRevenue),
+            subtext: `${fin.financials.length} booked trips tracked`,
+            icon: DollarSign,
+        },
+        {
+            label: "Collected Cash",
+            value: fin.fm(fin.stats.totalPaid),
+            subtext: `${realizationPct}% realization`,
+            icon: CheckCircle2,
+        },
+        {
+            label: "Outstanding Due",
+            value: fin.fm(fin.stats.totalPending),
+            subtext: "Pending client collections",
+            icon: CreditCard,
+        },
+        {
+            label: "Net Profit Margin",
+            value: `${fin.stats.profitMargin.toFixed(1)}%`,
+            subtext: `${fin.fm(fin.stats.netProfit)} net profit`,
+            icon: TrendingUp,
+        },
+    ];
 
     return (
-        <div className="space-y-6">
-            {/* Top Stat Cards — all live computed from DB */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {[
-                    {
-                        label: "Total Gross Revenue",
-                        value: fin.fm(fin.stats.totalRevenue),
-                        subtext: `${fin.financials.length} booked trips tracked`,
-                        color: "text-slate-900 dark:text-white",
-                    },
-                    {
-                        label: "Collected Cash",
-                        value: fin.fm(fin.stats.totalPaid),
-                        subtext: `${fin.stats.totalRevenue > 0 ? ((fin.stats.totalPaid / fin.stats.totalRevenue) * 100).toFixed(0) : 0}% realization`,
-                        color: "text-slate-900 dark:text-white",
-                    },
-                    {
-                        label: "Outstanding Due",
-                        value: fin.fm(fin.stats.totalPending),
-                        subtext: "Pending client collections",
-                        color: "text-slate-900 dark:text-white",
-                    },
-                    {
-                        label: "Net Profit Margin",
-                        value: `${fin.stats.profitMargin.toFixed(1)}%`,
-                        subtext: `${fin.fm(fin.stats.netProfit)} net profit`,
-                        color: "text-slate-900 dark:text-white",
-                    },
-                ].map((card, idx) => (
-                    <div
-                        key={idx}
-                        className="p-4 rounded-2xl border bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border-slate-200 dark:border-white/[0.08] shadow-xl flex flex-col justify-between space-y-2"
-                    >
-                        <div className="flex items-center justify-between">
-                            <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">
-                                {card.label}
-                            </p>
-                        </div>
-                        <div>
-                            <p className={`text-2xl font-black tracking-tight ${card.color}`}>{card.value}</p>
-                            <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-semibold mt-0.5">{card.subtext}</p>
-                        </div>
-                    </div>
+        <div className="space-y-3.5 sm:space-y-4">
+            {/* Compact Stat Cards Row */}
+            <div className="crm-metrics-grid">
+                {kpis.map((card) => (
+                    <CrmKpiCard
+                        key={card.label}
+                        title={card.label}
+                        value={card.value}
+                        subtext={card.subtext}
+                        icon={card.icon}
+                        iconBg="bg-slate-100 dark:bg-white/5"
+                        iconColor="text-slate-900 dark:text-white"
+                    />
                 ))}
             </div>
 
-            {/* Tab Navigation */}
-            <div className="flex gap-1.5 bg-white/60 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] p-1.5 rounded-2xl backdrop-blur-xl shadow-lg overflow-x-auto">
-                {TABS.map((tab) => {
+            {/* Compact Tab Navigation */}
+            <div className={cn(CRM_UI.surfaceCard, "flex gap-1 p-1 overflow-x-auto no-scrollbar")}>
+                {CRM_FINANCE_TABS.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeFinTab === tab.key;
                     return (
                         <button
                             key={tab.key}
+                            type="button"
                             onClick={() => setActiveFinTab(tab.key)}
                             className={cn(
-                                "flex items-center justify-center gap-2 text-xs font-semibold py-2.5 px-4 rounded-xl transition-all whitespace-nowrap flex-1 shrink-0 border cursor-pointer",
+                                "flex items-center justify-center gap-1.5 text-xs font-semibold py-1.5 px-3 rounded-lg transition-all whitespace-nowrap flex-1 shrink-0 border cursor-pointer",
                                 isActive
                                     ? "bg-primary/10 dark:bg-primary/20 text-slate-900 dark:text-white border-primary/20 dark:border-primary/40 font-bold"
                                     : "border-transparent text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
                             )}
                         >
-                            <Icon className={cn("w-3.5 h-3.5", isActive ? "text-primary" : "text-slate-600 dark:text-zinc-400")} />
+                            <Icon
+                                className={cn(
+                                    "w-3.5 h-3.5 shrink-0",
+                                    isActive ? "text-primary" : "text-slate-600 dark:text-zinc-400"
+                                )}
+                            />
                             <span>{tab.label}</span>
                         </button>
                     );

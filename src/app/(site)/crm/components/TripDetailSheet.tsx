@@ -63,6 +63,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { calcPricingBreakdown } from "@/services/financial";
 import { getStatusBadgeClasses, getStatusLabel } from "../utils/crm-colors";
 import { getNormalizedItineraryStatusOptions, normalizeItineraryStatus } from "@/services/itinerary";
+import { CRM_UI } from "../config/crm-ui";
 
 /** Flat trip shape used in the Trips view — itinerary row augmented with clientName */
 export interface FlatTrip {
@@ -429,41 +430,41 @@ export const TripDetailSheet = ({
 
     return (
         <Sheet open={!!trip} onOpenChange={(open) => !open && onClose()}>
-            <SheetContent className="bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-xl overflow-y-auto shadow-2xl">
-                <SheetHeader className="mb-6">
-                    <SheetTitle className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <SheetContent className="bg-[#EFECE5]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-xl overflow-y-auto shadow-2xl p-4 sm:p-5">
+                <SheetHeader className="mb-3.5 space-y-0.5">
+                    <SheetTitle className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                         Trip Details
                     </SheetTitle>
-                    <SheetDescription className="text-slate-600 dark:text-zinc-400 line-clamp-2">
+                    <SheetDescription className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2">
                         {trip?.title || "Untitled Trip"}
                     </SheetDescription>
                 </SheetHeader>
 
                 {trip && (
                     <Tabs defaultValue="overview" className="w-full">
-                        <TabsList className="grid w-full grid-cols-5 bg-white/60 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-2xl p-1 mb-6">
-                            <TabsTrigger value="overview" className="text-xs data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-slate-900 dark:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-xl">Overview</TabsTrigger>
-                            <TabsTrigger value="itinerary" className="text-xs data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-slate-900 dark:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-xl">Days</TabsTrigger>
-                            <TabsTrigger value="logistics" className="text-xs data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-slate-900 dark:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-xl">Logistics</TabsTrigger>
-                            <TabsTrigger value="finances" className="text-xs data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-slate-900 dark:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-xl">Finances</TabsTrigger>
-                            <TabsTrigger value="inclusions" className="text-xs data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-slate-900 dark:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-xl">Policies</TabsTrigger>
+                        <TabsList className="grid w-full grid-cols-5 h-8 bg-white/60 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl p-0.5 mb-3.5">
+                            <TabsTrigger value="overview" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Overview</TabsTrigger>
+                            <TabsTrigger value="itinerary" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Days</TabsTrigger>
+                            <TabsTrigger value="logistics" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Logistics</TabsTrigger>
+                            <TabsTrigger value="finances" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Finances</TabsTrigger>
+                            <TabsTrigger value="inclusions" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Policies</TabsTrigger>
                         </TabsList>
 
-                        <TabsContent value="overview" className="space-y-5 focus-visible:outline-none">
+                        <TabsContent value="overview" className="space-y-3 focus-visible:outline-none">
                             {/* --- Core Info Card --- */}
-                            <div className="p-5 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-4">
+                            <div className={CRM_UI.sheetSection}>
                                 {/* Title + Status Row */}
-                                <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start justify-between gap-2.5">
                                     <div className="min-w-0">
-                                        <p className="text-lg font-bold text-slate-900 dark:text-white leading-snug truncate">
+                                        <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug truncate">
                                             {trip.title || "Untitled Trip"}
                                         </p>
                                         {trip.clientName && (
-                                            <div className="flex items-center gap-1.5 mt-1">
-                                                <User className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 shrink-0" />
-                                                <p className="text-sm text-slate-700 dark:text-zinc-300 font-medium truncate">{trip.clientName}</p>
+                                            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                                                <User className="w-3 h-3 text-slate-600 dark:text-zinc-400 shrink-0" />
+                                                <p className="text-xs text-slate-700 dark:text-zinc-300 font-medium truncate">{trip.clientName}</p>
                                                 {trip.clientEmail && (
-                                                    <p className="text-xs text-slate-600 dark:text-zinc-400 hidden sm:block truncate">
+                                                    <p className="text-[11px] text-slate-600 dark:text-zinc-400 hidden sm:block truncate">
                                                         · {trip.clientEmail}
                                                     </p>
                                                 )}
@@ -473,7 +474,8 @@ export const TripDetailSheet = ({
                                     <Badge
                                         variant="outline"
                                         className={cn(
-                                            "shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full",
+                                            CRM_UI.compactBadge,
+                                            "shrink-0 font-bold px-2",
                                             getStatusClasses(trip.status)
                                         )}
                                     >
@@ -483,48 +485,48 @@ export const TripDetailSheet = ({
 
                                 {/* Destination */}
                                 {trip.destinations && (
-                                    <div className="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-white/5">
-                                        <Compass className="w-4 h-4 text-primary shrink-0" />
-                                        <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">{trip.destinations}</p>
+                                    <div className="flex items-center gap-1.5 pt-2 border-t border-slate-200 dark:border-white/5 min-w-0">
+                                        <Compass className="w-3.5 h-3.5 text-primary shrink-0" />
+                                        <p className="text-xs font-medium text-slate-700 dark:text-zinc-200 truncate">{trip.destinations}</p>
                                     </div>
                                 )}
                             </div>
 
                             {/* --- Stats Grid --- */}
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-2 gap-2.5">
                                 {/* Dates */}
-                                <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <CalendarDays className="w-4 h-4 text-blue-400" />
-                                        <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Dates</p>
+                                <div className="p-3 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-xl">
+                                    <div className="flex items-center gap-1.5 mb-1">
+                                        <CalendarDays className="w-3.5 h-3.5 text-blue-400" />
+                                        <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Dates</p>
                                     </div>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{formatDate(trip.start_date)}</p>
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{formatDate(trip.start_date)}</p>
                                     {trip.end_date && (
-                                        <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 flex items-center gap-1">
-                                            <ArrowRight className="w-3 h-3" />
+                                        <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5 flex items-center gap-1">
+                                            <ArrowRight className="w-2.5 h-2.5" />
                                             {formatDate(trip.end_date)}
                                         </p>
                                     )}
                                     {trip.start_date && trip.end_date && (
-                                        <p className="text-xs text-primary mt-1 font-bold">
+                                        <p className="text-[11px] text-primary mt-0.5 font-bold">
                                             {formatDuration(trip.start_date, trip.end_date)}
                                         </p>
                                     )}
                                 </div>
 
                                 {/* Cost */}
-                                <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                        <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Cost</p>
+                                <div className="p-3 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-xl">
+                                    <div className="flex items-center gap-1.5 mb-1">
+                                        <DollarSign className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Cost</p>
                                     </div>
-                                    <p className="text-lg font-bold text-slate-900 dark:text-white">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                                         {trip.tripCost > 0
                                             ? formatMoney(trip.tripCost, trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY)
                                             : "N/A"}
                                     </p>
                                     {trip.budget && trip.budget > 0 && trip.budget !== trip.tripCost && (
-                                        <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 font-medium">
+                                        <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5 font-medium tabular-nums">
                                             Budget: {formatMoney(trip.budget, trip.currency || agencySettings?.default_currency || DEFAULT_CURRENCY)}
                                         </p>
                                     )}
@@ -532,13 +534,13 @@ export const TripDetailSheet = ({
 
                                 {/* Pax */}
                                 {totalPax > 0 && (
-                                    <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <Users className="w-4 h-4 text-amber-400" />
-                                            <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Travellers</p>
+                                    <div className="p-3 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-xl">
+                                        <div className="flex items-center gap-1.5 mb-1">
+                                            <Users className="w-3.5 h-3.5 text-amber-400" />
+                                            <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Travellers</p>
                                         </div>
-                                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{totalPax} pax</p>
-                                        <div className="flex gap-2 mt-1 text-[10px] text-slate-600 dark:text-zinc-400 font-medium">
+                                        <p className="text-xs font-semibold text-slate-900 dark:text-white">{totalPax} pax</p>
+                                        <div className="flex gap-2 mt-0.5 text-[10px] text-slate-600 dark:text-zinc-400 font-medium">
                                             {(trip.adult_pax ?? 0) > 0 && <span>{trip.adult_pax}A</span>}
                                             {(trip.child_pax ?? 0) > 0 && <span>{trip.child_pax}C</span>}
                                             {(trip.infant_pax ?? 0) > 0 && <span>{trip.infant_pax}I</span>}
@@ -547,21 +549,21 @@ export const TripDetailSheet = ({
                                 )}
 
                                 {/* Last Updated */}
-                                <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <Clock className="w-4 h-4 text-slate-600 dark:text-zinc-400" />
-                                        <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Updated</p>
+                                <div className="p-3 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-xl">
+                                    <div className="flex items-center gap-1.5 mb-1">
+                                        <Clock className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400" />
+                                        <p className="text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">Updated</p>
                                     </div>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{formatDate(trip.updated_at)}</p>
-                                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{formatDate(trip.updated_at)}</p>
+                                    <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">
                                         Created {formatDate(trip.created_at)}
                                     </p>
                                 </div>
                             </div>
 
                             {/* --- Status Change --- */}
-                            <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl">
-                                <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase tracking-wider font-semibold mb-3 flex items-center gap-1.5">
+                            <div className={CRM_UI.sheetSection}>
+                                <p className={CRM_UI.sectionTitle}>
                                     <Plane className="w-3.5 h-3.5 text-primary" />
                                     Change Status
                                 </p>
@@ -569,12 +571,12 @@ export const TripDetailSheet = ({
                                     value={normalizeItineraryStatus(trip.status)}
                                     onValueChange={(val) => onStatusChange(trip.id, val)}
                                 >
-                                    <SelectTrigger className="bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white h-10 rounded-xl">
+                                    <SelectTrigger className="bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white h-8 text-xs rounded-lg">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className="bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-300 dark:border-white/10 text-slate-900 dark:text-white">
                                         {getNormalizedItineraryStatusOptions(itineraryStatuses).map((opt) => (
-                                            <SelectItem key={opt.value} value={opt.value}>
+                                            <SelectItem key={opt.value} value={opt.value} className="text-xs">
                                                 {opt.label}
                                             </SelectItem>
                                         ))}
@@ -583,16 +585,16 @@ export const TripDetailSheet = ({
                             </div>
 
                             {/* --- Invoice Section --- */}
-                            <div className="p-5 bg-white/60 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl space-y-3">
-                                <h5 className="text-xs font-semibold text-slate-600 dark:text-gray-400 uppercase tracking-widest border-b border-slate-200 dark:border-white/5 pb-2 flex items-center gap-2">
+                            <div className={CRM_UI.sheetSection}>
+                                <h5 className={cn(CRM_UI.sectionTitle, "border-b border-slate-200 dark:border-white/5 pb-1.5")}>
                                     <Receipt className="w-3.5 h-3.5" /> Invoice
                                 </h5>
 
                                 {invoiceUrl ? (
                                     <>
                                         {/* Invoice URL Display */}
-                                        <div className="flex items-center gap-2 bg-slate-100 dark:bg-black/30 border border-slate-300 dark:border-white/10 rounded-lg p-2.5">
-                                            <p className="text-xs text-slate-600 dark:text-gray-400 truncate flex-1 font-mono">{invoiceUrl}</p>
+                                        <div className="flex items-center gap-2 bg-slate-100 dark:bg-black/30 border border-slate-300 dark:border-white/10 rounded-lg p-2">
+                                            <p className="text-[11px] text-slate-600 dark:text-gray-400 truncate flex-1 font-mono">{invoiceUrl}</p>
                                         </div>
 
                                         {/* Invoice Actions */}
@@ -600,31 +602,31 @@ export const TripDetailSheet = ({
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                className="border-purple-500/30 bg-purple-500/5 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 h-9"
+                                                className="border-purple-500/30 bg-purple-500/5 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 h-8 text-xs rounded-lg cursor-pointer"
                                                 onClick={handleViewInvoice}
                                             >
-                                                <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                                                <ExternalLink className="w-3.5 h-3.5 mr-1" />
                                                 View Invoice
                                             </Button>
                                             <Button
                                                 variant="outline"
                                                 size="sm"
                                                 className={cn(
-                                                    "border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white h-9 transition-all",
+                                                    "border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white h-8 text-xs rounded-lg transition-all cursor-pointer",
                                                     copied && "border-green-500/30 bg-green-500/5 text-green-600 dark:text-green-400"
                                                 )}
                                                 onClick={handleCopyLink}
                                             >
                                                 {copied ? (
-                                                    <><Check className="w-3.5 h-3.5 mr-1.5" /> Copied!</>
+                                                    <><Check className="w-3.5 h-3.5 mr-1" /> Copied!</>
                                                 ) : (
-                                                    <><Copy className="w-3.5 h-3.5 mr-1.5" /> Copy Link</>
+                                                    <><Copy className="w-3.5 h-3.5 mr-1" /> Copy Link</>
                                                 )}
                                             </Button>
                                         </div>
 
-                                        <p className="text-[10px] text-slate-500 dark:text-gray-600 flex items-center gap-1">
-                                            <AlertCircle className="w-3 h-3" />
+                                        <p className="text-[10px] text-slate-500 dark:text-gray-500 flex items-center gap-1">
+                                            <AlertCircle className="w-3 h-3 shrink-0" />
                                             This link is accessible to you and the assigned client.
                                         </p>
 
@@ -632,7 +634,7 @@ export const TripDetailSheet = ({
                                         <button
                                             onClick={handleGenerateInvoice}
                                             disabled={isGenerating}
-                                            className="text-[11px] text-slate-500 dark:text-gray-600 hover:text-purple-600 dark:hover:text-purple-400 transition-colors flex items-center gap-1"
+                                            className="text-[11px] text-slate-500 dark:text-gray-500 hover:text-purple-600 dark:hover:text-purple-400 transition-colors flex items-center gap-1 cursor-pointer"
                                         >
                                             <ChevronRight className="w-3 h-3" />
                                             {isGenerating ? "Regenerating..." : "Regenerate Invoice Link"}
@@ -640,16 +642,16 @@ export const TripDetailSheet = ({
                                     </>
                                 ) : (
                                     <>
-                                        <p className="text-xs text-slate-500 dark:text-gray-500">Generate a secure invoice link to share with your client.</p>
+                                        <p className="text-[11px] text-slate-500 dark:text-gray-500">Generate a secure invoice link to share with your client.</p>
                                         <Button
-                                            className="w-full bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700/80 font-semibold h-10 rounded-lg"
+                                            className="w-full bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700/80 text-xs font-semibold h-8 rounded-lg cursor-pointer"
                                             onClick={handleGenerateInvoice}
                                             disabled={isGenerating}
                                         >
                                             {isGenerating ? (
-                                                <><LoaderCircle className="w-4 h-4 mr-2 animate-spin" /> Generating...</>
+                                                <><LoaderCircle className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Generating...</>
                                             ) : (
-                                                <><Receipt className="w-4 h-4 mr-2" /> Generate Invoice</>
+                                                <><Receipt className="w-3.5 h-3.5 mr-1.5" /> Generate Invoice</>
                                             )}
                                         </Button>
                                     </>
@@ -657,67 +659,67 @@ export const TripDetailSheet = ({
                             </div>
 
                             {/* --- Actions --- */}
-                            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                            <div className="flex flex-wrap sm:flex-nowrap gap-2 pt-0.5">
                                 <Button
-                                    className="flex-1 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 h-10"
+                                    className="flex-1 min-w-[120px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 h-8 text-xs rounded-lg cursor-pointer"
                                     variant="outline"
                                     onClick={() => onViewItinerary(trip)}
                                 >
-                                    <Eye className="w-4 h-4 mr-2" />
+                                    <Eye className="w-3.5 h-3.5 mr-1.5" />
                                     View Itinerary
                                 </Button>
                                 <Button
-                                    className="flex-1 border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white h-10"
+                                    className="flex-1 min-w-[100px] border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white h-8 text-xs rounded-lg cursor-pointer"
                                     variant="outline"
                                     onClick={() => onDuplicate(trip)}
                                 >
-                                    <Copy className="w-4 h-4 mr-2" />
+                                    <Copy className="w-3.5 h-3.5 mr-1.5" />
                                     Duplicate
                                 </Button>
                                 <Button
-                                    className="sm:flex-none border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/10 h-10 px-3"
+                                    className="sm:flex-none border-red-500/20 bg-red-500/5 text-red-500 dark:text-red-400 hover:bg-red-500/10 h-8 px-2.5 rounded-lg cursor-pointer"
                                     variant="outline"
                                     onClick={() => onDelete(trip.id)}
                                     disabled={deleting === trip.id}
                                 >
                                     {deleting === trip.id ? (
-                                        <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-3.5 h-3.5 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
                                     ) : (
-                                        <Trash2 className="w-4 h-4" />
+                                        <Trash2 className="w-3.5 h-3.5" />
                                     )}
                                 </Button>
                             </div>
                         </TabsContent>
 
-                        <TabsContent value="itinerary" className="space-y-4 focus-visible:outline-none">
+                        <TabsContent value="itinerary" className="space-y-3 focus-visible:outline-none">
                             {(() => {
                                 const days = trip.itinerary_data?.itinerary || trip.itinerary_data?.days || [];
                                 if (days.length === 0) {
                                     return (
-                                        <div className="text-center py-12 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-3">
-                                            <Compass className="w-8 h-8 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
-                                            <p className="text-sm">No day-by-day itinerary data found.</p>
+                                        <div className="text-center py-8 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                            <Compass className="w-6 h-6 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
+                                            <p className="text-xs">No day-by-day itinerary data found.</p>
                                         </div>
                                     );
                                 }
                                 return (
-                                    <div className="space-y-6 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-px before:bg-slate-300 dark:before:bg-white/10 pl-7 py-2">
+                                    <div className="space-y-4 relative before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-px before:bg-slate-300 dark:before:bg-white/10 pl-6 py-1">
                                         {days.map((day: any, idx: number) => (
-                                            <div key={idx} className="relative space-y-1.5">
-                                                <div className="absolute -left-[24px] top-1.5 w-2 h-2 rounded-full bg-purple-500 ring-4 ring-purple-500/20" />
+                                            <div key={idx} className="relative space-y-1">
+                                                <div className="absolute -left-[20px] top-1.5 w-2 h-2 rounded-full bg-purple-500 ring-4 ring-purple-500/20" />
                                                 <p className="text-[10px] font-bold uppercase tracking-widest text-purple-400">Day {idx + 1}</p>
-                                                <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
+                                                <h4 className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">
                                                     {day.title || day.areaFocus || `Day ${idx + 1}`}
                                                 </h4>
                                                 {day.description && (
-                                                    <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed pt-1">
+                                                    <p className="text-[11px] text-slate-600 dark:text-gray-400 leading-relaxed pt-0.5">
                                                         {day.description}
                                                     </p>
                                                 )}
                                                 {day.activities && day.activities.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1.5 pt-2">
+                                                    <div className="flex flex-wrap gap-1 pt-1">
                                                         {day.activities.map((act: any, actIdx: number) => (
-                                                            <Badge key={actIdx} variant="outline" className="text-[10px] bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-gray-300 font-normal px-2 py-0.5">
+                                                            <Badge key={actIdx} variant="outline" className="text-[10px] bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-gray-300 font-normal px-1.5 py-0">
                                                                 {typeof act === 'string' ? act : act.title}
                                                             </Badge>
                                                         ))}
@@ -730,7 +732,7 @@ export const TripDetailSheet = ({
                             })()}
                         </TabsContent>
 
-                        <TabsContent value="logistics" className="space-y-4 focus-visible:outline-none">
+                        <TabsContent value="logistics" className="space-y-3 focus-visible:outline-none">
                             {(() => {
                                 const rawHotels = trip.itinerary_data?.hotels || [];
                                 const rawFlights = trip.itinerary_data?.flights || [];
@@ -746,10 +748,10 @@ export const TripDetailSheet = ({
 
                                 if (!hasLogistics) {
                                     return (
-                                        <div className="text-center py-12 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-3">
-                                            <Hotel className="w-8 h-8 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
-                                            <p className="text-sm font-semibold text-slate-800 dark:text-zinc-200">No completed logistics found</p>
-                                            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-xs mx-auto">
+                                        <div className="text-center py-8 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                            <Hotel className="w-6 h-6 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
+                                            <p className="text-xs font-semibold text-slate-800 dark:text-zinc-200">No completed logistics found</p>
+                                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 max-w-xs mx-auto">
                                                 Only verified and complete accommodation, flight, and transport bookings are displayed here.
                                             </p>
                                         </div>
@@ -757,43 +759,43 @@ export const TripDetailSheet = ({
                                 }
 
                                 return (
-                                    <div className="space-y-6">
+                                    <div className="space-y-3.5">
                                         {/* Hotels */}
                                         {hotels.length > 0 && (
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                                 <div className="flex items-center justify-between">
-                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-blue-500 dark:text-blue-400 flex items-center gap-1.5">
+                                                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-500 dark:text-blue-400 flex items-center gap-1.5">
                                                         <Hotel className="w-3.5 h-3.5" /> Accommodation ({hotels.length})
                                                     </h4>
-                                                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-                                                        <CheckCircle2 className="w-3 h-3" /> All Complete
+                                                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-2.5 h-2.5" /> Complete
                                                     </span>
                                                 </div>
                                                 {hotels.map((h: any) => (
-                                                    <div key={h.id} className="p-3.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                                    <div key={h.id} className="p-3 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-1.5">
                                                         <div className="flex items-start justify-between gap-2">
-                                                            <div>
-                                                                <div className="flex items-center gap-2">
-                                                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{h.name || "Unnamed Hotel"}</p>
+                                                            <div className="min-w-0">
+                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{h.name || "Unnamed Hotel"}</p>
                                                                     <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-1.5 py-0 font-medium">
                                                                         Complete
                                                                     </Badge>
                                                                 </div>
-                                                                {h.address && <p className="text-xs text-slate-500 dark:text-gray-500 mt-0.5">{h.address}</p>}
+                                                                {h.address && <p className="text-[11px] text-slate-500 dark:text-gray-500 mt-0.5 truncate">{h.address}</p>}
                                                             </div>
                                                             {h.starRating && (
-                                                                <div className="flex gap-0.5 shrink-0 pt-1">
+                                                                <div className="flex gap-0.5 shrink-0 pt-0.5">
                                                                     {Array.from({ length: h.starRating }).map((_, i) => (
-                                                                        <Star key={i} className="w-3 h-3 text-yellow-400 fill-yellow-400" />
+                                                                        <Star key={i} className="w-2.5 h-2.5 text-yellow-400 fill-yellow-400" />
                                                                     ))}
                                                                 </div>
                                                             )}
                                                         </div>
-                                                        <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-2 mt-1">
+                                                        <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-1.5">
                                                             <p>Check-in: <span className="text-slate-800 dark:text-zinc-200">{h.checkIn || "—"}</span></p>
                                                             <p>Check-out: <span className="text-slate-800 dark:text-zinc-200">{h.checkOut || "—"}</span></p>
                                                             {h.nights && <p>Nights: <span className="text-slate-800 dark:text-zinc-200">{h.nights}</span></p>}
-                                                            {h.bookingRef && <p>Booking Ref: <span className="text-slate-800 dark:text-zinc-200">{h.bookingRef}</span></p>}
+                                                            {h.bookingRef && <p>Ref: <span className="text-slate-800 dark:text-zinc-200">{h.bookingRef}</span></p>}
                                                         </div>
                                                     </div>
                                                 ))}
@@ -802,42 +804,42 @@ export const TripDetailSheet = ({
 
                                         {/* Flights */}
                                         {flights.length > 0 && (
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                                 <div className="flex items-center justify-between">
-                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                                                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                                                         <Plane className="w-3.5 h-3.5" /> Flights ({flights.length})
                                                     </h4>
-                                                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-                                                        <CheckCircle2 className="w-3 h-3" /> All Complete
+                                                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-2.5 h-2.5" /> Complete
                                                     </span>
                                                 </div>
                                                 {flights.map((f: any) => (
-                                                    <div key={f.id} className="p-3.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-2.5">
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{f.airline || "Airline"} {f.flightNumber || ""}</p>
-                                                                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-1.5 py-0 font-medium">
+                                                    <div key={f.id} className="p-3 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{f.airline || "Airline"} {f.flightNumber || ""}</p>
+                                                                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-1.5 py-0 font-medium shrink-0">
                                                                     Complete
                                                                 </Badge>
                                                             </div>
-                                                            {f.pnr && <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">{f.pnr}</Badge>}
+                                                            {f.pnr && <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 shrink-0">{f.pnr}</Badge>}
                                                         </div>
-                                                        <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-2.5 mt-1">
-                                                            <div className="flex-1">
+                                                        <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-2">
+                                                            <div className="flex-1 min-w-0">
                                                                 <p className="text-[9px] text-slate-400 dark:text-gray-500 uppercase font-semibold">Departure</p>
-                                                                <p className="text-xs text-slate-800 dark:text-zinc-200 font-semibold">{f.departureAirport || "—"}</p>
-                                                                <p className="text-[11px] text-slate-600 dark:text-gray-400">{f.departure || "—"}</p>
+                                                                <p className="text-xs text-slate-800 dark:text-zinc-200 font-semibold truncate">{f.departureAirport || "—"}</p>
+                                                                <p className="text-[10px] text-slate-600 dark:text-gray-400">{f.departure || "—"}</p>
                                                             </div>
-                                                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-gray-600" />
-                                                            <div className="flex-1 text-right">
+                                                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-gray-600 shrink-0" />
+                                                            <div className="flex-1 text-right min-w-0">
                                                                 <p className="text-[9px] text-slate-400 dark:text-gray-500 uppercase font-semibold">Arrival</p>
-                                                                <p className="text-xs text-slate-800 dark:text-zinc-200 font-semibold">{f.arrivalAirport || "—"}</p>
-                                                                <p className="text-[11px] text-slate-600 dark:text-gray-400">{f.arrival || "—"}</p>
+                                                                <p className="text-xs text-slate-800 dark:text-zinc-200 font-semibold truncate">{f.arrivalAirport || "—"}</p>
+                                                                <p className="text-[10px] text-slate-600 dark:text-gray-400">{f.arrival || "—"}</p>
                                                             </div>
                                                         </div>
-                                                        {f.terminal && <p className="text-[10px] text-slate-500 dark:text-gray-500 mt-1">Terminal: <span className="text-slate-800 dark:text-gray-300">{f.terminal}</span></p>}
+                                                        {f.terminal && <p className="text-[10px] text-slate-500 dark:text-gray-500">Terminal: <span className="text-slate-800 dark:text-gray-300">{f.terminal}</span></p>}
                                                         {f.flightType === "connecting" && f.connectingFlightNumber && (
-                                                            <div className="mt-2 p-2 rounded-lg bg-slate-100/60 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 text-[11px] text-slate-600 dark:text-gray-400 space-y-1">
+                                                            <div className="mt-1 p-2 rounded-lg bg-slate-100/60 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 text-[10px] text-slate-600 dark:text-gray-400 space-y-0.5">
                                                                 <p className="font-semibold text-slate-800 dark:text-zinc-200">Connecting: {f.connectingAirline} {f.connectingFlightNumber}</p>
                                                                 <p>{f.connectingDepartureAirport} ({f.connectingDeparture}) → {f.connectingArrivalAirport} ({f.connectingArrival})</p>
                                                             </div>
@@ -849,29 +851,29 @@ export const TripDetailSheet = ({
 
                                         {/* Cabs */}
                                         {cabs.length > 0 && (
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                                 <div className="flex items-center justify-between">
-                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
+                                                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
                                                         <Car className="w-3.5 h-3.5" /> Cabs ({cabs.length})
                                                     </h4>
-                                                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-                                                        <CheckCircle2 className="w-3 h-3" /> All Complete
+                                                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-2.5 h-2.5" /> Complete
                                                     </span>
                                                 </div>
                                                 {cabs.map((c: any) => (
-                                                    <div key={c.id} className="p-3.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-2">
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{c.vehicleType || "Cab"}</p>
-                                                                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-1.5 py-0 font-medium">
+                                                    <div key={c.id} className="p-3 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-1.5">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{c.vehicleType || "Cab"}</p>
+                                                                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-1.5 py-0 font-medium shrink-0">
                                                                     Complete
                                                                 </Badge>
                                                             </div>
-                                                            {c.pickupTime && <span className="text-xs text-slate-600 dark:text-gray-400">{c.pickupTime}</span>}
+                                                            {c.pickupTime && <span className="text-[11px] text-slate-600 dark:text-gray-400 shrink-0">{c.pickupTime}</span>}
                                                         </div>
-                                                        {c.route && <p className="text-xs text-slate-700 dark:text-gray-300">{c.route}</p>}
+                                                        {c.route && <p className="text-[11px] text-slate-700 dark:text-gray-300">{c.route}</p>}
                                                         {(c.driverName || c.driverContact) && (
-                                                            <div className="text-[11px] text-slate-500 dark:text-gray-500 border-t border-slate-200 dark:border-white/5 pt-2 flex justify-between">
+                                                            <div className="text-[10px] text-slate-500 dark:text-gray-500 border-t border-slate-200 dark:border-white/5 pt-1.5 flex justify-between gap-2">
                                                                 <span>Driver: <span className="text-slate-800 dark:text-gray-300">{c.driverName || "TBD"}</span></span>
                                                                 {c.driverContact && <span>Contact: <span className="text-slate-800 dark:text-gray-300">{c.driverContact}</span></span>}
                                                             </div>
@@ -883,28 +885,28 @@ export const TripDetailSheet = ({
 
                                         {/* Buses */}
                                         {buses.length > 0 && (
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                                 <div className="flex items-center justify-between">
-                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-yellow-500 dark:text-yellow-400 flex items-center gap-1.5">
+                                                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-yellow-500 dark:text-yellow-400 flex items-center gap-1.5">
                                                         <Bus className="w-3.5 h-3.5" /> Buses ({buses.length})
                                                     </h4>
-                                                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-                                                        <CheckCircle2 className="w-3 h-3" /> All Complete
+                                                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-2.5 h-2.5" /> Complete
                                                     </span>
                                                 </div>
                                                 {buses.map((b: any) => (
-                                                    <div key={b.id} className="p-3.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-2">
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{b.busType || "Bus"}</p>
-                                                                <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 text-slate-600 dark:text-gray-400 font-medium">
+                                                    <div key={b.id} className="p-3 bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/10 rounded-xl space-y-1.5">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{b.busType || "Bus"}</p>
+                                                                <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 text-slate-600 dark:text-gray-400 font-medium px-1.5 py-0 shrink-0">
                                                                     Complete
                                                                 </Badge>
                                                             </div>
-                                                            {b.pnr && <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 text-slate-600 dark:text-gray-400">{b.pnr}</Badge>}
+                                                            {b.pnr && <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 text-slate-600 dark:text-gray-400 shrink-0">{b.pnr}</Badge>}
                                                         </div>
-                                                        {b.route && <p className="text-xs text-slate-700 dark:text-gray-300">{b.route}</p>}
-                                                        <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-2">
+                                                        {b.route && <p className="text-[11px] text-slate-700 dark:text-gray-300">{b.route}</p>}
+                                                        <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-gray-400 border-t border-slate-200 dark:border-white/5 pt-1.5">
                                                             <p>Report: <span className="text-slate-800 dark:text-zinc-200">{b.reportingTime || "—"}</span></p>
                                                             <p>Depart: <span className="text-slate-800 dark:text-zinc-200">{b.departureTime || "—"}</span></p>
                                                         </div>
@@ -917,39 +919,39 @@ export const TripDetailSheet = ({
                             })()}
                         </TabsContent>
 
-                        <TabsContent value="finances" className="space-y-4 focus-visible:outline-none">
+                        <TabsContent value="finances" className="space-y-3 focus-visible:outline-none">
                             {!hasFinances ? (
-                                <div className="text-center py-12 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-3">
-                                    <Receipt className="w-8 h-8 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
-                                    <p className="text-sm font-semibold">No finance details configured.</p>
+                                <div className="text-center py-8 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                    <Receipt className="w-6 h-6 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
+                                    <p className="text-xs font-semibold">No finance details configured.</p>
                                 </div>
                             ) : !isFinancesExpanded ? (
                                 /* --- SUMMARY FORM (when NOT expanded) --- */
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     {/* Main Summary Card */}
-                                    <div className="p-5 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-4">
-                                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-2.5">
-                                            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+                                    <div className={CRM_UI.sheetSection}>
+                                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-1.5">
+                                            <span className={CRM_UI.sectionTitle}>
                                                 <Receipt className="w-3.5 h-3.5 text-primary" /> Financial Summary
                                             </span>
-                                            <Badge variant="outline" className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20">
+                                            <Badge variant="outline" className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20 px-1.5 py-0">
                                                 {pricingConfig.tiersEnabled && pricingConfig.tiers?.[pricingConfig.selectedTier]?.isActive
                                                     ? `${pricingConfig.selectedTier} Tier`
                                                     : "Standard Quoting"}
                                             </Badge>
                                         </div>
 
-                                        <div className="flex items-baseline justify-between pt-1">
+                                        <div className="flex items-baseline justify-between gap-2">
                                             <div>
-                                                <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Total Client Price</p>
-                                                <p className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">Total Client Price</p>
+                                                <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
                                                     {formatMoney(totalClientPrice, tripCurrency)}
                                                 </p>
                                             </div>
                                             {totalPax > 0 && (
                                                 <div className="text-right">
-                                                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Per Adult</p>
-                                                    <p className="text-sm font-bold text-primary">
+                                                    <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">Per Adult</p>
+                                                    <p className="text-xs font-bold text-primary tabular-nums">
                                                         {formatMoney(pricingBreakdown?.perAdult ?? (trip.adult_pax ? totalClientPrice / trip.adult_pax : totalClientPrice), tripCurrency)}
                                                     </p>
                                                 </div>
@@ -957,27 +959,27 @@ export const TripDetailSheet = ({
                                         </div>
 
                                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-white/5 text-center">
-                                            <div className="p-2.5 rounded-xl bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
+                                            <div className="p-2 rounded-lg bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
                                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Net Cost</p>
-                                                <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 mt-0.5">
+                                                <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 mt-0.5 tabular-nums">
                                                     {formatMoney(totalBaseCost, tripCurrency)}
                                                 </p>
                                             </div>
-                                            <div className="p-2.5 rounded-xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20">
+                                            <div className="p-2 rounded-lg bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20">
                                                 <p className="text-[10px] text-emerald-700 dark:text-emerald-400 uppercase font-semibold">Est. Profit</p>
-                                                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                                                     +{formatMoney(totalMarkupAmount, tripCurrency)}
                                                 </p>
                                             </div>
-                                            <div className="p-2.5 rounded-xl bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
+                                            <div className="p-2 rounded-lg bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
                                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Taxes</p>
-                                                <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 mt-0.5">
+                                                <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 mt-0.5 tabular-nums">
                                                     {totalTaxAmount > 0 ? formatMoney(totalTaxAmount, tripCurrency) : "₹0"}
                                                 </p>
                                             </div>
                                         </div>
 
-                                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-600 dark:text-zinc-400">
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] text-slate-600 dark:text-zinc-400">
                                             <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded-md">
                                                 <Users className="w-3 h-3 text-slate-500" />
                                                 {totalPax > 0 ? `${totalPax} Travelers` : "2 Adults (Default)"}
@@ -999,62 +1001,62 @@ export const TripDetailSheet = ({
                                     <button
                                         type="button"
                                         onClick={() => setIsFinancesExpanded(true)}
-                                        className="w-full flex items-center justify-between p-3.5 bg-white/70 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-200 dark:border-white/10 rounded-2xl transition-all shadow-sm group cursor-pointer text-left"
+                                        className="w-full flex items-center justify-between gap-2 p-2.5 bg-white/70 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-200 dark:border-white/10 rounded-xl transition-all shadow-sm group cursor-pointer text-left"
                                     >
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                                <Receipt className="w-4 h-4" />
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                                <Receipt className="w-3.5 h-3.5" />
                                             </div>
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                                     Show All Finance Details
                                                 </p>
-                                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
                                                     Expand itemized cost breakdown, markup, taxes & milestones
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-1.5 text-primary text-xs font-bold shrink-0">
+                                        <div className="flex items-center gap-1 text-primary text-[11px] font-bold shrink-0">
                                             <span>Expand</span>
-                                            <ChevronDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
+                                            <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
                                         </div>
                                     </button>
                                 </div>
                             ) : (
                                 /* --- EXPANDED FORM (each and every finance detail) --- */
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     {/* Collapse Button with Downward Facing Arrow (rotated) */}
                                     <button
                                         type="button"
                                         onClick={() => setIsFinancesExpanded(false)}
-                                        className="w-full flex items-center justify-between p-3.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 rounded-2xl transition-all shadow-sm group cursor-pointer text-left"
+                                        className="w-full flex items-center justify-between gap-2 p-2.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 rounded-xl transition-all shadow-sm group cursor-pointer text-left"
                                     >
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-8 h-8 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0">
-                                                <Receipt className="w-4 h-4" />
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <div className="w-7 h-7 rounded-lg bg-primary/20 text-primary flex items-center justify-center shrink-0">
+                                                <Receipt className="w-3.5 h-3.5" />
                                             </div>
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                                     All Financial Details
                                                 </p>
-                                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
                                                     Showing every cost item, margin, tax, and milestone calculation
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-1.5 text-primary text-xs font-bold shrink-0">
+                                        <div className="flex items-center gap-1 text-primary text-[11px] font-bold shrink-0">
                                             <span>Collapse</span>
-                                            <ChevronDown className="w-4 h-4 rotate-180 group-hover:-translate-y-0.5 transition-transform" />
+                                            <ChevronDown className="w-3.5 h-3.5 rotate-180 group-hover:-translate-y-0.5 transition-transform" />
                                         </div>
                                     </button>
 
                                     {/* 1. Core Financial Calculation Breakdown */}
-                                    <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-3">
-                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 border-b border-slate-200 dark:border-white/5 pb-2">
+                                    <div className={CRM_UI.sheetSection}>
+                                        <h4 className={cn(CRM_UI.sectionTitle, "border-b border-slate-200 dark:border-white/5 pb-1.5")}>
                                             <TrendingUp className="w-3.5 h-3.5 text-primary" /> Pricing Calculation & Margins
                                         </h4>
-                                        <div className="space-y-2.5 text-xs">
-                                            <div className="flex justify-between items-center">
+                                        <div className="space-y-1.5 text-xs">
+                                            <div className="flex justify-between items-center gap-2">
                                                 <span className="text-slate-600 dark:text-zinc-400">Costing Mode</span>
                                                 <span className="capitalize text-slate-900 dark:text-white font-semibold">
                                                     {pricingConfig.tiersEnabled && pricingConfig.tiers?.[pricingConfig.selectedTier]?.isActive
@@ -1062,39 +1064,39 @@ export const TripDetailSheet = ({
                                                         : "Manual / Itemized"}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center">
+                                            <div className="flex justify-between items-center gap-2">
                                                 <span className="text-slate-600 dark:text-zinc-400">Trip Currency</span>
                                                 <span className="text-slate-900 dark:text-white font-semibold">
                                                     {tripCurrency} ({currencySymbol})
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-slate-600 dark:text-zinc-400">Base Net Cost (Total Vendor Expense)</span>
-                                                <span className="text-slate-900 dark:text-white font-semibold">
+                                            <div className="flex justify-between items-center gap-2">
+                                                <span className="text-slate-600 dark:text-zinc-400">Base Net Cost (Vendor Expense)</span>
+                                                <span className="text-slate-900 dark:text-white font-semibold tabular-nums">
                                                     {formatMoney(totalBaseCost, tripCurrency)}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center">
+                                            <div className="flex justify-between items-center gap-2">
                                                 <span className="text-slate-600 dark:text-zinc-400">
                                                     Markup ({pricingConfig.markupType === "percentage" ? `${pricingConfig.markupValue}%` : "Flat"})
                                                 </span>
-                                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
                                                     + {formatMoney(totalMarkupAmount, tripCurrency)}
                                                 </span>
                                             </div>
                                             {totalTaxAmount > 0 && (
-                                                <div className="flex justify-between items-center">
+                                                <div className="flex justify-between items-center gap-2">
                                                     <span className="text-slate-600 dark:text-zinc-400">
                                                         Taxes ({pricingConfig.taxPercentage || 0}%)
                                                     </span>
-                                                    <span className="text-slate-700 dark:text-zinc-300 font-semibold">
+                                                    <span className="text-slate-700 dark:text-zinc-300 font-semibold tabular-nums">
                                                         + {formatMoney(totalTaxAmount, tripCurrency)}
                                                     </span>
                                                 </div>
                                             )}
-                                            <div className="flex justify-between items-center border-t border-slate-200 dark:border-white/5 pt-2.5 text-sm">
+                                            <div className="flex justify-between items-center border-t border-slate-200 dark:border-white/5 pt-2 text-xs">
                                                 <span className="font-bold text-slate-900 dark:text-white">Quoted Client Gross Price</span>
-                                                <span className="font-black text-primary text-base">
+                                                <span className="font-black text-primary text-sm tabular-nums">
                                                     {formatMoney(totalClientPrice, tripCurrency)}
                                                 </span>
                                             </div>
@@ -1102,21 +1104,21 @@ export const TripDetailSheet = ({
 
                                         {/* Pax Breakdown if pax > 0 */}
                                         {totalPax > 0 && (
-                                            <div className="mt-3 p-3 rounded-xl bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5 text-xs space-y-1.5">
+                                            <div className="mt-2 p-2.5 rounded-lg bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5 text-[11px] space-y-1">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                                                     Per-Person Rates ({totalPax} Total Pax)
                                                 </p>
-                                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                                <div className="grid grid-cols-2 gap-2 pt-0.5">
                                                     <div>
                                                         <span className="text-slate-500 dark:text-zinc-400">Adult ({trip.adult_pax || pricingConfig.adultPax || 2}): </span>
-                                                        <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                                                        <span className="font-semibold text-slate-800 dark:text-zinc-200 tabular-nums">
                                                             {formatMoney(pricingBreakdown?.perAdult ?? (trip.adult_pax ? totalClientPrice / trip.adult_pax : totalClientPrice), tripCurrency)} / pax
                                                         </span>
                                                     </div>
                                                     {(trip.child_pax ?? 0) > 0 && (
                                                         <div>
                                                             <span className="text-slate-500 dark:text-zinc-400">Child ({trip.child_pax}): </span>
-                                                            <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                                                            <span className="font-semibold text-slate-800 dark:text-zinc-200 tabular-nums">
                                                                 {formatMoney(pricingBreakdown?.perChild ?? 0, tripCurrency)} / pax
                                                             </span>
                                                         </div>
@@ -1127,9 +1129,9 @@ export const TripDetailSheet = ({
                                     </div>
 
                                     {/* 2. Each and Every Itemized Expense Detail */}
-                                    <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-3">
-                                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-2">
-                                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+                                    <div className={CRM_UI.sheetSection}>
+                                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-1.5 gap-2">
+                                            <h4 className={CRM_UI.sectionTitle}>
                                                 <Layers className="w-3.5 h-3.5 text-primary" /> Itemized Line Items ({allLineItems.length})
                                             </h4>
                                             <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
@@ -1138,21 +1140,21 @@ export const TripDetailSheet = ({
                                         </div>
 
                                         {allLineItems.length > 0 ? (
-                                            <div className="space-y-2.5">
+                                            <div className="space-y-1.5">
                                                 {allLineItems.map((item, idx) => {
                                                     const badge = getCategoryBadge(item.category);
                                                     const CategoryIcon = badge.icon;
                                                     return (
                                                         <div
                                                             key={item.id || idx}
-                                                            className="p-3 bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 rounded-xl space-y-2 hover:border-slate-300 dark:hover:border-white/10 transition-colors"
+                                                            className="p-2.5 bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 rounded-lg space-y-1.5 hover:border-slate-300 dark:hover:border-white/10 transition-colors"
                                                         >
                                                             <div className="flex items-start justify-between gap-2">
                                                                 <div className="min-w-0">
                                                                     <div className="flex items-center gap-1.5">
                                                                         <Badge
                                                                             variant="outline"
-                                                                            className={cn("text-[9px] px-1.5 py-0 flex items-center gap-1 font-semibold", badge.classes)}
+                                                                            className={cn("text-[9px] px-1.5 py-0 flex items-center gap-1 font-semibold shrink-0", badge.classes)}
                                                                         >
                                                                             <CategoryIcon className="w-2.5 h-2.5" />
                                                                             {badge.label}
@@ -1162,14 +1164,14 @@ export const TripDetailSheet = ({
                                                                         </p>
                                                                     </div>
                                                                 </div>
-                                                                <span className="text-xs font-bold text-slate-900 dark:text-white shrink-0">
+                                                                <span className="text-xs font-bold text-slate-900 dark:text-white shrink-0 tabular-nums">
                                                                     {formatMoney(item.grossCost, item.currency || tripCurrency)}
                                                                 </span>
                                                             </div>
 
-                                                            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-white/5">
+                                                            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-white/5">
                                                                 <span>
-                                                                    Net Base: <strong className="text-slate-700 dark:text-zinc-300">{formatMoney(item.netCost, item.currency || tripCurrency)}</strong>
+                                                                    Net Base: <strong className="text-slate-700 dark:text-zinc-300 tabular-nums">{formatMoney(item.netCost, item.currency || tripCurrency)}</strong>
                                                                 </span>
                                                                 <span>
                                                                     Markup: <strong className="text-emerald-600 dark:text-emerald-400">+{item.markupPct}%</strong> ({formatMoney(item.grossCost - item.netCost, item.currency || tripCurrency)})
@@ -1180,15 +1182,15 @@ export const TripDetailSheet = ({
                                                 })}
 
                                                 {/* Line items totals footer */}
-                                                <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-xs flex justify-between items-center font-bold">
+                                                <div className="p-2.5 rounded-lg bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-xs flex justify-between items-center font-bold">
                                                     <span className="text-slate-700 dark:text-zinc-300">Total of {allLineItems.length} Items</span>
-                                                    <span className="text-primary font-black text-sm">
+                                                    <span className="text-primary font-black text-sm tabular-nums">
                                                         {formatMoney(allLineItems.reduce((acc, it) => acc + it.grossCost, 0), tripCurrency)}
                                                     </span>
                                                 </div>
                                             </div>
                                         ) : (
-                                            <div className="text-center py-6 text-slate-500 dark:text-zinc-400 text-xs">
+                                            <div className="text-center py-4 text-slate-500 dark:text-zinc-400 text-xs">
                                                 Package-level cost quoted without itemized item breakdown.
                                             </div>
                                         )}
@@ -1196,25 +1198,25 @@ export const TripDetailSheet = ({
 
                                     {/* 3. Payment Milestones Schedule */}
                                     {pricingBreakdown?.milestoneAmounts && pricingBreakdown.milestoneAmounts.length > 0 && (
-                                        <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-3">
-                                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 border-b border-slate-200 dark:border-white/5 pb-2">
+                                        <div className={CRM_UI.sheetSection}>
+                                            <h4 className={cn(CRM_UI.sectionTitle, "border-b border-slate-200 dark:border-white/5 pb-1.5")}>
                                                 <CreditCard className="w-3.5 h-3.5 text-primary" /> Payment Milestones Schedule ({pricingBreakdown.milestoneAmounts.length})
                                             </h4>
-                                            <div className="space-y-2.5">
+                                            <div className="space-y-1.5">
                                                 {pricingBreakdown.milestoneAmounts.map((m: any, idx: number) => (
                                                     <div
                                                         key={idx}
-                                                        className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 flex justify-between items-center text-xs"
+                                                        className="p-2.5 rounded-lg bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 flex justify-between items-center text-xs gap-2"
                                                     >
-                                                        <div>
-                                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                                        <div className="min-w-0">
+                                                            <p className="font-semibold text-slate-900 dark:text-white truncate">
                                                                 {m.name || m.title || `Milestone ${idx + 1}`}
                                                             </p>
                                                             <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
                                                                 {m.percentage}% due {m.dueDate ? `· ${m.dueDate}` : ""}
                                                             </p>
                                                         </div>
-                                                        <span className="font-bold text-primary text-sm">
+                                                        <span className="font-bold text-primary text-xs shrink-0 tabular-nums">
                                                             {formatMoney(m.amount, tripCurrency)}
                                                         </span>
                                                     </div>
@@ -1224,36 +1226,36 @@ export const TripDetailSheet = ({
                                     )}
 
                                     {/* 4. Payment Collection & Tracking */}
-                                    <div className="p-4 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-xl rounded-2xl space-y-3">
-                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 border-b border-slate-200 dark:border-white/5 pb-2">
+                                    <div className={CRM_UI.sheetSection}>
+                                        <h4 className={cn(CRM_UI.sectionTitle, "border-b border-slate-200 dark:border-white/5 pb-1.5")}>
                                             <Wallet className="w-3.5 h-3.5 text-primary" /> Payment Collection & Balance
                                         </h4>
                                         <div className="grid grid-cols-2 gap-2 text-center text-xs">
-                                            <div className="p-3 rounded-xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20">
+                                            <div className="p-2.5 rounded-lg bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20">
                                                 <p className="text-[10px] text-emerald-700 dark:text-emerald-400 uppercase font-semibold">Total Paid</p>
-                                                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                                                     {formatMoney(totalPaid, tripCurrency)}
                                                 </p>
                                             </div>
-                                            <div className="p-3 rounded-xl bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
+                                            <div className="p-2.5 rounded-lg bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
                                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Balance Due</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
                                                     {formatMoney(balanceDue, tripCurrency)}
                                                 </p>
                                             </div>
                                         </div>
 
                                         {payments.length > 0 && (
-                                            <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-white/5">
+                                            <div className="space-y-1 pt-1.5 border-t border-slate-200 dark:border-white/5">
                                                 <p className="text-[10px] uppercase font-semibold text-slate-500 dark:text-zinc-400">Payment Transactions</p>
                                                 {payments.map((p: any) => (
-                                                    <div key={p.id} className="flex justify-between items-center text-xs p-2 rounded-lg bg-slate-100/50 dark:bg-white/[0.02]">
-                                                        <div>
+                                                    <div key={p.id} className="flex justify-between items-center text-[11px] p-2 rounded-lg bg-slate-100/50 dark:bg-white/[0.02] gap-2">
+                                                        <div className="min-w-0">
                                                             <span className="font-semibold text-slate-800 dark:text-zinc-200 capitalize">{p.method?.replace('_', ' ') || 'Payment'}</span>
                                                             {p.reference && <span className="text-[10px] text-slate-400 ml-1.5">Ref: {p.reference}</span>}
                                                             {p.date && <p className="text-[10px] text-slate-400">{formatDate(p.date)}</p>}
                                                         </div>
-                                                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                                        <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
                                                             +{formatMoney(Number(p.amount) || 0, tripCurrency)}
                                                         </span>
                                                     </div>
@@ -1265,7 +1267,7 @@ export const TripDetailSheet = ({
                             )}
                         </TabsContent>
 
-                        <TabsContent value="inclusions" className="space-y-4 focus-visible:outline-none">
+                        <TabsContent value="inclusions" className="space-y-2.5 focus-visible:outline-none">
                             {(() => {
                                 const inclusions = trip.itinerary_data?.inclusions || "";
                                 const exclusions = trip.itinerary_data?.exclusions || "";
@@ -1276,53 +1278,53 @@ export const TripDetailSheet = ({
 
                                 if (!hasPolicies) {
                                     return (
-                                        <div className="text-center py-12 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-3">
-                                            <ScrollText className="w-8 h-8 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
-                                            <p className="text-sm">No inclusions or policy details configured.</p>
+                                        <div className="text-center py-8 text-slate-500 dark:text-gray-500 bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/10 rounded-xl space-y-2">
+                                            <ScrollText className="w-6 h-6 mx-auto text-slate-400 dark:text-gray-600 opacity-40" />
+                                            <p className="text-xs">No inclusions or policy details configured.</p>
                                         </div>
                                     );
                                 }
 
                                 return (
-                                    <div className="space-y-5">
+                                    <div className="space-y-2.5">
                                         {inclusions && (
-                                            <div className="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-xl space-y-1.5">
-                                                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                                                    <CheckCircle2 className="w-3.5 h-3.5" /> Inclusions
+                                            <div className="p-3 bg-emerald-500/5 border border-emerald-500/10 rounded-xl space-y-1">
+                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                                                    <CheckCircle2 className="w-3 h-3" /> Inclusions
                                                 </h4>
-                                                <p className="text-xs text-emerald-900 dark:text-emerald-200/95 whitespace-pre-wrap leading-relaxed">{inclusions}</p>
+                                                <p className="text-[11px] text-emerald-900 dark:text-emerald-200/95 whitespace-pre-wrap leading-relaxed">{inclusions}</p>
                                             </div>
                                         )}
                                         {exclusions && (
-                                            <div className="p-4 bg-rose-500/5 border border-rose-500/10 rounded-xl space-y-1.5">
-                                                <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                                                    <XCircle className="w-3.5 h-3.5" /> Exclusions
+                                            <div className="p-3 bg-rose-500/5 border border-rose-500/10 rounded-xl space-y-1">
+                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                                                    <XCircle className="w-3 h-3" /> Exclusions
                                                 </h4>
-                                                <p className="text-xs text-rose-900 dark:text-rose-200/95 whitespace-pre-wrap leading-relaxed">{exclusions}</p>
+                                                <p className="text-[11px] text-rose-900 dark:text-rose-200/95 whitespace-pre-wrap leading-relaxed">{exclusions}</p>
                                             </div>
                                         )}
                                         {cancellation && (
-                                            <div className="p-4 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl space-y-1.5">
-                                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
-                                                    <AlertCircle className="w-3.5 h-3.5" /> Cancellation Policy
+                                            <div className="p-3 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl space-y-1">
+                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
+                                                    <AlertCircle className="w-3 h-3" /> Cancellation Policy
                                                 </h4>
-                                                <p className="text-xs text-slate-700 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed">{cancellation}</p>
+                                                <p className="text-[11px] text-slate-700 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed">{cancellation}</p>
                                             </div>
                                         )}
                                         {payment && (
-                                            <div className="p-4 bg-indigo-500/5 border border-indigo-500/10 rounded-xl space-y-1.5">
-                                                <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
-                                                    <CreditCard className="w-3.5 h-3.5" /> Payment Methods
+                                            <div className="p-3 bg-indigo-500/5 border border-indigo-500/10 rounded-xl space-y-1">
+                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+                                                    <CreditCard className="w-3 h-3" /> Payment Methods
                                                 </h4>
-                                                <p className="text-xs text-indigo-900 dark:text-indigo-200/95 whitespace-pre-wrap leading-relaxed">{payment}</p>
+                                                <p className="text-[11px] text-indigo-900 dark:text-indigo-200/95 whitespace-pre-wrap leading-relaxed">{payment}</p>
                                             </div>
                                         )}
                                         {terms && (
-                                            <div className="p-4 bg-blue-500/5 border border-blue-500/10 rounded-xl space-y-1.5">
-                                                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
-                                                    <ScrollText className="w-3.5 h-3.5" /> Terms & Conditions
+                                            <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl space-y-1">
+                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                                                    <ScrollText className="w-3 h-3" /> Terms & Conditions
                                                 </h4>
-                                                <p className="text-xs text-blue-900 dark:text-blue-200/95 whitespace-pre-wrap leading-relaxed">{terms}</p>
+                                                <p className="text-[11px] text-blue-900 dark:text-blue-200/95 whitespace-pre-wrap leading-relaxed">{terms}</p>
                                             </div>
                                         )}
                                     </div>

@@ -137,26 +137,26 @@ export function FilterToggleButton({
             aria-label={fullLabel}
             title={fullLabel}
             className={cn(
-                "relative h-10 px-2.5 rounded-xl bg-white/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center gap-0.5 shrink-0 cursor-pointer active:scale-95 transition-all",
+                "relative h-8 px-2 rounded-lg bg-white/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center gap-0.5 shrink-0 cursor-pointer active:scale-95 transition-all",
                 expanded && "bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary shadow-sm",
                 className
             )}
         >
             <StitchIcon
                 name="tune"
-                size={17}
+                size={15}
                 className={expanded ? "text-primary" : "text-slate-700 dark:text-zinc-200"}
             />
             <StitchIcon
                 name="keyboard_arrow_down"
-                size={16}
+                size={14}
                 className={cn(
                     "transition-transform duration-200",
                     expanded ? "rotate-180 text-primary" : "opacity-70"
                 )}
             />
             {!expanded && activeCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-primary text-white flex items-center justify-center shadow-sm leading-none">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold bg-primary text-white flex items-center justify-center shadow-sm leading-none">
                     {activeCount}
                 </span>
             )}
@@ -403,7 +403,7 @@ export function ScrollDockToolbar({
                     >
                         <div
                             ref={fixedBarRef}
-                            className={cn("crm-container py-2", dockedContainerClassName)}
+                            className={cn("crm-container py-1.5", dockedContainerClassName)}
                         >
                             {children({
                                 mode: "docked",

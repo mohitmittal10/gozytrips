@@ -17,6 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 import { ScrollDockToolbar } from "@/components/crm/ScrollDockToolbar";
 import { StitchIcon } from "@/components/pdf/logistics-helpers";
+import { CRM_UI } from "@/app/(site)/crm/config/crm-ui";
+import { CrmEmptyState } from "@/app/(site)/crm/components/CrmPrimitives";
 import type { TripFinancial } from "@/types/financial";
 import type { Currency } from "@/types/pricing";
 import { ProfessionalInvoice } from "./ProfessionalInvoice";
@@ -161,7 +163,7 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
 
     return (
         <>
-            <div className="space-y-5">
+            <div className="space-y-3.5">
                 {/* Search & Header */}
                 <ScrollDockToolbar dockId="crm-finance-invoices-toolbar">
                     {({ mode, inputRef, tabFocusable }) => {
@@ -171,16 +173,15 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                         return (
                             <div
                                 className={cn(
-                                    "flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5",
-                                    !isCompact &&
-                                        "bg-white/70 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/[0.08] p-2.5 sm:p-3 rounded-2xl backdrop-blur-xl shadow-[0_6px_28px_rgba(15,23,42,0.05)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+                                    "flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2",
+                                    !isCompact && CRM_UI.toolbarCard
                                 )}
                             >
-                                <div className="group relative flex-1">
+                                <div className="group relative flex-1 min-w-[160px]">
                                     <StitchIcon
                                         name="search"
-                                        size={17}
-                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
+                                        size={15}
+                                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-focus-within:text-primary transition-colors pointer-events-none"
                                     />
                                     <Input
                                         ref={inputRef}
@@ -189,7 +190,8 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         className={cn(
-                                            "pl-10 pr-9 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 h-9 sm:h-10",
+                                            CRM_UI.controlInput,
+                                            "h-8",
                                             isCompact
                                                 ? "bg-white/85 dark:bg-white/[0.06] border-slate-200/90 dark:border-white/10"
                                                 : "bg-slate-100/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10"
@@ -202,17 +204,17 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                                             onClick={() => setSearchQuery("")}
                                             aria-label="Clear search"
                                             title="Clear search"
-                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
                                         >
-                                            <StitchIcon name="close" size={15} />
+                                            <StitchIcon name="close" size={14} />
                                         </button>
                                     )}
                                 </div>
                                 <div
                                     title={`${filteredFinancials.length} invoices`}
-                                    className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-zinc-300 bg-slate-100/90 dark:bg-white/[0.05] px-3 h-9 sm:h-10 rounded-xl border border-slate-200/80 dark:border-white/10 shrink-0 font-semibold"
+                                    className="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-zinc-300 bg-slate-100/90 dark:bg-white/[0.05] px-2.5 h-8 rounded-lg border border-slate-200/80 dark:border-white/10 shrink-0 font-semibold tabular-nums"
                                 >
-                                    <StitchIcon name="description" size={15} className="text-primary" />
+                                    <StitchIcon name="description" size={14} className="text-primary" />
                                     <span>{filteredFinancials.length}</span>
                                 </div>
                             </div>
@@ -221,7 +223,7 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                 </ScrollDockToolbar>
 
                 {/* Grid of Invoice Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {filteredFinancials.map((fin) => {
                         const totalPaid = fin.payments.reduce((s, p) => s + p.amount, 0);
                         const balance = fin.clientPrice - totalPaid;
@@ -231,7 +233,7 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                         return (
                             <div
                                 key={fin.tripId || fin.itineraryId}
-                                className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] hover:border-primary/40 dark:hover:border-white/[0.15] transition-all rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
+                                className={cn(CRM_UI.surfaceCard, "hover:border-primary/40 transition-all overflow-hidden flex flex-col justify-between")}
                             >
                                 {/* Card Top accent */}
                                 <div className={cn(
@@ -239,31 +241,33 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                                     isFullyPaid ? "bg-gradient-to-r from-emerald-500 to-green-400" : "bg-gradient-to-r from-amber-500 to-orange-400"
                                 )} />
 
-                                <div className="p-5 space-y-4 flex-1">
+                                <div className="p-3.5 space-y-2.5 flex-1 min-w-0">
                                     {/* Header Row */}
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="space-y-0.5">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{fin.clientName}</p>
+                                    <div className="flex items-start justify-between gap-2 min-w-0">
+                                        <div className="space-y-0.5 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{fin.clientName}</p>
                                             </div>
                                             {fin.clientEmail && (
-                                                <p className="text-[11px] text-slate-500 dark:text-zinc-500 font-mono">{fin.clientEmail}</p>
+                                                <p className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono truncate">{fin.clientEmail}</p>
                                             )}
-                                            <p className="text-xs text-slate-700 dark:text-zinc-300 mt-1 font-medium">
+                                            <p className="text-[11px] text-slate-700 dark:text-zinc-300 mt-0.5 font-medium truncate">
                                                 {fin.tripTitle} <span className="text-slate-400 dark:text-zinc-500">·</span> <span className="text-slate-800 dark:text-zinc-300">{fin.destination}</span>
                                             </p>
                                             {fin.startDate && (
-                                                <p className="text-[11px] text-slate-500 dark:text-zinc-500 flex items-center gap-1 mt-0.5">
-                                                    <Calendar className="w-3 h-3" />
-                                                    {new Date(fin.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                                                    {fin.endDate && ` – ${new Date(fin.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}
+                                                <p className="text-[10px] text-slate-500 dark:text-zinc-500 flex items-center gap-1 mt-0.5 tabular-nums">
+                                                    <Calendar className="w-3 h-3 shrink-0" />
+                                                    <span>
+                                                        {new Date(fin.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                                                        {fin.endDate && ` – ${new Date(fin.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}
+                                                    </span>
                                                 </p>
                                             )}
                                         </div>
                                         <Badge
                                             variant="secondary"
                                             className={cn(
-                                                "text-[10px] font-bold border shrink-0 uppercase tracking-wider",
+                                                "text-[9px] font-bold border shrink-0 uppercase tracking-wider px-1.5 py-0 leading-4",
                                                 isFullyPaid
                                                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
                                                     : totalPaid > 0
@@ -276,55 +280,55 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                                     </div>
 
                                     {/* Progress Bar */}
-                                    <div className="space-y-1.5">
-                                        <div className="flex justify-between text-[11px]">
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-[11px] tabular-nums">
                                             <span className="text-slate-600 dark:text-zinc-400">Collected: <strong className="text-emerald-600 dark:text-emerald-400">{fm(totalPaid, fin.currency)}</strong></span>
                                             <span className="text-slate-600 dark:text-zinc-400">Total: <strong className="text-slate-900 dark:text-white">{fm(fin.clientPrice, fin.currency)}</strong></span>
                                         </div>
-                                        <div className="h-1.5 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden border border-slate-300 dark:border-white/5">
+                                        <div className="h-1.5 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden border border-slate-300/70 dark:border-white/5">
                                             <div
-                                                className={cn("h-full rounded-full transition-all duration-700", isFullyPaid ? "bg-emerald-600 dark:bg-emerald-500" : "bg-amber-500")}
+                                                className={cn("h-full rounded-full transition-all duration-500", isFullyPaid ? "bg-emerald-600 dark:bg-emerald-500" : "bg-amber-500")}
                                                 style={{ width: `${paidPct}%` }}
                                             />
                                         </div>
                                         {!isFullyPaid && balance > 0 && (
-                                            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold text-right">
+                                            <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold text-right tabular-nums">
                                                 {fm(Math.max(0, balance), fin.currency)} outstanding
                                             </p>
                                         )}
                                     </div>
 
                                     {/* Financial Breakdown */}
-                                    <div className="grid grid-cols-3 gap-2 text-center">
+                                    <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
                                         {[
                                             { label: "Package", value: fm(fin.clientPrice, fin.currency), color: "text-slate-900 dark:text-white" },
                                             { label: "Received", value: fm(totalPaid, fin.currency), color: "text-emerald-600 dark:text-emerald-400" },
                                             { label: "Outstanding", value: fm(Math.max(0, balance), fin.currency), color: balance > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400" },
                                         ].map(({ label, value, color }) => (
-                                            <div key={label} className="p-2 bg-slate-100 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl">
-                                                <p className="text-[9px] text-slate-500 dark:text-zinc-500 uppercase tracking-wider font-bold">{label}</p>
-                                                <p className={cn("text-xs font-bold mt-0.5", color)}>{value}</p>
+                                            <div key={label} className="p-1.5 bg-slate-100/80 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-lg min-w-0">
+                                                <p className="text-[9px] text-slate-500 dark:text-zinc-500 uppercase tracking-wider font-bold truncate">{label}</p>
+                                                <p className={cn("text-[11px] font-bold mt-0.5 truncate", color)}>{value}</p>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
 
                                 {/* Actions */}
-                                <div className="flex items-center gap-2 p-5 pt-0">
+                                <div className="flex items-center gap-1.5 px-3.5 pb-3.5 pt-0">
                                     <Button
                                         variant="secondary"
                                         size="sm"
-                                        className="h-9 text-xs bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-900 dark:text-white border border-slate-200 dark:border-white/15 flex-1 transition-all font-semibold rounded-xl cursor-pointer"
+                                        className="h-8 text-[11px] bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-900 dark:text-white border border-slate-200 dark:border-white/15 flex-1 transition-all font-semibold rounded-lg cursor-pointer"
                                         onClick={() => handleOpenInvoicePreview(fin)}
                                     >
-                                        <Eye className="w-3.5 h-3.5 mr-1.5" />
+                                        <Eye className="w-3.5 h-3.5 mr-1" />
                                         <span>Preview Invoice</span>
                                     </Button>
 
                                     <Button
                                         variant="secondary"
                                         size="sm"
-                                        className="h-9 text-xs bg-primary/15 hover:bg-primary text-primary hover:text-slate-900 dark:hover:text-white border border-primary/30 transition-all font-semibold rounded-xl cursor-pointer px-3"
+                                        className="h-8 text-[11px] bg-primary/15 hover:bg-primary text-primary hover:text-slate-900 dark:hover:text-white border border-primary/30 transition-all font-semibold rounded-lg cursor-pointer px-2.5"
                                         onClick={() => handleDirectPrint(fin)}
                                         title="Print / Save as PDF"
                                     >
@@ -336,10 +340,13 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                     })}
 
                     {filteredFinancials.length === 0 && (
-                        <div className="col-span-full text-center py-16 bg-white/60 dark:bg-white/[0.01] border border-slate-200 dark:border-white/5 rounded-2xl space-y-2">
-                            <FileText className="w-10 h-10 text-slate-400 dark:text-zinc-600 mx-auto mb-3" />
-                            <p className="text-sm text-slate-600 dark:text-gray-400 font-medium">No invoices matched your search.</p>
-                            <p className="text-xs text-slate-500 dark:text-gray-600">Try adjusting your search or add trips in The Lab.</p>
+                        <div className="col-span-full">
+                            <CrmEmptyState
+                                icon={<FileText className="w-8 h-8" />}
+                                title="No invoices matched your search."
+                                description="Try adjusting your search or add trips in The Lab."
+                                compact
+                            />
                         </div>
                     )}
                 </div>
@@ -347,30 +354,30 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
 
             {/* Professional Invoice Preview Modal */}
             <Dialog open={showInvoiceModal} onOpenChange={setShowInvoiceModal}>
-                <DialogContent className="bg-white dark:bg-[#0c0c0e]/98 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-[860px] max-h-[90vh] overflow-y-auto shadow-2xl p-0 rounded-2xl">
+                <DialogContent className="bg-white dark:bg-[#0c0c0e]/98 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-[860px] max-h-[90vh] overflow-y-auto shadow-2xl p-0 rounded-xl">
                     {/* Modal Header */}
-                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 sticky top-0 bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-xl z-10">
-                        <div>
-                            <DialogTitle className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-                                <FileText className="w-4 h-4 text-primary" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-white/10 sticky top-0 bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-xl z-10">
+                        <div className="min-w-0">
+                            <DialogTitle className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                                <FileText className="w-4 h-4 text-primary shrink-0" />
                                 Professional Invoice
                             </DialogTitle>
-                            <DialogDescription className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
+                            <DialogDescription className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5 truncate">
                                 {selectedInvoiceFin?.clientName} · {selectedInvoiceFin?.tripTitle}
                             </DialogDescription>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 shrink-0">
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="w-9 h-9 rounded-xl bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 cursor-pointer transition-all"
+                                className="w-8 h-8 rounded-lg bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-200 cursor-pointer transition-all"
                                 onClick={handleRefreshInvoice}
                                 title="Refresh Invoice"
                             >
-                                <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-primary")} />
+                                <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin text-primary")} />
                             </Button>
                             <Button
-                                className="aurora-gradient text-slate-900 dark:text-white text-xs h-9 font-bold rounded-xl border-none hover:brightness-110 cursor-pointer flex items-center gap-2 px-4"
+                                className={CRM_UI.primaryCtaBtn}
                                 onClick={handlePrintInvoice}
                             >
                                 <Printer className="w-3.5 h-3.5" />
@@ -380,7 +387,7 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                     </div>
 
                     {/* Invoice Preview */}
-                    <div className="p-6">
+                    <div className="p-4 sm:p-5">
                         {/* Paper shadow wrapper */}
                         <div style={{
                             boxShadow: "0 20px 60px rgba(0,0,0,0.15), 0 4px 16px rgba(0,0,0,0.1)",
