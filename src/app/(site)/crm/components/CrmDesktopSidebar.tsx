@@ -56,7 +56,7 @@ export function CrmDesktopSidebar({
                                         title={!isSidebarExpanded ? tab.label : undefined}
                                         aria-label={tab.label}
                                         className={cn(
-                                            "transition-all group cursor-pointer",
+                                            "transition-colors group cursor-pointer",
                                             isSidebarExpanded
                                                 ? cn(
                                                       "w-full justify-start px-2.5",

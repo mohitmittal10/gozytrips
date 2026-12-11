@@ -142,7 +142,7 @@ function CrmAppShell({ navHeight, mobileNavRef }: CrmAppShellProps) {
                                             data-crm-tab={tab.id}
                                             onClick={() => setActiveTab(tab.id)}
                                             className={cn(
-                                                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all shrink-0 border cursor-pointer",
+                                                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors shrink-0 border cursor-pointer",
                                                 isActive
                                                     ? "bg-primary/10 dark:bg-primary/20 text-slate-900 dark:text-white border-primary/30 dark:border-primary/40 font-bold"
                                                     : "bg-white/75 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border-slate-200/80 dark:border-white/10 hover:bg-slate-200/50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"

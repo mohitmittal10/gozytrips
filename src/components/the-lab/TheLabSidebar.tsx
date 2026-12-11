@@ -72,6 +72,7 @@ const TheLabSidebar = React.memo(function TheLabSidebar({
 
         {/* Plus Button */}
         <button
+          type="button"
           onClick={handleCreateNew}
           className={cn(
             "group relative flex items-center transition-all duration-200 rounded-xl mb-4 cursor-pointer",
@@ -112,9 +113,10 @@ const TheLabSidebar = React.memo(function TheLabSidebar({
           ].map((item) => (
             <button
               key={item.id}
+              type="button"
               onClick={() => setActiveLabTab(item.id)}
               className={cn(
-                "relative group flex items-center rounded-xl transition-all duration-200 cursor-pointer",
+                "relative group flex items-center rounded-xl transition-colors duration-200 cursor-pointer",
                 isSidebarExpanded ? "w-full px-4 gap-3 h-11" : "justify-center w-10 h-10",
                 activeLabTab === item.id
                   ? 'bg-primary/20 text-slate-900 dark:text-white font-bold border border-primary/40 hover:bg-primary/25'
@@ -139,6 +141,7 @@ const TheLabSidebar = React.memo(function TheLabSidebar({
         {/* Bottom Toggle */}
         <div className="flex flex-col items-center gap-1 w-full mt-auto pt-4 border-t border-white/5">
           <button
+            type="button"
             onClick={() => setIsSidebarExpanded(!isSidebarExpanded)}
             className={cn(
               "relative group flex items-center transition-all duration-200 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.08] rounded-xl mt-1 cursor-pointer",

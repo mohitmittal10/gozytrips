@@ -42,12 +42,13 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
         ].map((item) => (
           <button
             key={item.id}
+            type="button"
             onClick={() => {
               if (item.id === 'new') handleCreateNew();
               else setActiveLabTab(item.id);
             }}
             className={cn(
-              "flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg transition-all duration-200 whitespace-nowrap flex-grow shrink-0 min-h-[40px]",
+              "flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg transition-colors duration-200 whitespace-nowrap flex-grow shrink-0 min-h-[40px]",
               activeLabTab === item.id
                 ? 'bg-primary text-white shadow-lg shadow-primary/25'
                 : 'text-gray-500 hover:text-primary hover:bg-white/[0.06]'
