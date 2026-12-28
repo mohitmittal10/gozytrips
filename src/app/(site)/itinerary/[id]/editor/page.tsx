@@ -46,7 +46,7 @@ function EditorToolbar({
     onThemeChange: (theme: PdfTheme) => void;
 }) {
     return (
-        <div className="fixed top-0 left-0 right-0 z-[9999] bg-white/90 dark:bg-zinc-950/95 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-xl flex flex-wrap lg:flex-nowrap items-center justify-between px-3 sm:px-6 py-2 lg:py-0 min-h-[56px] lg:h-14 font-sans gap-2 sm:gap-4 overflow-x-auto hide-scrollbar">
+        <div className="bg-white/95 dark:bg-zinc-950/95 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-xl flex flex-wrap lg:flex-nowrap items-center justify-between px-3 sm:px-6 py-2 lg:py-0 min-h-[56px] lg:h-14 font-sans gap-2 sm:gap-4">
             {/* Left: back + title */}
             <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 shrink-0">
                 <button
@@ -885,10 +885,7 @@ export default function LuxuryEditorPage() {
             if (path.includes("activities[") || path.startsWith("daySummaries[")) {
                 text = cleanHtmlToBulletText(htmlContent || textContent);
             } else if (/<[a-z][\s\S]*>/i.test(htmlContent)) {
-                const stripped = htmlContent
-                    .replace(/<\/?(span|div|p|header|section|ul|ol|li)[^>]*>/gi, "")
-                    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-                    .trim();
+                const stripped = cleanSimpleFieldText(htmlContent);
                 text = stripped || textContent;
             }
 
@@ -1420,27 +1417,29 @@ export default function LuxuryEditorPage() {
 
     return (
         <>
-            {/* Toolbar */}
-            <EditorToolbar
-                saving={saving}
-                saved={saved}
-                dirty={dirty}
-                onSave={handleSave}
-                onToggleEdit={handleToggleEdit}
-                onAddDay={handleAddDay}
-                editMode={editMode}
-                itineraryTitle={itinerary?.title || ""}
-                onBack={() => router.back()}
-                selectedTheme={selectedTheme}
-                onThemeChange={handleThemeChange}
-            />
+            <div className="sticky top-0 z-[9999] w-full">
+                {/* Toolbar */}
+                <EditorToolbar
+                    saving={saving}
+                    saved={saved}
+                    dirty={dirty}
+                    onSave={handleSave}
+                    onToggleEdit={handleToggleEdit}
+                    onAddDay={handleAddDay}
+                    editMode={editMode}
+                    itineraryTitle={itinerary?.title || ""}
+                    onBack={() => router.back()}
+                    selectedTheme={selectedTheme}
+                    onThemeChange={handleThemeChange}
+                />
 
-            {/* Edit mode hint banner */}
-            {editMode && (
-                <div className="fixed top-14 left-0 right-0 z-[9998] bg-white/90 dark:bg-zinc-950/80 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-md py-2 px-6 text-xs font-medium text-slate-600 dark:text-zinc-400 text-center animate-in fade-in duration-200">
-                    Click any highlighted field to edit inline · Changes sync to DB & PDF export
-                </div>
-            )}
+                {/* Edit mode hint banner */}
+                {editMode && (
+                    <div className="w-full bg-white/95 dark:bg-zinc-950/85 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-md py-1.5 sm:py-2 px-3 sm:px-6 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-400 text-center animate-in fade-in duration-200">
+                        Click any highlighted field to edit inline · Changes sync to DB & PDF export
+                    </div>
+                )}
+            </div>
 
             {/* Floating context toolbar */}
             <FloatingToolbar
@@ -1515,8 +1514,8 @@ export default function LuxuryEditorPage() {
             {/* Itinerary render — PdfTemplate renders the selected theme.
                 instrumentTheme() stamps data-field on all themes after mount. */}
             <div
-                style={{ paddingTop: editMode ? 80 : 64, paddingBottom: 48, minHeight: "100vh" }}
-                className="px-2 sm:px-4 transition-all duration-200 w-full overflow-x-auto bg-[#EFECE5] dark:bg-[#05070a]"
+                style={{ paddingBottom: 48, minHeight: "calc(100vh - 56px)" }}
+                className="px-2 sm:px-4 pt-4 sm:pt-6 transition-all duration-200 w-full overflow-x-auto bg-[#EFECE5] dark:bg-[#05070a]"
             >
                 <div ref={containerRef} className="max-w-5xl mx-auto overflow-x-auto min-w-0">
                     <PdfTemplate {...(themeProps as any)} theme={selectedTheme} />

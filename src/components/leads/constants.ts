@@ -102,6 +102,15 @@ export const FORM_STATUS_BADGES: Record<string, { label: string; cls: string }> 
   },
 };
 
+export const LEADS_DROPDOWN_TRIGGER_CLS =
+  "rounded-xl bg-white/85 dark:bg-black/40 border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:ring-offset-0 focus:border-primary/60 data-[state=open]:border-primary/60 data-[state=open]:ring-2 data-[state=open]:ring-primary/20 transition-all duration-200 cursor-pointer";
+
+export const LEADS_DROPDOWN_CONTENT_CLS =
+  "rounded-xl bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white shadow-xl duration-200";
+
+export const LEADS_DROPDOWN_ITEM_CLS =
+  "rounded-lg py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 focus:bg-slate-100 hover:bg-slate-100 dark:focus:bg-white/10 dark:hover:bg-white/10 focus:text-slate-900 dark:focus:text-white data-[state=checked]:text-[#FF5C33] data-[state=checked]:font-semibold transition-colors";
+
 export const TRIP_TYPE_LABELS: Record<string, string> = {
   adventurous: "Adventure",
   scenic: "Scenic",

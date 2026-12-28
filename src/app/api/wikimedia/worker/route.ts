@@ -1,34 +1,9 @@
-import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveStopImage, type EngineStopInput } from '@/lib/wikimedia-engine';
+import { authorizeCron } from '@/lib/security/cron-auth';
 
 export const dynamic = 'force-dynamic';
-
-function authorizeWorker(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) {
-    console.error('[WikimediaWorker] CRON_SECRET is not configured — refusing request');
-    return false;
-  }
-
-  const headerSecret =
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
-    request.headers.get('x-cron-secret');
-  const { searchParams } = new URL(request.url);
-  const querySecret = searchParams.get('secret');
-  const provided = headerSecret || querySecret;
-
-  if (!provided || provided.length !== expected.length) {
-    return false;
-  }
-
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
 
 async function processPendingJobs(batchSize: number) {
   const admin = createAdminClient() as any;
@@ -116,7 +91,6 @@ async function processPendingJobs(batchSize: number) {
         job_id: job.job_id,
         stop_id: job.stop_id,
         status: shouldRetry ? 'requeued' : 'failed',
-        error: err?.message || 'Unknown worker error',
       });
     }
   }
@@ -125,7 +99,11 @@ async function processPendingJobs(batchSize: number) {
 }
 
 export async function GET(request: Request) {
-  if (!authorizeWorker(request)) {
+  if (!process.env.CRON_SECRET) {
+    console.error('[WikimediaWorker] CRON_SECRET is not configured — refusing request');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!authorizeCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
@@ -135,7 +113,7 @@ export async function GET(request: Request) {
     return NextResponse.json(summary);
   } catch (err: any) {
     console.error('[GET /api/wikimedia/worker] Error:', err);
-    return NextResponse.json({ error: err?.message || 'Worker error' }, { status: 500 });
+    return NextResponse.json({ error: 'Worker error' }, { status: 500 });
   }
 }
 

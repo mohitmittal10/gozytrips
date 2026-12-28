@@ -1,36 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { timingSafeEqual } from 'crypto';
+import { describe, it, expect } from 'vitest';
+import { authorizeCron } from '@/lib/security/cron-auth';
 
-/**
- * Mirrors the cron auth helper logic (kept in sync with
- * src/app/api/backup/cron/route.ts) for unit coverage without Next runtime.
- */
-function authorizeCron(
-  request: { headers: Headers; url: string },
-  envSecret: string | undefined
-): boolean {
-  if (!envSecret) return false;
-
-  const headerSecret =
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
-    request.headers.get('x-cron-secret');
-  const { searchParams } = new URL(request.url);
-  const querySecret = searchParams.get('secret');
-  const provided = headerSecret || querySecret;
-
-  if (!provided || provided.length !== envSecret.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(envSecret));
-  } catch {
-    return false;
-  }
-}
-
-describe('backup cron auth (fail-closed)', () => {
+describe('cron auth (fail-closed, header-only)', () => {
   it('rejects when CRON_SECRET is unset', () => {
     const req = {
       headers: new Headers({ authorization: 'Bearer anything' }),
-      url: 'http://localhost/api/backup/cron',
     };
     expect(authorizeCron(req, undefined)).toBe(false);
   });
@@ -39,7 +13,6 @@ describe('backup cron auth (fail-closed)', () => {
     const secret = 'super-secret-cron';
     const req = {
       headers: new Headers({ authorization: `Bearer ${secret}` }),
-      url: 'http://localhost/api/backup/cron',
     };
     expect(authorizeCron(req, secret)).toBe(true);
   });
@@ -48,7 +21,6 @@ describe('backup cron auth (fail-closed)', () => {
     const secret = 'super-secret-cron';
     const req = {
       headers: new Headers({ 'x-cron-secret': secret }),
-      url: 'http://localhost/api/backup/cron',
     };
     expect(authorizeCron(req, secret)).toBe(true);
   });
@@ -56,17 +28,14 @@ describe('backup cron auth (fail-closed)', () => {
   it('rejects wrong secret', () => {
     const req = {
       headers: new Headers({ authorization: 'Bearer wrong-secret-xx' }),
-      url: 'http://localhost/api/backup/cron',
     };
     expect(authorizeCron(req, 'super-secret-cron')).toBe(false);
   });
 
-  it('still accepts legacy query secret', () => {
-    const secret = 'super-secret-cron';
+  it('rejects requests without auth headers (query secrets are not accepted)', () => {
     const req = {
       headers: new Headers(),
-      url: `http://localhost/api/backup/cron?secret=${secret}`,
     };
-    expect(authorizeCron(req, secret)).toBe(true);
+    expect(authorizeCron(req, 'super-secret-cron')).toBe(false);
   });
 });

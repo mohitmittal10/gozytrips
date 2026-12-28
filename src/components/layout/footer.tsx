@@ -45,21 +45,21 @@ const Footer = () => {
   ];
 
   return (
-    <footer className="relative bg-[#EFECE5] dark:bg-black pt-24 pb-12 overflow-hidden border-t border-slate-300/60 dark:border-white/[0.05] transition-colors duration-300">
+    <footer className="relative bg-[#EFECE5] dark:bg-black pt-14 sm:pt-20 md:pt-24 pb-10 sm:pb-12 overflow-hidden border-t border-slate-300/60 dark:border-white/[0.05] transition-colors duration-300">
       {/* Ambient Background Elements */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-600/[0.05] rounded-full blur-[120px]" />
         <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-indigo-600/[0.05] rounded-full blur-[120px]" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 md:px-8 relative z-10">
-        <div className="grid grid-cols-12 gap-y-12 lg:gap-8 mb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 relative z-10">
+        <div className="grid grid-cols-12 gap-y-10 sm:gap-y-12 lg:gap-8 mb-12 sm:mb-20">
           {/* Brand Section */}
-          <div className="col-span-12 lg:col-span-3 space-y-6">
+          <div className="col-span-12 lg:col-span-3 space-y-5 sm:space-y-6">
             <div className="flex items-center gap-2">
               <Logo />
             </div>
-            <p className="text-slate-600 dark:text-zinc-400 text-base max-w-sm leading-relaxed font-light">
+            <p className="text-slate-600 dark:text-zinc-400 text-sm sm:text-base max-w-sm leading-relaxed font-light">
               We empower travel agents with cutting-edge AI tools to craft breathtaking journeys. Experience the future of travel planning.
             </p>
             <div className="flex gap-4">
@@ -78,9 +78,9 @@ const Footer = () => {
           </div>
 
           {/* Links Sections */}
-          <div className="col-span-4 sm:col-span-4 lg:col-span-2 space-y-6">
-            <h3 className="text-slate-900 dark:text-white font-bold text-lg tracking-tight">Product</h3>
-            <ul className="space-y-4">
+          <div className="col-span-6 sm:col-span-4 lg:col-span-2 space-y-4 sm:space-y-6">
+            <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg tracking-tight">Product</h3>
+            <ul className="space-y-3 sm:space-y-4">
               {productLinks.map((link) => (
                 <li key={link.name}>
                   <Link href={link.href} className="text-slate-600 dark:text-zinc-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300 text-sm font-light">
@@ -91,9 +91,9 @@ const Footer = () => {
             </ul>
           </div>
 
-          <div className="col-span-4 sm:col-span-4 lg:col-span-2 space-y-6">
-            <h3 className="text-slate-900 dark:text-white font-bold text-lg tracking-tight">Features</h3>
-            <ul className="space-y-4">
+          <div className="col-span-6 sm:col-span-4 lg:col-span-2 space-y-4 sm:space-y-6">
+            <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg tracking-tight">Features</h3>
+            <ul className="space-y-3 sm:space-y-4">
               {featureLinks.map((link) => (
                 <li key={link.name}>
                   <Link href={link.href} className="text-slate-600 dark:text-zinc-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300 text-sm font-light">
@@ -104,9 +104,9 @@ const Footer = () => {
             </ul>
           </div>
 
-          <div className="col-span-4 sm:col-span-4 lg:col-span-2 space-y-6">
-            <h3 className="text-slate-900 dark:text-white font-bold text-lg tracking-tight">Company</h3>
-            <ul className="space-y-4">
+          <div className="col-span-6 sm:col-span-4 lg:col-span-2 space-y-4 sm:space-y-6">
+            <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg tracking-tight">Company</h3>
+            <ul className="space-y-3 sm:space-y-4">
               {companyLinks.map((link) => (
                 <li key={link.name}>
                   <Link href={link.href} className="text-slate-600 dark:text-zinc-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300 text-sm font-light">
@@ -138,11 +138,11 @@ const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-12 border-t border-slate-300/60 dark:border-white/[0.05] flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="pt-8 sm:pt-12 border-t border-slate-300/60 dark:border-white/[0.05] flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 text-center md:text-left">
           <p className="text-slate-600 dark:text-zinc-400 text-xs font-medium">
             &copy; {new Date().getFullYear()} Wander Labs. All rights reserved.
           </p>
-          <div className="flex gap-8">
+          <div className="flex flex-wrap justify-center gap-4 sm:gap-8">
             {legalLinks.map((link) => (
               <Link
                 key={link.name}

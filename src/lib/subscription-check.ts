@@ -71,6 +71,22 @@ export async function checkSubscriptionAccess(userId: string) {
     return (count || 0) < limits.maxItinerariesPerMonth;
   };
 
+  const canGenerateVendorEnquiry = async () => {
+    if (limits.maxVendorEnquiriesPerMonth === Infinity) return true;
+
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const { count } = await supabase
+      .from('vendor_enquiries')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', startOfMonth.toISOString());
+
+    return (count || 0) < limits.maxVendorEnquiriesPerMonth;
+  };
+
   const canUsePremiumPdf = () => limits.hasPremiumPdf;
   const canRemoveWatermark = () => limits.hasCustomBranding;
 
@@ -78,6 +94,7 @@ export async function checkSubscriptionAccess(userId: string) {
     planType,
     limits,
     canGenerateItinerary,
+    canGenerateVendorEnquiry,
     canUsePremiumPdf,
     canRemoveWatermark,
   };

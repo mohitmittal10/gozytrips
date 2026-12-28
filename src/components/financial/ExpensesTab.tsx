@@ -340,7 +340,7 @@ export function ExpensesTab({
 
                     {selectedTripFin && (
                         <div className="space-y-3 py-1">
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
                                     <Label className="text-[11px] text-slate-700 dark:text-gray-300 font-semibold mb-1 block">
                                         Amount ({cs(selectedTripFin.currency)})

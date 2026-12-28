@@ -2,5 +2,74 @@
 # https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
+  cpu: 1
+  memoryMiB: 1024
+  concurrency: 80
+  minInstances: 0
   # Raise for expected production load; keep modest for cost control during early launch.
   maxInstances: 10
+
+env:
+  - variable: NEXT_PUBLIC_SUPABASE_URL
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPABASE_ANON_KEY
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_APP_URL
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: SUPABASE_SERVICE_ROLE_KEY
+    secret: SUPABASE_SERVICE_ROLE_KEY
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+  - variable: CRON_SECRET
+    secret: CRON_SECRET
+  - variable: TOKEN_TRACKER_SECRET
+    secret: TOKEN_TRACKER_SECRET
+  - variable: GOOGLE_CLIENT_SECRET
+    secret: GOOGLE_CLIENT_SECRET
+  - variable: UNSPLASH_ACCESS_KEY
+    secret: UNSPLASH_ACCESS_KEY
+  - variable: RAZORPAY_KEY_ID
+    secret: RAZORPAY_KEY_ID
+  - variable: RAZORPAY_KEY_SECRET
+    secret: RAZORPAY_KEY_SECRET
+  - variable: RAZORPAY_WEBHOOK_SECRET
+    secret: RAZORPAY_WEBHOOK_SECRET
+  - variable: RAZORPAY_PLAN_ID_PRO
+    availability:
+      - RUNTIME
+  - variable: RAZORPAY_PLAN_ID_AGENCY
+    availability:
+      - RUNTIME
+  - variable: ADMIN_EMAILS
+    availability:
+      - RUNTIME
+  - variable: GEMINI_PRIMARY_MODEL
+    value: gemini-2.5-flash
+    availability:
+      - RUNTIME
+  - variable: GEMINI_FALLBACK_MODELS
+    value: gemini-2.5-pro,gemini-2.0-flash
+    availability:
+      - RUNTIME
+  - variable: AI_CALL_TIMEOUT_MS
+    value: "60000"
+    availability:
+      - RUNTIME
+  - variable: BACKUP_CRON_CONCURRENCY
+    value: "5"
+    availability:
+      - RUNTIME
+  - variable: BACKUP_CRON_BATCH_SIZE
+    value: "100"
+    availability:
+      - RUNTIME

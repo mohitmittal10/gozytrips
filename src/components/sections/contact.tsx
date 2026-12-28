@@ -43,16 +43,16 @@ const Contact = () => {
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-purple-500/[0.05] dark:bg-purple-600/[0.03] rounded-full blur-[140px] pointer-events-none" />
             <div className="absolute bottom-0 right-10 w-[400px] h-[400px] bg-indigo-500/[0.04] dark:bg-indigo-600/[0.02] rounded-full blur-[100px] pointer-events-none" />
 
-            <div className="max-w-6xl mx-auto px-6 md:px-8 relative z-10">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 relative z-10">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
                     
                     {/* Left Column: Heading & Tab Selection */}
-                    <div className="lg:col-span-5 space-y-8">
-                        <div className="space-y-4">
-                            <span className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500 dark:text-[#71717A]">
+                    <div className="lg:col-span-5 space-y-6 sm:space-y-8">
+                        <div className="space-y-3 sm:space-y-4">
+                            <span className="text-xs font-semibold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-slate-500 dark:text-[#71717A]">
                                 Support &amp; Feedback
                             </span>
-                            <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
                                 Agent <span className="text-slate-500 dark:text-[#71717A]">Feedback Hub</span>
                             </h2>
                             <p className="text-slate-600 dark:text-zinc-400 font-light leading-relaxed">
@@ -104,7 +104,7 @@ const Contact = () => {
 
                     {/* Right Column: Dynamic Interactive Form */}
                     <div className="lg:col-span-7">
-                        <div className="p-8 sm:p-10 rounded-[2.5rem] bg-white dark:bg-white/[0.01] border border-slate-200 dark:border-white/[0.06] backdrop-blur-xl shadow-xl dark:shadow-none relative overflow-hidden group min-h-[500px] flex flex-col justify-center">
+                        <div className="p-5 sm:p-8 md:p-10 rounded-[1.75rem] sm:rounded-[2.5rem] bg-white dark:bg-white/[0.01] border border-slate-200 dark:border-white/[0.06] backdrop-blur-xl shadow-xl dark:shadow-none relative overflow-hidden group min-h-[420px] sm:min-h-[500px] flex flex-col justify-center">
                             <div className="absolute inset-0 bg-gradient-to-br from-slate-100/50 dark:from-white/[0.01] via-transparent to-transparent pointer-events-none" />
                             
                             <AnimatePresence mode="wait">
@@ -151,7 +151,7 @@ const Contact = () => {
                                                 <div className="space-y-4">
                                                     <div className="space-y-2">
                                                         <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider block">Rating</label>
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                                             {[1, 2, 3, 4, 5].map((star) => (
                                                                 <button
                                                                     key={star}
@@ -199,7 +199,7 @@ const Contact = () => {
                                                     </div>
                                                     <div className="space-y-2">
                                                         <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider block">Severity Priority</label>
-                                                        <div className="grid grid-cols-4 gap-2">
+                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                                             {(["low", "medium", "high", "urgent"] as const).map((p) => (
                                                                 <button
                                                                     key={p}

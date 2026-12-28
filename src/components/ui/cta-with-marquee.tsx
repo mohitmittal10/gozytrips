@@ -129,12 +129,12 @@ export function ScrambleButton({
 
 export function HeroWithMarquee() {
   return (
-    <div className="w-full bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white py-16 lg:py-24 overflow-hidden relative transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-6 lg:px-12">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
+    <div className="w-full bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white py-12 sm:py-16 lg:py-24 overflow-hidden relative transition-colors duration-300">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+        <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
           {/* Left Content */}
-          <div className="space-y-6">
-            <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-500 dark:text-[#71717A]">
+          <div className="space-y-6 min-w-0">
+            <p className="text-xs font-black uppercase tracking-[0.25em] sm:tracking-[0.3em] text-slate-500 dark:text-[#71717A]">
               Upgrade Your Travel Agency
             </p>
             <h2 className="text-3xl md:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
@@ -147,9 +147,9 @@ export function HeroWithMarquee() {
               Your competitors are already replying faster with AI-powered, beautiful proposal formats that close clients instantly.
             </p>
 
-            <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <Link href="/auth/register">
-                <MotionButton label="Create Your First Free Itinerary" classes="w-auto sm:w-[22rem]" />
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+              <Link href="/auth/register" className="w-full sm:w-auto">
+                <MotionButton label="Create Your First Free Itinerary" classes="w-full sm:w-[22rem]" />
               </Link>
             </div>
 

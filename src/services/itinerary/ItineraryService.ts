@@ -121,9 +121,36 @@ export async function updateItineraryStatus(
   if (!tripId || !userId) return;
 
   const statusToSave = normalizeItineraryStatus(newStatus);
+  const workflowStatus = itineraryToLeadWorkflowStatus(statusToSave);
+  const fallbackOld = oldStatusFallback ? normalizeItineraryStatus(oldStatusFallback) : 'unknown';
 
   try {
-    let oldStatus = oldStatusFallback ? normalizeItineraryStatus(oldStatusFallback) : 'unknown';
+    // Prefer single-transaction atomic RPC when available on the client
+    if (typeof (supabase as any).rpc === 'function') {
+      const { error: rpcError } = await (supabase as any).rpc('update_itinerary_status_atomic', {
+        target_trip_id: tripId,
+        target_user_id: userId,
+        next_status: statusToSave,
+        next_workflow_status: workflowStatus ?? null,
+        old_status_fallback: fallbackOld,
+        event_notes: 'Status updated via centralized action',
+      });
+
+      if (!rpcError) {
+        return;
+      }
+
+      const isMissingRpc =
+        rpcError.code === 'PGRST202' ||
+        rpcError.code === '42883' ||
+        (typeof rpcError.message === 'string' &&
+          rpcError.message.includes('update_itinerary_status_atomic'));
+      if (!isMissingRpc) {
+        throw rpcError;
+      }
+    }
+
+    let oldStatus = fallbackOld;
     const { data: existingTrip } = await supabase
       .from('itineraries')
       .select('status')

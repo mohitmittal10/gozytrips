@@ -2,6 +2,7 @@ import React from 'react';
 import type { TravelItineraryOutput } from '@/ai/flows/generate-travel-itinerary';
 import { extractTripCost } from '@/services/financial/FinancialService';
 import { cleanHtmlToBulletText } from '@/lib/sanitize-itinerary-html';
+import { sanitizeRichHtml } from '@/lib/security/html-sanitizer';
 
 export const getTotalBudget = (itinerary: any): number => {
     if (!itinerary) return 0;
@@ -322,7 +323,7 @@ export const renderFormattedText = (
 
     const hasHtmlTags = /<[a-z][\s\S]*>/i.test(str);
     if (hasHtmlTags) {
-        const cleanHtml = str.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+        const cleanHtml = sanitizeRichHtml(str);
         return React.createElement('span', { dangerouslySetInnerHTML: { __html: cleanHtml } });
     }
     // Detect structured bullet/sub-pointer content (lines starting with • or -)

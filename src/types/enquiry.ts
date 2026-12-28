@@ -142,11 +142,46 @@ export interface PublicEnquiryFormMeta {
 
 export type PortalViewerRole = 'agent_owner' | 'client' | 'anonymous';
 
+export interface ClientPortalEnquiryResponse {
+  id: string;
+  form_id: string;
+  client_name: string | null;
+  client_email: string;
+  starting_location: string | null;
+  destinations: string | null;
+  ending_location: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  adult_pax: number;
+  child_pax: number;
+  infant_pax: number;
+  trip_type: string | null;
+  travel_methods: string[];
+  must_include: string | null;
+  avoid: string | null;
+  leisure_time: boolean;
+  leisure_day: number | null;
+  travel_time_preference: string | null;
+  meal_plan?: string | null;
+  budget: number | null;
+  currency: string;
+  special_requests: string | null;
+  submitted_at: string;
+  agent_note: string | null;
+  agent_note_updated_at: string | null;
+  itinerary_share_url: string | null;
+  workflow_status: WorkflowStatus;
+  converted_itinerary_id: string | null;
+  itinerary_visible_to_client: boolean;
+  itinerary_last_pushed_at: string | null;
+}
+
 export interface PortalAccessResponse {
   viewerRole: PortalViewerRole;
   authenticated: boolean;
   isFormActive: boolean;
   existingResponseId: string | null;
+  existingResponse?: ClientPortalEnquiryResponse | null;
   form: PublicEnquiryFormMeta;
 }
 

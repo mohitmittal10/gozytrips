@@ -22,7 +22,7 @@ export async function GET(
       .from("client_enquiry_responses")
       .select(`
         *,
-        client_enquiry_forms!inner(user_id)
+        client_enquiry_forms!inner(user_id, title)
       `)
       .eq("id", responseId)
       .eq("client_enquiry_forms.user_id", user.id)
@@ -33,9 +33,12 @@ export async function GET(
     }
 
     // Strip the joined form data before returning
-    const { client_enquiry_forms: _form, ...responseData } = response as any;
+    const { client_enquiry_forms: joinedForm, ...responseData } = response as any;
 
-    return NextResponse.json({ response: responseData });
+    return NextResponse.json({
+      response: responseData,
+      formTitle: joinedForm?.title || null,
+    });
   } catch (err: any) {
     console.error("[prefill GET]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

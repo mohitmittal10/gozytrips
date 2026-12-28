@@ -68,9 +68,32 @@ interface MemoryCandidateEntry {
   candidate: Partial<EnrichedCommonsCandidate>;
 }
 
+const MAX_MEMORY_SELECTIONS = 500;
+const MAX_MEMORY_CANDIDATES = 2000;
+
 export class HybridWikimediaCacheRepository implements ImageCacheStore {
   private readonly memSelections = new Map<string, MemorySelectionEntry>();
   private readonly memCandidates = new Map<number, MemoryCandidateEntry>();
+
+  private setBoundedSelection(key: string, entry: MemorySelectionEntry): void {
+    if (this.memSelections.has(key)) {
+      this.memSelections.delete(key);
+    } else if (this.memSelections.size >= MAX_MEMORY_SELECTIONS) {
+      const oldestKey = this.memSelections.keys().next().value;
+      if (oldestKey !== undefined) this.memSelections.delete(oldestKey);
+    }
+    this.memSelections.set(key, entry);
+  }
+
+  private setBoundedCandidate(pageId: number, entry: MemoryCandidateEntry): void {
+    if (this.memCandidates.has(pageId)) {
+      this.memCandidates.delete(pageId);
+    } else if (this.memCandidates.size >= MAX_MEMORY_CANDIDATES) {
+      const oldestKey = this.memCandidates.keys().next().value;
+      if (oldestKey !== undefined) this.memCandidates.delete(oldestKey);
+    }
+    this.memCandidates.set(pageId, entry);
+  }
 
   public clearMemoryCache(): void {
     this.memSelections.clear();
@@ -142,7 +165,7 @@ export class HybridWikimediaCacheRepository implements ImageCacheStore {
       if (!payload || !payload.status) return null;
 
       // Hydrate memory cache
-      this.memSelections.set(memKey, {
+      this.setBoundedSelection(memKey, {
         expiresAt: Math.min(
           Date.now() + config.apiResponseCacheTtlMs,
           Date.parse(data.expires_at) || Date.now() + config.apiResponseCacheTtlMs
@@ -227,7 +250,7 @@ export class HybridWikimediaCacheRepository implements ImageCacheStore {
         longitude: typeof data.longitude === 'number' ? data.longitude : null,
       };
 
-      this.memCandidates.set(pageId, {
+      this.setBoundedCandidate(pageId, {
         expiresAt: Date.now() + config.apiResponseCacheTtlMs,
         revisionTimestamp: data.revision_timestamp ?? null,
         candidate: cachedPartial,
@@ -247,7 +270,7 @@ export class HybridWikimediaCacheRepository implements ImageCacheStore {
     const nowIso = new Date().toISOString();
 
     for (const c of candidates) {
-      this.memCandidates.set(c.commons_page_id, {
+      this.setBoundedCandidate(c.commons_page_id, {
         expiresAt: Date.now() + config.apiResponseCacheTtlMs,
         revisionTimestamp: c.revision_timestamp,
         candidate: {
@@ -317,7 +340,7 @@ export class HybridWikimediaCacheRepository implements ImageCacheStore {
     const { canonicalEntity, location, destinationKey } = buildCanonicalCacheKeys(stop);
     const memKey = this.selectionMemoryKey(destinationKey, config);
 
-    this.memSelections.set(memKey, {
+    this.setBoundedSelection(memKey, {
       expiresAt: Date.now() + config.selectedImageTtlSeconds * 1000,
       response,
     });
@@ -351,7 +374,7 @@ export class HybridWikimediaCacheRepository implements ImageCacheStore {
 
       // 2. Fetch candidate UUID map to record rankings & selected image FK
       const pageIds = ranked.map((r) => r.candidate.commons_page_id);
-      let candidateIdByPageId = new Map<number, string>();
+      const candidateIdByPageId = new Map<number, string>();
       if (pageIds.length > 0) {
         const { data: candRows } = await admin
           .from('wikimedia_image_candidates')

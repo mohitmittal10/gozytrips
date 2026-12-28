@@ -67,16 +67,16 @@ export function cleanHtmlToBulletText(str: any): string {
     return withoutBullet ? `• ${decodeEntities(withoutBullet)}` : '';
   };
 
-  // 1. Browser DOM environment: use DOM parser for exact rendering
-  if (typeof document !== 'undefined') {
+  // 1. Browser DOM environment: use inert DOMParser (never executes inline event handlers)
+  if (typeof DOMParser !== 'undefined') {
     try {
-      const div = document.createElement('div');
-      div.innerHTML = textStr;
+      const doc = new DOMParser().parseFromString(textStr, 'text/html');
+      const root = doc.body;
 
       // Remove accidental timestamp badges or non-content elements
-      div.querySelectorAll('.num, script, style, svg').forEach(el => el.remove());
+      root.querySelectorAll('.num, script, style, svg').forEach(el => el.remove());
 
-      const raw = div.innerText || div.textContent || '';
+      const raw = root.textContent || '';
       const lines = raw
         .split('\n')
         .map(formatLinePreservingHierarchy)

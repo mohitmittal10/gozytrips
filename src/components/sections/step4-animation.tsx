@@ -91,7 +91,7 @@ export default function Step4Animation() {
     };
 
     return (
-        <div ref={ref} className="relative w-full max-w-[380px] md:ml-0 mx-auto perspective-1000 h-[450px] xs:h-[430px] sm:h-[420px]">
+        <div ref={ref} className="relative w-full max-w-[380px] md:ml-0 mx-auto perspective-1000 h-[450px] min-[400px]:h-[430px] sm:h-[420px]">
             <motion.div 
                 className="bg-zinc-950/40 backdrop-blur-md rounded-3xl p-4 sm:p-5 h-full relative overflow-hidden border border-white/5 shadow-2xl flex flex-col"
                 initial={{ opacity: 0, y: 20 }}

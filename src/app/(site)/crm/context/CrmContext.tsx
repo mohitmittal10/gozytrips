@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { EnrichedClient } from '../utils/metrics-utils';
 import type { FlatTrip } from '../components/TripDetailSheet';
 import type { Client } from '@/lib/hooks/use-clients';
@@ -92,13 +92,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         }
     }, []);
 
-    const setActiveTab = (tab: string) => {
+    const setActiveTab = useCallback((tab: string) => {
         setActiveTabState(tab);
         localStorage.setItem("crm_active_tab", tab);
         const url = new URL(window.location.href);
         url.searchParams.set("tab", tab);
         window.history.replaceState({}, "", url.toString());
-    };
+    }, []);
 
     const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
 
@@ -126,7 +126,7 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     const filters = useCrmFilters();
     const data = useCrmData();
 
-    const value = {
+    const value = useMemo(() => ({
         activeTab, setActiveTab,
         isSidebarExpanded, setIsSidebarExpanded,
         isAddClientOpen, setIsAddClientOpen,
@@ -148,7 +148,29 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         isActivitySheetOpen, setIsActivitySheetOpen,
         filters,
         data
-    };
+    }), [
+        activeTab, setActiveTab,
+        isSidebarExpanded,
+        isAddClientOpen,
+        selectedClient,
+        selectedFlatTrip,
+        showModal,
+        selectedTripForModal,
+        isPreviewOpen,
+        selectedTheme,
+        editingClient,
+        isEditDialogOpen,
+        isFinancesOpen,
+        financesTrip,
+        isImportModalOpen,
+        isBookingDialogOpen,
+        selectedBooking,
+        deletingBookingId,
+        deleting,
+        isActivitySheetOpen,
+        filters,
+        data
+    ]);
 
     return (
         <CrmContext.Provider value={value}>

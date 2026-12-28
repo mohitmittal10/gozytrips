@@ -7,6 +7,7 @@ import {
   leadWorkflowToItineraryStatus,
 } from "@/services/itinerary/status-taxonomy";
 import { sanitizeText } from "@/lib/security/input-sanitizer";
+import { isSafeHttpOrRelativeUrl } from "@/lib/security/html-sanitizer";
 
 // GET /api/enquiry-forms/[formId]/responses/[responseId]
 // Used by the client dashboard to fetch their own submission data
@@ -97,8 +98,8 @@ export async function PATCH(
     }
     if (body.itinerary_share_url !== undefined) {
       const rawUrl = body.itinerary_share_url ? String(body.itinerary_share_url).trim() : "";
-      if (rawUrl && !/^(\/|https?:\/\/)/i.test(rawUrl)) {
-        return NextResponse.json({ error: "Share URL must start with http://, https://, or /" }, { status: 400 });
+      if (rawUrl && !isSafeHttpOrRelativeUrl(rawUrl)) {
+        return NextResponse.json({ error: "Share URL must be a valid http(s) URL or relative path" }, { status: 400 });
       }
       updates.itinerary_share_url = rawUrl || null;
     }

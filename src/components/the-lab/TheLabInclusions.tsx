@@ -158,7 +158,7 @@ export function TheLabInclusions(props: TheLabInclusionsProps) {
       `}</style>
 
       {/* Tab bar */}
-      <div className="bg-[#EFECE5]/95 dark:bg-obsidian-dark/95 backdrop-blur-xl border border-primary/20 rounded-2xl p-4 mb-6 shadow-[0_0_25px_rgba(255,92,51,0.12)]">
+      <div className="bg-[#EFECE5]/95 dark:bg-obsidian-dark/95 backdrop-blur-xl border border-primary/20 rounded-2xl p-3 sm:p-3.5 mb-4 shadow-[0_0_25px_rgba(255,92,51,0.12)]">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="relative flex gap-1 pb-[1px] max-w-full overflow-x-auto hide-scrollbar border-b border-primary/15 dark:border-white/[0.08]">
             {TAB_CONFIG.map((tab, i) => {
@@ -238,7 +238,7 @@ export function TheLabInclusions(props: TheLabInclusionsProps) {
         }}
       >
         {isCollapsed ? (
-          <div className="p-6 lg:p-8">
+          <div className="p-4 lg:p-5">
             {(() => {
               const getLines = (text: any): string[] => {
                 if (!text) return [];
@@ -275,7 +275,7 @@ export function TheLabInclusions(props: TheLabInclusionsProps) {
           </div>
         ) : (
           /* Textarea — local draft buffering to avoid per-keystroke store writes */
-          <div className="p-6 lg:p-8">
+          <div className="p-4 lg:p-5">
             <Textarea
               value={localDraft}
               onChange={(e) => {
@@ -289,7 +289,7 @@ export function TheLabInclusions(props: TheLabInclusionsProps) {
               }}
               onBlur={() => flushDraftNow()}
               placeholder={active.placeholder}
-              className="min-h-[320px] bg-white dark:bg-black/30 border-slate-300/60 dark:border-white/[0.08] text-slate-900 dark:text-white placeholder:text-foreground/20 rounded-xl resize-y text-sm p-4 focus-visible:ring-primary/30 focus-visible:border-primary/40 transition-colors"
+              className="min-h-[260px] bg-white dark:bg-black/30 border-slate-300/60 dark:border-white/[0.08] text-slate-900 dark:text-white placeholder:text-foreground/20 rounded-xl resize-y text-[13px] p-3.5 focus-visible:ring-primary/30 focus-visible:border-primary/40 transition-colors"
             />
             <p className="mt-3 text-[11px] text-foreground/25 text-right">
               {localDraft.length} characters

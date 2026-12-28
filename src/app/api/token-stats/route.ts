@@ -1,30 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { timingSafeEqual } from 'crypto';
 import { getTokenStats, clearTokenLogs } from '@/lib/token-tracker';
 import { createServerComponentClient } from '@/lib/supabase/server';
-
-function secretMatches(provided: string | null, expected: string | undefined): boolean {
-  if (!provided || !expected) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  try {
-    return timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
-}
+import { timingSafeSecretEquals } from '@/lib/security/cron-auth';
 
 async function authorizeTokenStats(request: NextRequest): Promise<boolean> {
   const apiKey = request.headers.get('x-api-key');
-  if (secretMatches(apiKey, process.env.TOKEN_TRACKER_SECRET)) {
+  if (timingSafeSecretEquals(apiKey, process.env.TOKEN_TRACKER_SECRET)) {
     return true;
   }
 
   try {
     const supabase = await createServerComponentClient();
     const { data: { user } } = await supabase.auth.getUser();
-    return !!user;
+    if (!user) return false;
+
+    const isClient =
+      user.app_metadata?.role === 'client' ||
+      user.user_metadata?.role === 'client';
+    if (isClient) return false;
+
+    const isAdminRole = user.app_metadata?.role === 'admin';
+    const adminEmails = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const isAdminEmail = Boolean(user.email && adminEmails.includes(user.email.toLowerCase()));
+
+    if (process.env.NODE_ENV === 'production') {
+      return isAdminRole || isAdminEmail;
+    }
+
+    // In local development, allow authenticated non-client users if ADMIN_EMAILS isn't configured
+    return adminEmails.length > 0 ? (isAdminRole || isAdminEmail) : true;
   } catch {
     return false;
   }
@@ -39,7 +46,8 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const flowName = searchParams.get('flowName') || undefined;
     const model = searchParams.get('model') || undefined;
-    const daysBack = Math.min(parseInt(searchParams.get('daysBack') || '30', 10) || 30, 365);
+    const rawDays = parseInt(searchParams.get('daysBack') || '30', 10);
+    const daysBack = Number.isFinite(rawDays) ? Math.min(Math.max(1, rawDays), 365) : 30;
 
     const stats = await getTokenStats(flowName, model, daysBack);
 
@@ -49,7 +57,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Error fetching token stats');
+    console.error('Error fetching token stats:', error);
     return NextResponse.json(
       { error: 'Failed to fetch token statistics' },
       { status: 500 }
@@ -59,7 +67,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const apiKey = request.headers.get('x-api-key');
-  if (!secretMatches(apiKey, process.env.TOKEN_TRACKER_SECRET)) {
+  if (!timingSafeSecretEquals(apiKey, process.env.TOKEN_TRACKER_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -67,7 +75,7 @@ export async function DELETE(request: NextRequest) {
     await clearTokenLogs();
     return NextResponse.json({ success: true, message: 'Token logs cleared' });
   } catch (error) {
-    console.error('Error clearing token logs');
+    console.error('Error clearing token logs:', error);
     return NextResponse.json(
       { error: 'Failed to clear token logs' },
       { status: 500 }

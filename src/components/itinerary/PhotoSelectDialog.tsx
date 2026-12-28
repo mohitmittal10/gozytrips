@@ -506,7 +506,7 @@ export function PhotoSelectDialog({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-4xl w-full p-0 overflow-hidden bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 shadow-2xl rounded-2xl h-[90vh] max-h-[780px] flex flex-col">
+      <DialogContent className="max-w-[calc(100vw-1rem)] sm:max-w-4xl w-full p-0 overflow-hidden bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 shadow-2xl rounded-2xl h-[90vh] max-h-[780px] flex flex-col">
         {/* Consolidated Header + Tab Switcher */}
         <DialogHeader className="px-4 py-2.5 pr-11 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -696,7 +696,7 @@ export function PhotoSelectDialog({
                         }
                       }}
                       title={`Delete ${col.name}`}
-                      className="opacity-0 group-hover/cat:opacity-100 p-0.5 rounded-full hover:bg-red-500/15 hover:text-red-500 transition-opacity cursor-pointer"
+                      className="opacity-100 md:opacity-0 md:group-hover/cat:opacity-100 p-0.5 rounded-full hover:bg-red-500/15 hover:text-red-500 transition-opacity cursor-pointer"
                     >
                       <Trash2 className="w-2.5 h-2.5" />
                     </button>
@@ -1198,7 +1198,7 @@ export function PhotoSelectDialog({
         </div>
 
         {/* Compact Footer */}
-        <div className="px-4 py-2.5 border-t border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 flex items-center justify-between shrink-0">
+        <div className="px-4 py-2.5 border-t border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}

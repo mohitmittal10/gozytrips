@@ -88,23 +88,47 @@ const Skiper31 = ({
           const chars = lineObj.text.split("");
           const totalChars = chars.length;
           const centerIndex = Math.floor(totalChars / 2);
+          const words = lineObj.text.split(" ");
+          let runningIndex = 0;
+
           return (
             <div
               key={lineIdx}
-              className="font-geist w-full text-center text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter drop-shadow-2xl"
+              className="font-geist w-full text-center text-2xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter drop-shadow-2xl leading-tight"
               style={{ perspective: "500px" }}
             >
-              {chars.map((char, index) => (
-                <CharacterV1
-                  key={index}
-                  char={char}
-                  index={index}
-                  totalChars={totalChars}
-                  centerIndex={centerIndex}
-                  scrollYProgress={scrollYProgress}
-                  isHighlighted={lineObj.isHighlighted}
-                />
-              ))}
+              {words.map((word, wIdx) => {
+                const startIdx = runningIndex;
+                runningIndex += word.length + 1;
+                return (
+                  <React.Fragment key={wIdx}>
+                    <span className="inline-block whitespace-nowrap">
+                      {word.split("").map((char, cIdx) => (
+                        <CharacterV1
+                          key={startIdx + cIdx}
+                          char={char}
+                          index={startIdx + cIdx}
+                          totalChars={totalChars}
+                          centerIndex={centerIndex}
+                          scrollYProgress={scrollYProgress}
+                          isHighlighted={lineObj.isHighlighted}
+                        />
+                      ))}
+                    </span>
+                    {wIdx < words.length - 1 && (
+                      <CharacterV1
+                        key={`sp-${startIdx + word.length}`}
+                        char=" "
+                        index={startIdx + word.length}
+                        totalChars={totalChars}
+                        centerIndex={centerIndex}
+                        scrollYProgress={scrollYProgress}
+                        isHighlighted={lineObj.isHighlighted}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </div>
           );
         })}

@@ -404,7 +404,7 @@ function SortableActivity({
       >
           {/* Timestamp & step controls header */}
           {showHeaderStrip && (
-            <div className="px-3.5 py-2 sm:px-4 flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] bg-slate-100/55 dark:bg-white/[0.015]">
+            <div className="px-3.5 py-2 sm:px-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] bg-slate-100/55 dark:bg-white/[0.015]">
               <div className="flex items-center gap-2 min-w-0">
                 {showTimestamps !== false ? (
                   isEditingTime && isEditable ? (
@@ -448,7 +448,7 @@ function SortableActivity({
                     >
                       <Clock className="w-3.5 h-3.5 shrink-0 text-primary/85" />
                       <span>{displayTime || "Add time"}</span>
-                      <Pencil className="w-2.5 h-2.5 text-primary/60 opacity-0 group-hover/time:opacity-100 transition-opacity ml-0.5" />
+                      <Pencil className="w-2.5 h-2.5 text-primary/60 opacity-100 md:opacity-0 md:group-hover/time:opacity-100 transition-opacity ml-0.5" />
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums tracking-tight bg-primary/10 dark:bg-primary/15 text-primary border border-primary/20 dark:border-primary/25">
@@ -1309,7 +1309,7 @@ const ItineraryTimeline = ({
                 )}
               >
 
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <Card className={cn(
                     "glass-panel rounded-2xl overflow-hidden transition-all shadow-xl border border-slate-300/60 dark:border-white/5",
                     editable && "ring-1 ring-primary/20"
@@ -1361,7 +1361,7 @@ const ItineraryTimeline = ({
                                     "absolute inset-0 flex flex-col items-center justify-center transition-all duration-200 cursor-pointer",
                                     uploadingDayIndex === dayIndex
                                       ? "bg-black/75 opacity-100 pointer-events-none"
-                                      : "bg-black/60 opacity-0 group-hover/dayphoto:opacity-100"
+                                      : "bg-black/45 md:bg-black/60 opacity-100 md:opacity-0 md:group-hover/dayphoto:opacity-100"
                                   )}
                                 >
                                   {uploadingDayIndex === dayIndex ? (

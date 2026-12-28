@@ -28,7 +28,7 @@ export function EnquiryHistory({ enquiries, isLoading, onLoad, onDelete }: Enqui
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-[400px] sm:w-[540px] shadow-2xl">
+      <SheetContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-[540px] p-4 sm:p-6 shadow-2xl">
         <SheetHeader>
           <SheetTitle className="text-slate-900 dark:text-white flex items-center gap-2 font-bold text-lg">
             <History className="w-5 h-5 text-primary" />

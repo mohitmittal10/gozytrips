@@ -10,6 +10,7 @@ import {
   Sparkles, FileText, ArrowLeft, Hotel
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useClientMessages } from "@/hooks/use-client-messages";
 import type {
   AgentEnquiryResponseItem,
@@ -21,6 +22,8 @@ import {
   TERMINAL_WORKFLOW_STAGES,
   TRIP_TYPE_LABELS,
   QUICK_REPLY_TEMPLATES,
+  LEADS_DROPDOWN_TRIGGER_CLS,
+  LEADS_DROPDOWN_CONTENT_CLS,
   getTripDurationLabel,
   formatBudget,
   formatRelativeTime,
@@ -119,9 +122,7 @@ function LiveMessagesTab({
 
         {!loading && messages.length === 0 && (
           <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#FF5C33]/10 flex items-center justify-center mb-3">
-              <MessageSquare className="w-5 h-5 text-[#FF5C33]" />
-            </div>
+            <MessageSquare className="w-8 h-8 text-[#FF5C33] mb-3" />
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
               No messages yet
             </p>
@@ -328,6 +329,7 @@ export function EnquiryDetailWorkspace({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Conversion failed");
+      if (!data.redirect_url) throw new Error("Missing redirect URL");
       router.push(data.redirect_url);
     } catch (err: any) {
       setActionError(err.message || "Could not open The Lab.");
@@ -408,7 +410,7 @@ export function EnquiryDetailWorkspace({
               <button
                 type="button"
                 onClick={onMobileBack}
-                className="lg:hidden p-2 -ml-1 rounded-xl bg-white dark:bg-white/5 text-slate-700 dark:text-zinc-300 cursor-pointer"
+                className="lg:hidden p-2 -ml-1 rounded-lg text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 aria-label="Back to enquiries"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -476,7 +478,7 @@ export function EnquiryDetailWorkspace({
               onClick={handleArchive}
               disabled={archiving}
               title="Archive enquiry"
-              className="h-9 w-9 rounded-xl bg-white dark:bg-white/5 text-slate-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-500/5 transition-colors flex items-center justify-center cursor-pointer"
+              className="h-9 w-9 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer"
             >
               {archiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
             </button>
@@ -566,7 +568,7 @@ export function EnquiryDetailWorkspace({
       </div>
 
       {/* ── Workspace Tabs ── */}
-      <div className="flex items-center gap-1 px-4 sm:px-5 border-b border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0b0d14] shrink-0">
+      <div className="flex items-center gap-1 px-4 sm:px-5 border-b border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0b0d14] shrink-0 overflow-x-auto no-scrollbar">
         {(
           [
             { key: "brief", label: "Trip Brief", icon: FileText },
@@ -587,7 +589,7 @@ export function EnquiryDetailWorkspace({
               type="button"
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-3 text-xs font-semibold border-b-2 -mb-px transition-all cursor-pointer",
+                "flex items-center gap-1.5 px-3 sm:px-3.5 py-3 text-xs font-semibold border-b-2 -mb-px transition-all cursor-pointer whitespace-nowrap shrink-0",
                 active
                   ? "border-[#FF5C33] text-slate-900 dark:text-white"
                   : "border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
@@ -823,91 +825,101 @@ export function EnquiryDetailWorkspace({
               </div>
 
               {/* Itinerary Picker */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setShowPicker((v) => !v)}
-                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 hover:border-[#FF5C33]/50 transition-all text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-[#FF5C33]/10 flex items-center justify-center shrink-0">
-                      <Compass className="w-4 h-4 text-[#FF5C33]" />
-                    </div>
-                    <div className="min-w-0">
-                      {selectedItinerary ? (
-                        <>
-                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                            {selectedItinerary.title || "Untitled Itinerary"}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                            {selectedItinerary.destinations || "—"}
-                            {selectedItinerary.client_price
-                              ? ` · ${getCurrencySymbol(selectedItinerary.currency)}${Number(selectedItinerary.client_price).toLocaleString("en-IN")}`
-                              : ""}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-sm text-slate-500 dark:text-zinc-400">
-                          Select an itinerary from The Lab…
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronDown
+              <Popover open={showPicker} onOpenChange={setShowPicker}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
                     className={cn(
-                      "w-4 h-4 text-slate-500 transition-transform shrink-0",
-                      showPicker && "rotate-180"
+                      LEADS_DROPDOWN_TRIGGER_CLS,
+                      "group w-full flex items-center justify-between gap-3 p-3.5 text-left"
                     )}
-                  />
-                </button>
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Compass className="w-5 h-5 text-[#FF5C33] shrink-0" />
+                      <div className="min-w-0">
+                        {selectedItinerary ? (
+                          <>
+                            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                              {selectedItinerary.title || "Untitled Itinerary"}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                              {selectedItinerary.destinations || "—"}
+                              {selectedItinerary.client_price
+                                ? ` · ${getCurrencySymbol(selectedItinerary.currency)}${Number(selectedItinerary.client_price).toLocaleString("en-IN")}`
+                                : ""}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-sm text-slate-500 dark:text-zinc-400">
+                            Select an itinerary from The Lab…
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <ChevronDown className="w-4 h-4 opacity-60 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                  </button>
+                </PopoverTrigger>
 
-                {showPicker && (
-                  <div className="mt-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0d1018] shadow-xl overflow-hidden">
-                    <div className="p-2.5 border-b border-slate-200 dark:border-white/[0.06] flex items-center gap-2">
-                      <Search className="w-3.5 h-3.5 text-slate-400" />
-                      <input
-                        type="text"
-                        value={itinSearch}
-                        onChange={(e) => setItinSearch(e.target.value)}
-                        placeholder="Search your itineraries…"
-                        className="flex-1 bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
-                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.05]">
-                      {filteredItineraries.length === 0 ? (
-                        <p className="p-4 text-xs text-center text-slate-500 dark:text-zinc-400">
-                          No matching itineraries found.
-                        </p>
-                      ) : (
-                        filteredItineraries.map((itin) => (
-                          <button
-                            key={itin.id}
-                            type="button"
-                            onClick={() => handleSelectItinerary(itin.id)}
-                            className={cn(
-                              "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer",
-                              selectedItinId === itin.id && "bg-[#FF5C33]/5"
-                            )}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                                {itin.title || "Untitled Itinerary"}
-                              </p>
-                              <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                {itin.destinations || "—"}
-                                {itin.start_date ? ` · ${itin.start_date}` : ""}
-                              </p>
-                            </div>
-                            {selectedItinId === itin.id && (
-                              <CheckCircle2 className="w-4 h-4 text-[#FF5C33] shrink-0" />
-                            )}
-                          </button>
-                        ))
-                      )}
-                    </div>
+                <PopoverContent
+                  align="start"
+                  sideOffset={6}
+                  className={cn(
+                    LEADS_DROPDOWN_CONTENT_CLS,
+                    "w-[var(--radix-popover-trigger-width)] p-0 overflow-hidden z-50"
+                  )}
+                >
+                  <div className="p-2.5 border-b border-slate-200 dark:border-white/[0.06] flex items-center gap-2">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={itinSearch}
+                      onChange={(e) => setItinSearch(e.target.value)}
+                      placeholder="Search your itineraries…"
+                      className="flex-1 bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
+                    />
                   </div>
-                )}
-              </div>
+                  <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
+                    {filteredItineraries.length === 0 ? (
+                      <p className="p-4 text-xs text-center text-slate-500 dark:text-zinc-400">
+                        No matching itineraries found.
+                      </p>
+                    ) : (
+                      filteredItineraries.map((itin) => (
+                        <button
+                          key={itin.id}
+                          type="button"
+                          onClick={() => handleSelectItinerary(itin.id)}
+                          className={cn(
+                            "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer",
+                            selectedItinId === itin.id && "bg-[#FF5C33]/10 text-[#FF5C33]"
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p
+                              className={cn(
+                                "text-xs font-semibold truncate",
+                                selectedItinId === itin.id
+                                  ? "text-[#FF5C33]"
+                                  : "text-slate-900 dark:text-white"
+                              )}
+                            >
+                              {itin.title || "Untitled Itinerary"}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                              {itin.destinations || "—"}
+                              {itin.start_date ? ` · ${itin.start_date}` : ""}
+                            </p>
+                          </div>
+                          {selectedItinId === itin.id && (
+                            <CheckCircle2 className="w-4 h-4 text-[#FF5C33] shrink-0" />
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
 
               {/* Push / Hide / Edit CTA row */}
               <div className="flex flex-wrap items-center gap-2.5">
@@ -915,7 +927,7 @@ export function EnquiryDetailWorkspace({
                   type="button"
                   onClick={() => handleToggleClientVisibility(true)}
                   disabled={!selectedItinId || pushing}
-                  className="flex-1 min-w-[200px] h-10 px-4 rounded-xl bg-gradient-to-r from-[#FF5C33] to-[#EC4899] text-white text-xs font-bold hover:brightness-110 transition-all disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                  className="flex-1 min-w-[160px] sm:min-w-[200px] h-10 px-4 rounded-xl bg-gradient-to-r from-[#FF5C33] to-[#EC4899] text-white text-xs font-bold hover:brightness-110 transition-all disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   {pushing ? (
                     <><Loader2 className="w-4 h-4 animate-spin" /> Updating Portal…</>

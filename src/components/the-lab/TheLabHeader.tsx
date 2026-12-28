@@ -60,12 +60,12 @@ const TheLabHeader = React.memo(function TheLabHeader({
   if (!itinerary || ['history'].includes(activeLabTab)) return null;
 
   return (
-    <div className="bg-transparent py-3 sm:py-4 z-30 mb-0 w-full">
-      <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mt-3">
+    <div className="bg-transparent py-2.5 sm:py-3 z-30 mb-0 w-full">
+      <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3 mt-2">
         {/* Controls Group */}
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4 lg:gap-6">
-          <div className={cn("hidden sm:flex items-center gap-3 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
-            <label className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">Client</label>
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:gap-4">
+          <div className={cn("hidden sm:flex items-center gap-2 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
+            <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">Client</label>
             <div className="flex items-center gap-1.5">
               <Select value={selectedClientId} onValueChange={(val) => {
                 if (val === '__add_new__') {
@@ -74,7 +74,7 @@ const TheLabHeader = React.memo(function TheLabHeader({
                   setSelectedClientId(val);
                 }
               }}>
-                <SelectTrigger className="border-none bg-slate-300/60 dark:bg-white/5 text-slate-900 dark:text-zinc-300 rounded-lg text-xs sm:text-sm font-medium focus:ring-zinc-700 h-9 min-w-[140px] sm:min-w-[180px]">
+                <SelectTrigger className="border-none bg-slate-300/60 dark:bg-white/5 text-slate-900 dark:text-zinc-300 rounded-lg text-[13px] font-medium focus:ring-zinc-700 h-9 min-w-[140px] sm:min-w-[170px]">
                   <SelectValue placeholder="No Client Assigned" />
                 </SelectTrigger>
                 <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300">
@@ -103,10 +103,10 @@ const TheLabHeader = React.memo(function TheLabHeader({
             </div>
           </div>
           
-          <div className={cn("hidden sm:flex items-center gap-3 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
-            <label className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">Status</label>
+          <div className={cn("hidden sm:flex items-center gap-2 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
+            <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">Status</label>
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="border-none bg-slate-300/60 dark:bg-white/5 text-slate-900 dark:text-zinc-300 rounded-lg text-xs sm:text-sm font-medium focus:ring-zinc-700 h-9">
+              <SelectTrigger className="border-none bg-slate-300/60 dark:bg-white/5 text-slate-900 dark:text-zinc-300 rounded-lg text-[13px] font-medium focus:ring-zinc-700 h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300">
@@ -133,7 +133,7 @@ const TheLabHeader = React.memo(function TheLabHeader({
 
           {/* Edit Mode Toggle — Never blurred */}
           <div className={cn(
-            "flex items-center gap-3 rounded-xl p-1 border h-10 px-3 transition-all duration-300 relative z-10 bg-white/80 dark:bg-black/20",
+            "flex items-center gap-2.5 rounded-lg p-1 border h-9 px-2.5 transition-all duration-300 relative z-10 bg-white/80 dark:bg-black/20",
             isEditing 
               ? "border-primary/50 bg-primary/10 shadow-[0_0_15px_rgba(255,92,51,0.15)] ring-1 ring-primary/30" 
               : "border-slate-300/60 dark:border-white/5 hover:border-slate-400 dark:hover:border-white/10"
@@ -193,10 +193,10 @@ const TheLabHeader = React.memo(function TheLabHeader({
             variant="outline"
             size="sm"
             onClick={handleDownloadPdf}
-            className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 bg-slate-300/60 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-900 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-semibold hover:bg-slate-300 dark:hover:bg-white/10 transition-all flex items-center justify-center gap-2 h-11 sm:h-10"
+            className="flex-1 sm:flex-none px-3.5 py-2 bg-slate-300/60 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-900 dark:text-zinc-300 rounded-lg text-[13px] font-semibold hover:bg-slate-300 dark:hover:bg-white/10 transition-all flex items-center justify-center gap-1.5 h-9"
           >
             <Eye className="w-4 h-4" />
-            <span className="xs:inline">Preview</span>
+            <span>Preview</span>
           </Button>
           {currentTripId && (
             <Button
@@ -204,10 +204,10 @@ const TheLabHeader = React.memo(function TheLabHeader({
               size="sm"
               onClick={() => router.push(`/itinerary/${currentTripId}/editor`)}
               title="Edit itinerary"
-              className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 bg-slate-300/60 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-900 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-semibold hover:bg-slate-300 dark:hover:bg-white/10 transition-all flex items-center justify-center gap-2 h-11 sm:h-10"
+              className="flex-1 sm:flex-none px-3.5 py-2 bg-slate-300/60 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-900 dark:text-zinc-300 rounded-lg text-[13px] font-semibold hover:bg-slate-300 dark:hover:bg-white/10 transition-all flex items-center justify-center gap-1.5 h-9"
             >
               <Edit className="w-4 h-4 text-slate-600 dark:text-zinc-400" />
-              <span className="xs:inline">Edit</span>
+              <span>Edit</span>
             </Button>
           )}
         </div>

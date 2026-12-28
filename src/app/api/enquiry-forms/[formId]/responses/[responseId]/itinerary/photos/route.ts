@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveImagesForStops } from "@/lib/site-photos";
+import { checkRateLimit, RateLimitError } from "@/lib/security/rate-limiter";
 
 /**
  * POST /api/enquiry-forms/[formId]/responses/[responseId]/itinerary/photos
@@ -46,6 +47,18 @@ export async function POST(
     }
     if (isClient && !isAgent && !response.itinerary_visible_to_client) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    try {
+      await checkRateLimit(user.id, "wikimedia_query_generation", { maxCalls: 30, windowSeconds: 60 });
+    } catch (err) {
+      if (err instanceof RateLimitError) {
+        return NextResponse.json(
+          { error: err.message },
+          { status: 429, headers: { "Retry-After": String(err.retryAfterSeconds) } }
+        );
+      }
+      throw err;
     }
 
     const body = await req.json();

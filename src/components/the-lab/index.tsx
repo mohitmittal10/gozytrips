@@ -5,10 +5,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Sparkles, X, Zap, Eye, MapPin, Calendar, Users, DollarSign, Clock, CheckCircle2, MessageSquare, Compass } from "@/components/icons";
+import { Sparkles, X, MapPin, Calendar, Users, DollarSign, CheckCircle2, ArrowLeft } from "@/components/icons";
 import UniqueLoading from "@/components/ui/morph-loading";
 import { ShiningText } from "@/components/ui/shining-text";
 import { cn } from "@/lib/utils";
@@ -22,14 +20,25 @@ import { useClients } from "@/lib/hooks/use-clients";
 import { useToast } from "@/hooks/use-toast";
 import { ClientDialog } from "@/components/client-dialog";
 import { formSchema, type TheLabFormValues, type ActiveLabTab, type TripMetadata } from "@/types/the-lab";
-import { theLabSteps, loadingTexts } from "@/constants/the-lab";
+import { theLabSteps, loadingTexts, REVIEW_STEP_INDEX } from "@/constants/the-lab";
+import {
+  buildEnquiryInitialPricing,
+  buildEnquiryPrefillContext,
+  mapEnquiryResponseToLabForm,
+  parseEnquiryDate,
+  resolveInitialLabTab,
+  type EnquiryPrefillContext,
+} from "@/lib/the-lab/enquiry-prefill";
+import { getCurrencySymbol } from "@/lib/utils/currency";
 import { useItineraryGeneration } from "@/hooks/the-lab/useItineraryGeneration";
-import { useItineraryPersistence } from "@/hooks/the-lab/useItineraryPersistence";
+import {
+  useItineraryPersistence,
+  shouldApplyLoadedPersistenceSnapshot,
+} from "@/hooks/the-lab/useItineraryPersistence";
 import { useItinerarySave } from "@/hooks/the-lab/useItinerarySave";
 import { useBaseCostCalculator } from "@/hooks/the-lab/useBaseCostCalculator";
 import { formatTitleCase } from "@/components/pdf/utils";
 
-import TheLabForm, { calculateCalendarDays } from "./TheLabForm";
 import TheLabHeader from "./TheLabHeader";
 import TheLabSidebar from "./TheLabSidebar";
 import TheLabMobileTabs from "./TheLabMobileTabs";
@@ -53,18 +62,24 @@ export default function TheLab() {
   const queryFromUrl = searchParams.get('q');
   const enquiryIdFromUrl = searchParams.get('enquiry');
 
-  const [activeLabTab, setActiveLabTabState] = useState<ActiveLabTab>(itineraryIdFromUrl ? 'itinerary' : 'new');
+  const [activeLabTab, setActiveLabTabState] = useState<ActiveLabTab>(
+    itineraryIdFromUrl ? 'itinerary' : 'new'
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get("tab") as ActiveLabTab | null;
     const storedTab = localStorage.getItem("the_lab_active_tab") as ActiveLabTab | null;
-    const validTabs: ActiveLabTab[] = ['new', 'itinerary', 'flights-hotels', 'inclusions', 'pricing', 'history'];
-
-    if (urlTab && validTabs.includes(urlTab)) {
-      setActiveLabTabState(urlTab);
-    } else if (storedTab && validTabs.includes(storedTab)) {
-      setActiveLabTabState(storedTab);
+    const resolved = resolveInitialLabTab({
+      urlTab,
+      hasEnquiry: Boolean(params.get("enquiry")),
+      hasItinerary: Boolean(params.get("itineraryId")),
+      storedTab,
+    });
+    activeLabTabRef.current = resolved;
+    setActiveLabTabState(resolved);
+    if (params.get("enquiry") && !params.get("itineraryId") && !urlTab) {
+      localStorage.setItem("the_lab_active_tab", "new");
     }
   }, []);
 
@@ -77,12 +92,10 @@ export default function TheLab() {
     window.history.replaceState({}, "", url.toString());
   }, []);
 
-  const [enquiryBanner, setEnquiryBanner] = useState<{
-    clientName: string;
-    responseId: string;
-    rawResponse?: ClientEnquiryResponse;
-  } | null>(null);
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [enquiryContext, setEnquiryContext] = useState<EnquiryPrefillContext | null>(null);
+  const [isPrefillingEnquiry, setIsPrefillingEnquiry] = useState<boolean>(
+    Boolean(enquiryIdFromUrl && !itineraryIdFromUrl)
+  );
   const [currentStep, setCurrentStep] = useState(0);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const isEditing = useLabStore((state) => state.isEditing);
@@ -107,10 +120,27 @@ export default function TheLab() {
   const [isAddClientOpen, setIsAddClientOpen] = useState(false);
   const { clients, fetchClients, createClient: createNewClient } = useClients();
   const { user, agencySettings } = useAuth();
+  const agencySettingsRef = useRef(agencySettings);
+  agencySettingsRef.current = agencySettings;
   const supabase = createClient();
   const [currentTripId, setCurrentTripId] = useState<string | null>(itineraryIdFromUrl);
-  const { loadedData, isLoading, saveAll, saveNow, resetForNewTrip, syncSavedPayload } = useItineraryPersistence({ currentTripId, setCurrentTripId });
+  const { loadedData, isLoading, saveAll, saveNow, resetForNewTrip, syncSavedPayload } = useItineraryPersistence({
+    currentTripId,
+    setCurrentTripId,
+    skipInitialDraftLoad: Boolean(enquiryIdFromUrl && !itineraryIdFromUrl),
+  });
   const { isGenerating, itinerary, setItinerary, generate } = useItineraryGeneration();
+  const [isFinalizingGeneration, setIsFinalizingGeneration] = useState(false);
+  const isGeneratingOrFinalizing = isGenerating || isFinalizingGeneration;
+  const isGeneratingRef = useRef(false);
+  isGeneratingRef.current = isGeneratingOrFinalizing;
+  const currentTripIdRef = useRef<string | null>(currentTripId);
+  currentTripIdRef.current = currentTripId;
+  const enquiryIdFromUrlRef = useRef<string | null>(enquiryIdFromUrl);
+  enquiryIdFromUrlRef.current = enquiryIdFromUrl;
+  const itineraryIdFromUrlRef = useRef<string | null>(itineraryIdFromUrl);
+  itineraryIdFromUrlRef.current = itineraryIdFromUrl;
+  const lastAppliedLoadedDataRef = useRef<typeof loadedData>(null);
 
   const handleCreateClient = useCallback(async (clientData: any) => {
     try {
@@ -282,9 +312,28 @@ export default function TheLab() {
     defaultValues: { startingLocation: "", endingLocation: "", startDate: undefined, endDate: undefined, destinations: "", travelTimePreference: "no_preference", tripType: "relaxed", mealPlan: (agencySettings as any)?.default_meal_plan || "CP", leisureTime: false, daywiseDestinations: "", hotels: [] },
   });
 
-  // Hydrate store from persistence
+  // Hydrate store from persistence (once per distinct loadedData snapshot)
   useEffect(() => {
     if (loadedData) {
+      const hasActiveEnquiry = Boolean(
+        enquiryIdFromUrlRef.current && !itineraryIdFromUrlRef.current
+      );
+      const hasLiveItinerary = Boolean(
+        (useLabStore.getState().itinerary as any)?.itinerary?.length
+      );
+      const shouldApply = shouldApplyLoadedPersistenceSnapshot({
+        loadedData,
+        lastAppliedLoadedData: lastAppliedLoadedDataRef.current,
+        isGenerating: isGeneratingRef.current,
+        hasActiveEnquiry,
+        hasLiveItinerary,
+      });
+
+      if (!shouldApply) {
+        return;
+      }
+
+      lastAppliedLoadedDataRef.current = loadedData;
       setItinerary(loadedData.itinerary);
       loadStateFromPersistence({
         itinerary: loadedData.itinerary,
@@ -306,84 +355,105 @@ export default function TheLab() {
         paymentMethods: loadedData.paymentMethods || "",
       });
 
-      if (loadedData.tripMetadata && currentTripId && currentTripId !== formSyncedForIdRef.current) {
+      const activeTripId = currentTripIdRef.current;
+      if (loadedData.tripMetadata && activeTripId && activeTripId !== formSyncedForIdRef.current) {
         setCurrentStep(0);
         form.reset({
           ...loadedData.tripMetadata,
+          endingLocation: loadedData.tripMetadata.endingLocation ?? "",
+          mustInclude: loadedData.tripMetadata.mustInclude ?? "",
+          avoid: loadedData.tripMetadata.avoid ?? "",
+          daywiseDestinations: loadedData.tripMetadata.daywiseDestinations ?? "",
+          leisureDay: loadedData.tripMetadata.leisureDay ?? undefined,
           hotels: loadedData.hotels || [],
         } as any);
-        formSyncedForIdRef.current = currentTripId;
+        formSyncedForIdRef.current = activeTripId;
       }
-    } else if (queryFromUrl) {
+
+      // If an existing trip record has no generated days yet (incomplete draft),
+      // land on the form tab so the user can review/generate immediately.
+      if (activeTripId && !(loadedData.itinerary as any)?.itinerary?.length && activeLabTabRef.current === 'itinerary') {
+        setActiveLabTab('new');
+      }
+    } else if (queryFromUrl && !enquiryIdFromUrl) {
       const currentVals = form.getValues();
       if (!currentVals.destinations) {
         form.setValue('destinations', queryFromUrl);
       }
     }
-  }, [loadedData, setItinerary, form, queryFromUrl, loadStateFromPersistence]);
+  }, [loadedData, setItinerary, form, queryFromUrl, loadStateFromPersistence, enquiryIdFromUrl, setActiveLabTab]);
 
-  // Pre-fill form from ?enquiry=<responseId> (client enquiry → itinerary one-click flow)
+  // Pre-fill form from ?enquiry=<responseId> (Leads "Generate in The Lab" reviewable flow)
   useEffect(() => {
-    if (!enquiryIdFromUrl) return;
+    if (!enquiryIdFromUrl || itineraryIdFromUrl) {
+      setIsPrefillingEnquiry(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsPrefillingEnquiry(true);
+    setActiveLabTab('new');
+
+    // Clear any stale draft/trip state before prefilling the enquiry form
+    formSyncedForIdRef.current = null;
+    setItinerary(null);
+    useLabStore.getState().resetStore();
+    setCurrentTripId(null);
+    useLabStore.getState().setIsEditing(false);
+    resetForNewTrip();
 
     const prefillFromEnquiry = async () => {
       try {
         const res = await fetch(`/api/enquiry-responses/${enquiryIdFromUrl}/prefill`);
-        if (!res.ok) return;
+        if (!res.ok) {
+          throw new Error("Could not load lead enquiry details.");
+        }
         const { response }: { response: ClientEnquiryResponse } = await res.json();
+        if (cancelled) return;
 
-        // Safe date parsing with fallbacks if dates are missing or invalid
-        let startDate: Date;
-        if (response.start_date) {
-          const parsed = new Date(response.start_date);
-          startDate = !isNaN(parsed.getTime()) ? parsed : new Date(Date.now() + 86400000);
-        } else {
-          startDate = new Date(Date.now() + 86400000);
-        }
-
-        let endDate: Date;
-        if (response.end_date) {
-          const parsed = new Date(response.end_date);
-          endDate = !isNaN(parsed.getTime()) && parsed > startDate ? parsed : new Date(startDate.getTime() + 86400000 * 3);
-        } else {
-          endDate = new Date(startDate.getTime() + 86400000 * 3);
-        }
-
-        const prefillValues: Partial<any> = {
-          startingLocation: response.starting_location || "New Delhi",
-          destinations: response.destinations || "",
-          endingLocation: response.ending_location || response.starting_location || "New Delhi",
-          startDate,
-          endDate,
-          tripType: response.trip_type || "relaxed",
-          travelMethods: response.travel_methods || [],
-          mustInclude: response.must_include || "",
-          avoid: response.avoid || "",
-          leisureTime: response.leisure_time ?? false,
-          leisureDay: response.leisure_day ?? undefined,
-          travelTimePreference: response.travel_time_preference || "no_preference",
-          mealPlan: (response as any).meal_plan || (response as any).raw_payload?.mealPlan || (agencySettings as any)?.default_meal_plan || "CP",
-          daywiseDestinations: "",
-        };
+        const currentAgency = agencySettingsRef.current as any;
+        const prefillValues = mapEnquiryResponseToLabForm(
+          response,
+          currentAgency?.default_meal_plan || "CP"
+        );
+        const context = buildEnquiryPrefillContext(response);
+        const initialPricing = buildEnquiryInitialPricing(response, currentAgency);
 
         form.reset(prefillValues as any);
-        setEnquiryBanner({
-          clientName: response.client_name || response.client_email || "Client",
-          responseId: enquiryIdFromUrl,
-          rawResponse: response,
-        });
+        useLabStore.getState().setTripMetadata({
+          ...prefillValues,
+          budget: response.budget ?? null,
+        } as any);
+        useLabStore.getState().setPricing(initialPricing);
+        setEnquiryContext(context);
+
         if (response.client_id) {
-          setSelectedClientId(response.client_id);
+          useLabStore.getState().setSelectedClientId(response.client_id);
         }
-        // Jump to Step 4 (final step) so Generate button is immediately accessible
-        setCurrentStep(4);
-      } catch (err) {
-        console.error("[TheLab] Failed to pre-fill from enquiry:", err);
+
+        // Open on section 0 (Destinations) with top navigation enabled across all sections
+        setCurrentStep(0);
+      } catch (err: any) {
+        if (!cancelled) {
+          console.error("[TheLab] Failed to pre-fill from enquiry:", err);
+          toast({
+            variant: "destructive",
+            title: "Could Not Load Lead Enquiry",
+            description: err?.message || "Please return to Leads and try again.",
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setIsPrefillingEnquiry(false);
+        }
       }
     };
 
     prefillFromEnquiry();
-  }, [enquiryIdFromUrl, form, setSelectedClientId, setCurrentStep]);
+    return () => {
+      cancelled = true;
+    };
+  }, [enquiryIdFromUrl, itineraryIdFromUrl, form, setActiveLabTab, setItinerary, resetForNewTrip, toast]);
 
   // Cleanup legacy localStorage keys one-time
   useEffect(() => {
@@ -435,21 +505,32 @@ export default function TheLab() {
       // per-keystroke store writes when filling destination / dates etc.
       if (formWatchDebounceRef.current) clearTimeout(formWatchDebounceRef.current);
       formWatchDebounceRef.current = setTimeout(() => {
-        setTripMetadata(values as any);
+        const existingBudget = useLabStore.getState().tripMetadata?.budget;
+        setTripMetadata(
+          existingBudget !== undefined
+            ? ({ ...values, budget: existingBudget } as any)
+            : (values as any)
+        );
       }, 200);
 
       // Only sync wizard stay preferences into store while actively filling the wizard (tab 'new')
       if (activeLabTabRef.current === 'new' && values.hotels) {
         // Only update if they are different to prevent loop
         const formHotelsJson = JSON.stringify(values.hotels);
-        const stateHotelsJson = JSON.stringify(hotels);
+        const stateHotelsJson = JSON.stringify(useLabStore.getState().hotels);
         if (formHotelsJson !== stateHotelsJson) {
           setHotels((values.hotels as any[]) || []);
         }
       }
     });
-    return () => subscription.unsubscribe();
-  }, [form, hotels]);
+    return () => {
+      if (formWatchDebounceRef.current) {
+        clearTimeout(formWatchDebounceRef.current);
+        formWatchDebounceRef.current = null;
+      }
+      subscription.unsubscribe();
+    };
+  }, [form, setHotels, setTripMetadata]);
 
   // Sync hotels state from logistics tab back into the form.
   // IMPORTANT: Skip this sync when the user is on the 'new' tab (actively filling
@@ -474,11 +555,32 @@ export default function TheLab() {
     return () => clearInterval(interval);
   }, [isGenerating]);
 
+  const handleDismissEnquiry = useCallback(() => {
+    setEnquiryContext(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("enquiry");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
   const handleCreateNew = useCallback(() => {
+    if (formWatchDebounceRef.current) {
+      clearTimeout(formWatchDebounceRef.current);
+      formWatchDebounceRef.current = null;
+    }
     form.reset({
       startingLocation: "", endingLocation: "", startDate: undefined, endDate: undefined, destinations: "", travelTimePreference: "no_preference", tripType: "relaxed", mealPlan: (agencySettings as any)?.default_meal_plan || "CP", leisureTime: false, daywiseDestinations: "", hotels: []
     });
     formSyncedForIdRef.current = null; // allow next history trip to reset the form
+    lastAppliedLoadedDataRef.current = null;
+    setEnquiryContext(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("enquiry");
+      url.searchParams.delete("itineraryId");
+      window.history.replaceState({}, "", url.toString());
+    }
     setItinerary(null);
     resetStore();
     setCurrentTripId(null); setStoreIsEditing(false); setCurrentStep(0);
@@ -486,7 +588,7 @@ export default function TheLab() {
     // timers and nulls the ref so no phantom records get created.
     resetForNewTrip();
     setActiveLabTab('new');
-  }, [form, setItinerary, resetStore, resetForNewTrip]);
+  }, [form, setItinerary, resetStore, resetForNewTrip, agencySettings, setStoreIsEditing, setActiveLabTab]);
 
   const handleBackToForm = useCallback(() => {
     setActiveLabTab('new');
@@ -501,22 +603,38 @@ export default function TheLab() {
         console.error("Centralized status update fail:", err);
       }
     }
-  }, [currentTripId, user?.id, supabase]);
+  }, [currentTripId, user?.id, supabase, setSelectedStatus]);
 
   const handleNext = useCallback(async () => {
-    const fields = theLabSteps[currentStep].fields;
-    if (await form.trigger(fields as any) && currentStep < theLabSteps.length - 1) setCurrentStep(c => c + 1);
+    const fields = theLabSteps[currentStep]?.fields || [];
+    const isValid = fields.length === 0 ? true : await form.trigger(fields as any);
+    if (isValid && currentStep < theLabSteps.length - 1) setCurrentStep(c => c + 1);
   }, [currentStep, form]);
 
   const onSubmit = useCallback(async (values: TheLabFormValues, feedback?: string) => {
     if (process.env.NODE_ENV === 'development') {
       console.log("[TheLab] onSubmit", { hasFeedback: !!feedback });
     }
-    setTripMetadata(values);
+    if (formWatchDebounceRef.current) {
+      clearTimeout(formWatchDebounceRef.current);
+      formWatchDebounceRef.current = null;
+    }
+    const activeEnquiry = enquiryContext;
+    const enrichedMetadata: TripMetadata = {
+      ...values,
+      ...(activeEnquiry?.budget != null ? { budget: activeEnquiry.budget } : {}),
+    };
+    setTripMetadata(enrichedMetadata);
+
+    const initialEnquiryPricing =
+      !feedback && activeEnquiry?.rawResponse
+        ? buildEnquiryInitialPricing(activeEnquiry.rawResponse, agencySettingsRef.current)
+        : undefined;
 
     if (!feedback) {
       // Fresh generation: decouple from any existing record and clear previous itinerary
       // so background autosave never overwrites the new itinerary with stale state.
+      lastAppliedLoadedDataRef.current = null;
       setCurrentTripId(null);
       setItinerary(null);
       useLabStore.getState().setItinerary(null);
@@ -524,7 +642,7 @@ export default function TheLab() {
       setFlights([]);
       setCabs([]);
       setBuses([]);
-      setPricing(undefined);
+      setPricing(initialEnquiryPricing);
       setInclusions("");
       setExclusions("");
       setTermsAndConditions("");
@@ -534,155 +652,222 @@ export default function TheLab() {
     }
 
     // Run AI generation — no DB writes happen during this.
-    const res = await generate(values, feedback, tripMetadata);
+    const res = await generate(values, feedback, enrichedMetadata);
 
     if (res) {
+      setIsFinalizingGeneration(true);
+      try {
+        if (!feedback) {
+          let resolvedClientId = "none";
+          let shareToken = "";
 
-      if (!feedback) {
-        let resolvedClientId = "none";
-        let shareToken = "";
+          if (typeof window !== 'undefined') {
+            shareToken = window.crypto?.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+              const r = Math.random() * 16 | 0;
+              const v = c == 'x' ? r : (r & 0x3 | 0x8);
+              return v.toString(16);
+            });
+          }
 
-        if (typeof window !== 'undefined') {
-          shareToken = window.crypto?.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-            var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-            return v.toString(16);
-          });
-        }
+          if (activeEnquiry?.responseId && user?.id) {
+            try {
+              // 1. Fetch enquiry response to get client email and name
+              const { data: respData, error: respErr } = await supabase
+                .from("client_enquiry_responses")
+                .select("client_email, client_name, client_id")
+                .eq("id", activeEnquiry.responseId)
+                .single();
 
-        if (enquiryBanner?.responseId && user?.id) {
-          try {
-            // 1. Fetch enquiry response to get client email and name
-            const { data: respData, error: respErr } = await supabase
-              .from("client_enquiry_responses")
-              .select("client_email, client_name, client_id")
-              .eq("id", enquiryBanner.responseId)
-              .single();
+              if (respErr) throw respErr;
 
-            if (respErr) throw respErr;
+              if (respData?.client_id) {
+                resolvedClientId = respData.client_id;
+              } else if (respData?.client_email) {
+                const email = respData.client_email.trim().toLowerCase();
 
-            if (respData?.client_id) {
-              resolvedClientId = respData.client_id;
-            } else if (respData?.client_email) {
-              const email = respData.client_email.trim().toLowerCase();
-
-              // 2. Check if client already exists by email and user_id (agent)
-              const { data: existingClient, error: clientErr } = await supabase
-                .from("clients")
-                .select("id")
-                .eq("email", email)
-                .eq("user_id", user.id)
-                .maybeSingle();
-
-              if (clientErr) throw clientErr;
-
-              if (existingClient) {
-                resolvedClientId = existingClient.id;
-              } else {
-                // 3. Client doesn't exist, let's create one automatically
-                const name = respData.client_name || email.split('@')[0] || "Unnamed Client";
-                const { data: newClient, error: insertErr } = await supabase
+                // 2. Check if client already exists by email and user_id (agent)
+                const { data: existingClient, error: clientErr } = await supabase
                   .from("clients")
-                  .insert([{
-                    name,
-                    email,
-                    user_id: user.id
-                  }])
                   .select("id")
-                  .single();
+                  .eq("email", email)
+                  .eq("user_id", user.id)
+                  .maybeSingle();
 
-                if (insertErr) throw insertErr;
-                if (newClient) {
-                  resolvedClientId = newClient.id;
-                  await fetchClients(); // Refresh local list of clients
+                if (clientErr) throw clientErr;
+
+                if (existingClient) {
+                  resolvedClientId = existingClient.id;
+                } else {
+                  // 3. Client doesn't exist, let's create one automatically
+                  const name = respData.client_name || email.split('@')[0] || "Unnamed Client";
+                  const { data: newClient, error: insertErr } = await supabase
+                    .from("clients")
+                    .insert([{
+                      name,
+                      email,
+                      user_id: user.id
+                    }])
+                    .select("id")
+                    .single();
+
+                  if (insertErr) throw insertErr;
+                  if (newClient) {
+                    resolvedClientId = newClient.id;
+                    await fetchClients(); // Refresh local list of clients
+                  }
+                }
+              }
+            } catch (err) {
+              console.error("Error auto-resolving client in The Lab generation:", err);
+            }
+          }
+
+          const mappedHotels = (values.hotels || []).map((h, i) => ({
+            id: h.id || `h-${Date.now()}-${i}`,
+            dayIndex: typeof h.dayIndex === 'number' ? h.dayIndex : i,
+            dayIndices: h.dayIndices?.length ? h.dayIndices : [typeof h.dayIndex === 'number' ? h.dayIndex : i],
+            name: h.name || "",
+            address: h.address || "",
+            checkIn: h.checkIn || "2:00 PM",
+            checkOut: h.checkOut || "11:00 AM",
+            bookingRef: h.bookingRef || "",
+            starRating: h.starRating || 3,
+            nights: h.nights || 1,
+            costAdult: h.costAdult,
+            costChild: h.costChild,
+            costInfant: h.costInfant,
+            imageUrls: h.imageUrls,
+          }));
+          const nextTripMetadata: TripMetadata = {
+            ...values,
+            ...(activeEnquiry?.budget != null ? { budget: activeEnquiry.budget } : {}),
+            title: (res as any)?.title || (res as any)?.tripTitle,
+          };
+          setHotels(mappedHotels);
+          setTripMetadata(nextTripMetadata);
+
+          const enquiryWorkflowStatus = activeEnquiry?.workflowStatus || "submitted";
+          const initialLabStatus = activeEnquiry?.responseId
+            ? leadWorkflowToItineraryStatus(enquiryWorkflowStatus)
+            : "draft";
+
+          // Merge any images already resolved in background while resolving client info
+          const storeDays = (useLabStore.getState().itinerary as any)?.itinerary;
+          const itineraryForSave = Array.isArray(storeDays) && Array.isArray((res as any).itinerary)
+            ? {
+                ...res,
+                itinerary: (res as any).itinerary.map((day: any, idx: number) => {
+                  const storeDay = storeDays[idx];
+                  if (!storeDay?.imageUrl) return day;
+                  return {
+                    ...day,
+                    imageUrl: storeDay.imageUrl,
+                    imageStatus: storeDay.imageStatus,
+                    imageConfidence: storeDay.imageConfidence,
+                    imageScore: storeDay.imageScore,
+                    imageAttribution: storeDay.imageAttribution,
+                  };
+                }),
+              }
+            : res;
+
+          let newTripId: string | null = null;
+          try {
+            console.log("[TheLab index.tsx] Calling saveNow to insert new itinerary. values.hotels count:", values.hotels?.length || 0);
+            newTripId = await saveNow({
+              itinerary: itineraryForSave,
+              hotels: mappedHotels,
+              flights: [],
+              cabs: [],
+              buses: [],
+              pricing: initialEnquiryPricing,
+              tripMetadata: nextTripMetadata,
+              selectedStatus: initialLabStatus,
+              selectedClientId: resolvedClientId,
+              share_token: shareToken || null,
+              share_enabled: shareToken ? true : undefined,
+              inclusions: "",
+              exclusions: "",
+              termsAndConditions: "",
+              cancellationPolicy: "",
+              paymentMethods: "",
+            }, null); // explicitId=null → INSERT a new record
+            console.log("[TheLab index.tsx] saveNow completed. newTripId:", newTripId);
+          } catch (saveErr) {
+            console.error("[TheLab index.tsx] Failed to save newly generated itinerary:", saveErr);
+            toast({
+              variant: "destructive",
+              title: "Itinerary Generated, Save Pending",
+              description: "Your itinerary is ready below, but could not be saved to the cloud right now. Click Save to retry.",
+            });
+          }
+
+          if (newTripId) {
+            formSyncedForIdRef.current = newTripId;
+            setSelectedStatus(initialLabStatus);
+          }
+
+          if (resolvedClientId !== "none") {
+            setSelectedClientId(resolvedClientId);
+          }
+
+          if (newTripId && activeEnquiry?.responseId) {
+            const shareUrl = shareToken ? `${window.location.origin}/invoice/${shareToken}` : null;
+            try {
+              const { error: linkErr } = await supabase
+                .from("client_enquiry_responses")
+                .update({
+                  converted_itinerary_id: newTripId,
+                  status: "converted",
+                  converted_at: new Date().toISOString(),
+                  workflow_status: enquiryWorkflowStatus,
+                  client_id: resolvedClientId === "none" ? null : resolvedClientId,
+                  ...(shareUrl ? { itinerary_share_url: shareUrl } : {})
+                })
+                .eq("id", activeEnquiry.responseId);
+
+              if (linkErr) {
+                throw linkErr;
+              }
+            } catch (err) {
+              console.error("Failed to link generated itinerary to enquiry response via client SDK, retrying API:", err);
+              if (activeEnquiry.formId) {
+                try {
+                  await fetch(`/api/enquiry-forms/${activeEnquiry.formId}/responses/${activeEnquiry.responseId}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      status: "converted",
+                      converted_itinerary_id: newTripId,
+                      workflow_status: enquiryWorkflowStatus,
+                      ...(shareUrl ? { itinerary_share_url: shareUrl } : {}),
+                    }),
+                  });
+                } catch (apiErr) {
+                  console.error("Fallback API link failed:", apiErr);
                 }
               }
             }
-          } catch (err) {
-            console.error("Error auto-resolving client in The Lab generation:", err);
+          }
+
+          if (newTripId && typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("enquiry");
+            url.searchParams.set("itineraryId", newTripId);
+            window.history.replaceState({}, "", url.toString());
           }
         }
-
-        const mappedHotels = (values.hotels || []).map((h, i) => ({
-          id: h.id || `h-${Date.now()}-${i}`,
-          dayIndex: typeof h.dayIndex === 'number' ? h.dayIndex : i,
-          dayIndices: h.dayIndices?.length ? h.dayIndices : [typeof h.dayIndex === 'number' ? h.dayIndex : i],
-          name: h.name || "",
-          address: h.address || "",
-          checkIn: h.checkIn || "2:00 PM",
-          checkOut: h.checkOut || "11:00 AM",
-          bookingRef: h.bookingRef || "",
-          starRating: h.starRating || 3,
-          nights: h.nights || 1,
-          costAdult: h.costAdult,
-          costChild: h.costChild,
-          costInfant: h.costInfant,
-          imageUrls: h.imageUrls,
-        }));
-        const nextTripMetadata = { ...values, title: (res as any)?.title || (res as any)?.tripTitle };
-        setHotels(mappedHotels);
-        setTripMetadata(nextTripMetadata);
-
-        const enquiryWorkflowStatus = (enquiryBanner?.rawResponse as any)?.workflow_status || "submitted";
-        const initialLabStatus = enquiryBanner?.responseId
-          ? leadWorkflowToItineraryStatus(enquiryWorkflowStatus)
-          : "draft";
-
-        console.log("[TheLab index.tsx] Calling saveNow to insert new itinerary. values.hotels count:", values.hotels?.length || 0);
-        const newTripId = await saveNow({
-          itinerary: res,
-          hotels: mappedHotels,
-          flights: [],
-          cabs: [],
-          buses: [],
-          pricing: undefined,
-          tripMetadata: nextTripMetadata,
-          selectedStatus: initialLabStatus,
-          selectedClientId: resolvedClientId,
-          share_token: shareToken || null,
-          share_enabled: shareToken ? true : undefined,
-          inclusions: "",
-          exclusions: "",
-          termsAndConditions: "",
-          cancellationPolicy: "",
-          paymentMethods: "",
-        }, null); // explicitId=null → INSERT a new record
-        console.log("[TheLab index.tsx] saveNow completed. newTripId:", newTripId);
-        if (newTripId) {
-          formSyncedForIdRef.current = newTripId;
-          setSelectedStatus(initialLabStatus);
-        }
-
-        if (resolvedClientId !== "none") {
-          setSelectedClientId(resolvedClientId);
-        }
-
-        if (newTripId && enquiryBanner?.responseId) {
-          try {
-            const shareUrl = shareToken ? `${window.location.origin}/invoice/${shareToken}` : null;
-            await supabase
-              .from("client_enquiry_responses")
-              .update({
-                converted_itinerary_id: newTripId,
-                status: "converted",
-                converted_at: new Date().toISOString(),
-                workflow_status: enquiryWorkflowStatus,
-                client_id: resolvedClientId === "none" ? null : resolvedClientId,
-                ...(shareUrl ? { itinerary_share_url: shareUrl } : {})
-              })
-              .eq("id", enquiryBanner.responseId);
-          } catch (err) {
-            console.error("Failed to link generated itinerary to enquiry response:", err);
-          }
-        }
+        setEnquiryContext(null);
+        console.log("[TheLab index.tsx] Switching active tab to 'itinerary'");
+        setActiveLabTab('itinerary');
+        setCurrentStep(0);
+      } finally {
+        setIsFinalizingGeneration(false);
       }
-      setEnquiryBanner(null);
-      console.log("[TheLab index.tsx] Switching active tab to 'itinerary'");
-      setActiveLabTab('itinerary');
-      setCurrentStep(0);
     } else {
       console.warn("[TheLab index.tsx] Generation did not return a result.");
     }
-  }, [generate, tripMetadata, setCurrentTripId, saveNow, resetForNewTrip, setHotels, setFlights, setCabs, setBuses, setPricing, setInclusions, setExclusions, enquiryBanner, fetchClients, user, supabase, setSelectedClientId, setEnquiryBanner]);
+  }, [generate, setCurrentTripId, saveNow, resetForNewTrip, setHotels, setFlights, setCabs, setBuses, setPricing, setInclusions, setExclusions, setTermsAndConditions, setCancellationPolicy, setPaymentMethods, enquiryContext, fetchClients, user, supabase, setSelectedClientId, setSelectedStatus, setTripMetadata, setItinerary, setActiveLabTab, toast]);
 
   const handleRegenerateItinerary = useCallback(async (updatedMetadata: TripMetadata, feedbackPrompt?: string) => {
     console.log("[TheLab index.tsx] handleRegenerateItinerary called. updatedMetadata:", updatedMetadata, "feedbackPrompt:", feedbackPrompt);
@@ -900,111 +1085,83 @@ export default function TheLab() {
     setIsPreviewOpen(true);
   }, []);
 
-  const handleDirectGenerate = useCallback(async () => {
-    const currentValues = form.getValues();
-
-    // Sanitize and guarantee essential fields so generation never fails
-    let startLoc = currentValues.startingLocation?.trim();
-    if (!startLoc || startLoc.length < 2) startLoc = "New Delhi";
-
-    let dests = currentValues.destinations?.trim();
-    if (!dests || dests.length < 2) dests = "Destination";
-
-    let sDate = currentValues.startDate;
-    let eDate = currentValues.endDate;
-
-    if (!sDate || !(sDate instanceof Date) || isNaN(sDate.getTime())) {
-      sDate = new Date(Date.now() + 86400000);
-    }
-    if (!eDate || !(eDate instanceof Date) || isNaN(eDate.getTime()) || eDate <= sDate) {
-      eDate = new Date(sDate.getTime() + 86400000 * 3);
-    }
-
-    // Clean hotels array from stale RHF fields, capped to exact staySlotsCount
-    const rawHotels = currentValues.hotels || [];
-    const cleanHotels = rawHotels.filter(
-      (h: any) => h && typeof h.id === 'string' && h.id.length > 0 && typeof h.dayIndex === 'number'
-    );
-    const dayCount = calculateCalendarDays(sDate, eDate);
-    const staySlotsCount = Math.max(0, dayCount - 1);
-    const finalHotels = staySlotsCount > 0 ? cleanHotels.slice(0, staySlotsCount) : cleanHotels;
-
-    form.setValue("startingLocation", startLoc, { shouldValidate: false });
-    form.setValue("destinations", dests, { shouldValidate: false });
-    form.setValue("startDate", sDate, { shouldValidate: false });
-    form.setValue("endDate", eDate, { shouldValidate: false });
-    form.setValue("hotels", finalHotels, { shouldValidate: false });
-
-    setIsReviewModalOpen(false);
-
-    const valuesToSubmit: TheLabFormValues = {
-      ...form.getValues(),
-      startingLocation: startLoc,
-      destinations: dests,
-      startDate: sDate,
-      endDate: eDate,
-      hotels: finalHotels,
-    };
-
-    onSubmit(valuesToSubmit);
-  }, [form, onSubmit]);
+  const handleJumpToReview = useCallback(() => {
+    setActiveLabTab('new');
+    setCurrentStep(REVIEW_STEP_INDEX);
+  }, [setActiveLabTab]);
 
   return (
     <section id="the-lab" className="w-full mx-auto pt-0 pb-10 bg-[#EFECE5] dark:bg-black min-h-screen">
       {/* Enquiry pre-fill banner */}
-      {enquiryBanner && !itinerary && (
-        <div className="w-full bg-gradient-to-r from-purple-950/80 via-indigo-950/80 to-zinc-950 border-b border-purple-500/30 px-4 py-3 shadow-lg">
+      {enquiryContext && !itinerary && (
+        <div className="w-full bg-white/85 dark:bg-gradient-to-r dark:from-purple-950/80 dark:via-indigo-950/80 dark:to-zinc-950 border-b border-purple-500/20 dark:border-purple-500/30 px-4 py-3 shadow-sm dark:shadow-lg backdrop-blur-xl">
           <div className="max-w-[1500px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-purple-300" />
+              <div className="w-8 h-8 rounded-lg bg-purple-500/15 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
               </div>
               <div className="space-y-0.5">
-                <p className="text-xs sm:text-sm font-semibold text-zinc-100">
-                  Pre-filled from <span className="text-purple-300 font-bold">{enquiryBanner.clientName}</span>'s enquiry
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  Pre-filled from <span className="text-purple-600 dark:text-purple-300 font-bold">{enquiryContext.clientName}</span>&apos;s lead enquiry
                 </p>
-                <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-zinc-400">
-                  {enquiryBanner.rawResponse?.destinations && (
-                    <span className="flex items-center gap-1 text-zinc-300">
-                      <MapPin className="w-3 h-3 text-purple-400 shrink-0" />
-                      {enquiryBanner.rawResponse.destinations}
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-zinc-400">
+                  {enquiryContext.rawResponse?.destinations && (
+                    <span className="flex items-center gap-1 text-slate-700 dark:text-zinc-300">
+                      <MapPin className="w-3 h-3 text-purple-500 dark:text-purple-400 shrink-0" />
+                      {enquiryContext.rawResponse.destinations}
                     </span>
                   )}
-                  {enquiryBanner.rawResponse?.start_date && (
-                    <span className="flex items-center gap-1 text-slate-600 dark:text-zinc-400">
-                      <Calendar className="w-3 h-3 text-slate-600 dark:text-zinc-400 shrink-0" />
-                      {new Date(enquiryBanner.rawResponse.start_date).toLocaleDateString()}
+                  {enquiryContext.rawResponse?.start_date && (
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3 shrink-0" />
+                      {(parseEnquiryDate(enquiryContext.rawResponse.start_date) || new Date(enquiryContext.rawResponse.start_date)).toLocaleDateString()}
                     </span>
                   )}
+                  <span className="flex items-center gap-1">
+                    <Users className="w-3 h-3 shrink-0" />
+                    {enquiryContext.adultPax + enquiryContext.childPax + enquiryContext.infantPax} Pax
+                  </span>
+                  {enquiryContext.budget ? (
+                    <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                      <DollarSign className="w-3 h-3 shrink-0" />
+                      {getCurrencySymbol(enquiryContext.currency as any)}
+                      {Number(enquiryContext.budget).toLocaleString("en-IN")}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 w-full md:w-auto justify-end">
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setIsReviewModalOpen(true)}
-                className="h-8 text-xs border-white/15 bg-white/5 text-zinc-200 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
+                asChild
+                className="h-8 text-xs border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 mr-1.5 text-purple-300" />
-                <span>Review Details</span>
+                <a href="/leads">
+                  <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+                  <span>Back to Leads</span>
+                </a>
               </Button>
 
-              <Button
-                size="sm"
-                onClick={handleDirectGenerate}
-                disabled={isGenerating}
-                className="h-8 text-xs aurora-gradient text-white font-bold rounded-lg cursor-pointer shadow-md hover:brightness-110"
-              >
-                <Zap className="w-3.5 h-3.5 mr-1.5" />
-                <span>{isGenerating ? "Generating..." : "Generate Itinerary"}</span>
-              </Button>
+              {!(activeLabTab === 'new' && currentStep === REVIEW_STEP_INDEX) && (
+                <Button
+                  size="sm"
+                  onClick={handleJumpToReview}
+                  className="h-8 text-xs bg-primary text-white font-bold rounded-lg cursor-pointer shadow-sm hover:brightness-110"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                  <span>Review &amp; Confirm</span>
+                </Button>
+              )}
 
               <button
-                onClick={() => setEnquiryBanner(null)}
-                className="text-zinc-500 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 shrink-0 cursor-pointer ml-1"
-                title="Dismiss Banner"
+                type="button"
+                onClick={handleDismissEnquiry}
+                className="text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 shrink-0 cursor-pointer ml-1"
+                title="Detach Lead Enquiry"
+                aria-label="Detach Lead Enquiry"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1014,7 +1171,7 @@ export default function TheLab() {
       )}
       {showItineraryHeader && (
         <div className={cn("w-full fixed top-0 z-40 bg-[#EFECE5]/90 dark:bg-black/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 transition-all duration-300 ease-in-out", scrolled ? "translate-y-0 opacity-100 pointer-events-auto" : "-translate-y-full opacity-0 pointer-events-none")}>
-          <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1500px] mx-auto px-4 sm:px-5 lg:px-6">
             <TheLabHeader
               itinerary={itinerary}
               clients={clients}
@@ -1043,21 +1200,21 @@ export default function TheLab() {
       )}
 
       <div className={cn(
-        "w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-10",
-        isDesigningNew ? "mt-4 lg:mt-0 lg:pt-4" : "mt-4 lg:mt-8"
+        "w-full max-w-[1500px] mx-auto px-4 sm:px-5 lg:px-6 pb-16 sm:pb-8",
+        isDesigningNew ? "mt-3 lg:mt-0 lg:pt-3" : "mt-3 lg:mt-6"
       )}>
         <div className={cn("transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
           <TheLabMobileTabs activeLabTab={activeLabTab} setActiveLabTab={setActiveLabTab} clients={clients} selectedClientId={selectedClientId} setSelectedClientId={setSelectedClientId} selectedStatus={selectedStatus} setSelectedStatus={handleStatusChangeAction} handleCreateNew={handleCreateNew} onOpenAddClient={() => setIsAddClientOpen(true)} />
         </div>
 
-        <div className="flex flex-row items-start gap-4 lg:gap-6 w-full">
+        <div className="flex flex-row items-start gap-4 lg:gap-5 w-full">
           <div
-            style={{ left: 'max(16px, calc((100vw - 1500px) / 2 + 32px))' }}
+            style={{ left: 'max(16px, calc((100vw - 1500px) / 2 + 24px))' }}
             className={cn(
               "hidden lg:flex flex-col shrink-0 fixed z-40 transition-all duration-300",
-              showItineraryHeader && scrolled ? "top-20" : "top-28",
+              showItineraryHeader && scrolled ? "top-20" : "top-24",
               isEditing && "blur-[1px] opacity-40 pointer-events-none",
-              isSidebarExpanded ? "w-64" : "w-16"
+              isSidebarExpanded ? "w-56" : "w-14"
             )}
           >
             <TheLabSidebar
@@ -1073,7 +1230,7 @@ export default function TheLab() {
           </div>
 
           {/* Spacer to maintain flex layout column width */}
-          <div className={cn("hidden lg:block shrink-0 transition-all duration-300 pointer-events-none", isSidebarExpanded ? "w-64" : "w-16")} />
+          <div className={cn("hidden lg:block shrink-0 transition-all duration-300 pointer-events-none", isSidebarExpanded ? "w-56" : "w-14")} />
 
           <div className={cn(
             "flex-1 min-w-0 flex flex-col",
@@ -1081,7 +1238,7 @@ export default function TheLab() {
           )}>
             <div className={cn(
               ['history', 'pricing'].includes(activeLabTab) ? "w-full" :
-                (isDesigningNew || !itinerary ? "w-full max-w-5xl" : "w-full")
+                (isDesigningNew || !itinerary ? "w-full max-w-4xl" : "w-full")
             )}>
               {/* Mobile / tablet: summary panel rendered in normal flow above itinerary */}
               {isViewingItinerary && itinerary && activeLabTab !== 'pricing' && (
@@ -1102,10 +1259,20 @@ export default function TheLab() {
                   />
                 </div>
               )}
-              {(isGenerating && !itinerary) || (isLoading) ? (
+              {(isGenerating && !itinerary) || (isFinalizingGeneration && activeLabTab === 'new') || isLoading || isPrefillingEnquiry ? (
                 <div className="py-24 flex flex-col items-center min-h-[400px] justify-center space-y-12">
                   <UniqueLoading variant="morph" size="lg" />
-                  <div className="h-8"><ShiningText text={isLoading ? "Restoring from Archive..." : loadingTexts[loadingTextIndex]} /></div>
+                  <div className="h-8">
+                    <ShiningText
+                      text={
+                        isPrefillingEnquiry
+                          ? "Loading Lead Enquiry..."
+                          : isLoading
+                            ? "Restoring from Archive..."
+                            : loadingTexts[loadingTextIndex]
+                      }
+                    />
+                  </div>
                 </div>
               ) : (
                 <>
@@ -1117,7 +1284,7 @@ export default function TheLab() {
                   <TheLabTabContent
                     currentTripId={currentTripId}
                     activeLabTab={activeLabTab}
-                    isGenerating={isGenerating}
+                    isGenerating={isGeneratingOrFinalizing}
                     itinerary={itinerary}
                     setItinerary={setItineraryWithHistory}
                     isEditing={isEditing}
@@ -1155,6 +1322,7 @@ export default function TheLab() {
                     setCancellationPolicy={setCancellationPolicy}
                     paymentMethods={paymentMethods}
                     setPaymentMethods={setPaymentMethods}
+                    enquiryContext={enquiryContext}
                   />
                 </>
               )}
@@ -1163,7 +1331,7 @@ export default function TheLab() {
 
           {/* Spacer to maintain layout column width for the fixed right panel */}
           {isViewingItinerary && itinerary && activeLabTab !== 'pricing' && (
-            <div className="hidden lg:block shrink-0 w-[340px] xl:w-[380px] 2xl:w-[420px] transition-all duration-300 pointer-events-none" />
+            <div className="hidden lg:block shrink-0 w-[300px] xl:w-[330px] 2xl:w-[360px] transition-all duration-300 pointer-events-none" />
           )}
         </div>
       </div>
@@ -1171,12 +1339,12 @@ export default function TheLab() {
       {/* Desktop fixed right panel -- behaves exactly like TheLabSidebar */}
       {isViewingItinerary && itinerary && activeLabTab !== 'pricing' && (
         <div
-          style={{ right: 'max(16px, calc((100vw - 1500px) / 2 + 32px))' }}
+          style={{ right: 'max(16px, calc((100vw - 1500px) / 2 + 24px))' }}
           className={cn(
             "hidden lg:flex flex-col shrink-0 fixed z-30 transition-all duration-300",
-            showItineraryHeader && scrolled ? "top-20" : "top-28",
-            "w-[340px] xl:w-[380px] 2xl:w-[420px]",
-            "max-h-[calc(100vh-140px)] overflow-y-auto no-scrollbar",
+            showItineraryHeader && scrolled ? "top-20" : "top-24",
+            "w-[300px] xl:w-[330px] 2xl:w-[360px]",
+            "max-h-[calc(100vh-120px)] overflow-y-auto no-scrollbar",
             isEditing && "blur-[1px] opacity-40 pointer-events-none"
           )}
         >
@@ -1238,166 +1406,6 @@ export default function TheLab() {
         onOpenChange={setIsAddClientOpen}
         onSave={handleCreateClient}
       />
-
-      {/* Enquiry Review Modal */}
-      {enquiryBanner?.rawResponse && (
-        <Dialog open={isReviewModalOpen} onOpenChange={setIsReviewModalOpen}>
-          <DialogContent className="bg-[#0c0c0e]/98 backdrop-blur-2xl border border-white/10 text-white w-full sm:max-w-[580px] max-h-[90vh] overflow-y-auto shadow-2xl p-0">
-            <DialogHeader className="p-6 pb-4 border-b border-white/10 sticky top-0 bg-[#0c0c0e]/95 backdrop-blur-xl z-10">
-              <div className="flex items-center gap-2 text-purple-400 font-bold text-xs uppercase tracking-wider mb-1">
-                <Sparkles className="w-4 h-4" /> Client Enquiry Parameters
-              </div>
-              <DialogTitle className="text-lg font-bold text-white">
-                Review Enquiry — {enquiryBanner.clientName}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-600 dark:text-zinc-400">
-                Verify pre-filled parameters before generating the itinerary.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="p-6 space-y-4">
-              {/* Client Info */}
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-2">
-                <p className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Client Information</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-zinc-500 block text-[10px]">Name</span>
-                    <span className="font-semibold text-white">{enquiryBanner.rawResponse.client_name || "N/A"}</span>
-                  </div>
-                  <div>
-                    <span className="text-zinc-500 block text-[10px]">Email</span>
-                    <span className="font-semibold text-white font-mono">{enquiryBanner.rawResponse.client_email || "N/A"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Trip Route & Dates */}
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                <p className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-purple-400" /> Route & Schedule
-                </p>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <span className="text-zinc-500 block text-[10px]">Starting Location</span>
-                    <span className="font-semibold text-zinc-200">{enquiryBanner.rawResponse.starting_location || "New Delhi"}</span>
-                  </div>
-                  <div>
-                    <span className="text-zinc-500 block text-[10px]">Destinations</span>
-                    <span className="font-semibold text-purple-300">{enquiryBanner.rawResponse.destinations}</span>
-                  </div>
-                  {enquiryBanner.rawResponse.ending_location && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Ending Location</span>
-                      <span className="font-semibold text-zinc-200">{enquiryBanner.rawResponse.ending_location}</span>
-                    </div>
-                  )}
-                  {(enquiryBanner.rawResponse.start_date || enquiryBanner.rawResponse.end_date) && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Travel Dates</span>
-                      <span className="font-semibold text-zinc-200 flex items-center gap-1 mt-0.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400" />
-                        {[enquiryBanner.rawResponse.start_date, enquiryBanner.rawResponse.end_date].filter(Boolean).map(d => new Date(d!).toLocaleDateString()).join(" → ")}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Travellers & Style */}
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                <p className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-purple-400" /> Travellers & Style
-                </p>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <span className="text-zinc-500 block text-[10px]">Pax Breakdown</span>
-                    <span className="font-semibold text-zinc-200">
-                      {[
-                        enquiryBanner.rawResponse.adult_pax ? `${enquiryBanner.rawResponse.adult_pax} Adult(s)` : "",
-                        enquiryBanner.rawResponse.child_pax ? `${enquiryBanner.rawResponse.child_pax} Child(ren)` : "",
-                        enquiryBanner.rawResponse.infant_pax ? `${enquiryBanner.rawResponse.infant_pax} Infant(s)` : "",
-                      ].filter(Boolean).join(", ") || "Standard"}
-                    </span>
-                  </div>
-                  {enquiryBanner.rawResponse.trip_type && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Trip Style</span>
-                      <span className="font-semibold text-zinc-200 capitalize">{enquiryBanner.rawResponse.trip_type}</span>
-                    </div>
-                  )}
-                </div>
-
-                {enquiryBanner.rawResponse.travel_methods && enquiryBanner.rawResponse.travel_methods.length > 0 && (
-                  <div>
-                    <span className="text-zinc-500 block text-[10px] mb-1">Travel Methods</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {enquiryBanner.rawResponse.travel_methods.map((m) => (
-                        <span key={m} className="px-2 py-0.5 bg-white/10 border border-white/15 rounded text-[11px] font-medium text-zinc-200">
-                          {m}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Preferences & Requests */}
-              {(enquiryBanner.rawResponse.must_include || enquiryBanner.rawResponse.avoid || enquiryBanner.rawResponse.special_requests || enquiryBanner.rawResponse.budget) && (
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                  <p className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Preferences & Requests</p>
-                  {enquiryBanner.rawResponse.budget && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Budget</span>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {enquiryBanner.rawResponse.currency || "INR"} {enquiryBanner.rawResponse.budget.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-                  {enquiryBanner.rawResponse.must_include && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Must Include</span>
-                      <span className="text-xs text-zinc-200">{enquiryBanner.rawResponse.must_include}</span>
-                    </div>
-                  )}
-                  {enquiryBanner.rawResponse.avoid && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Things to Avoid</span>
-                      <span className="text-xs text-zinc-200">{enquiryBanner.rawResponse.avoid}</span>
-                    </div>
-                  )}
-                  {enquiryBanner.rawResponse.special_requests && (
-                    <div>
-                      <span className="text-zinc-500 block text-[10px]">Special Requests</span>
-                      <span className="text-xs text-zinc-200">{enquiryBanner.rawResponse.special_requests}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <DialogFooter className="p-4 border-t border-white/10 bg-[#0c0c0e]/95 flex items-center justify-between gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsReviewModalOpen(false)}
-                className="h-9 text-xs border-white/15 bg-white/5 text-zinc-300 hover:text-white rounded-xl cursor-pointer"
-              >
-                Close & Edit in Form
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleDirectGenerate}
-                disabled={isGenerating}
-                className="h-9 text-xs aurora-gradient text-white font-bold rounded-xl cursor-pointer px-5"
-              >
-                <Zap className="w-3.5 h-3.5 mr-1.5" />
-                <span>{isGenerating ? "Generating..." : "Generate Itinerary"}</span>
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-
     </section>
   );
 }

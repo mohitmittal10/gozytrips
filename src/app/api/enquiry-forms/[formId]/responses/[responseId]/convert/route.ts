@@ -31,7 +31,7 @@ export async function POST(
     // Verify response belongs to this form
     const { data: response } = await (supabase as any)
       .from("client_enquiry_responses")
-      .select("id, status")
+      .select("id, status, viewed_at, converted_itinerary_id")
       .eq("id", responseId)
       .eq("form_id", formId)
       .maybeSingle();
@@ -40,17 +40,27 @@ export async function POST(
       return NextResponse.json({ error: "Response not found" }, { status: 404 });
     }
 
-    // Mark as converted
-    const admin = createAdminClient();
-    await (admin as any)
-      .from("client_enquiry_responses")
-      .update({
-        status: "converted",
-        converted_at: new Date().toISOString(),
-      })
-      .eq("id", responseId);
+    // If an itinerary was already generated & linked, open it directly
+    if (response.converted_itinerary_id) {
+      return NextResponse.json({
+        success: true,
+        redirect_url: `/the-lab?itineraryId=${response.converted_itinerary_id}`,
+      });
+    }
 
-    // Return The Lab redirect URL with enquiry param
+    // Mark pending enquiries as viewed; actual conversion happens when the agent confirms generation in The Lab
+    if (response.status === "pending" || !response.viewed_at) {
+      const admin = createAdminClient();
+      await (admin as any)
+        .from("client_enquiry_responses")
+        .update({
+          ...(response.status === "pending" ? { status: "viewed" } : {}),
+          ...(response.viewed_at ? {} : { viewed_at: new Date().toISOString() }),
+        })
+        .eq("id", responseId);
+    }
+
+    // Return The Lab redirect URL with enquiry param (always opens prefilled form on 'new' tab)
     const labUrl = `/the-lab?enquiry=${responseId}`;
     return NextResponse.json({ success: true, redirect_url: labUrl });
   } catch (err: any) {

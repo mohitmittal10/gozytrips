@@ -106,6 +106,52 @@ export function calcItemMarkup(
   }
 }
 
+function findCompleteLinkedLogisticsItem(
+  item: any,
+  logistics: {
+    hotels?: any[] | null;
+    flights?: any[] | null;
+    cabs?: any[] | null;
+    buses?: any[] | null;
+  }
+): { isLogisticsCategory: boolean; linkedItem: any | null } {
+  if (!item?.linkedItemId) {
+    return { isLogisticsCategory: false, linkedItem: null };
+  }
+  if (item.category === 'Hotel') {
+    const h = (logistics.hotels || []).find((x) => x.id === item.linkedItemId);
+    return {
+      isLogisticsCategory: true,
+      linkedItem: h && isEntryCompleteForExport(h, 'hotel') ? h : null,
+    };
+  }
+  if (item.category === 'Flight') {
+    const f = (logistics.flights || []).find((x) => x.id === item.linkedItemId);
+    return {
+      isLogisticsCategory: true,
+      linkedItem: f && isEntryCompleteForExport(f, 'flight') ? f : null,
+    };
+  }
+  if (item.category === 'Transport') {
+    const c = (logistics.cabs || []).find((x) => x.id === item.linkedItemId);
+    if (c) {
+      return {
+        isLogisticsCategory: true,
+        linkedItem: isEntryCompleteForExport(c, 'cab') ? c : null,
+      };
+    }
+    const b = (logistics.buses || []).find((x) => x.id === item.linkedItemId);
+    if (b) {
+      return {
+        isLogisticsCategory: true,
+        linkedItem: isEntryCompleteForExport(b, 'bus') ? b : null,
+      };
+    }
+    return { isLogisticsCategory: true, linkedItem: null };
+  }
+  return { isLogisticsCategory: false, linkedItem: null };
+}
+
 export function calcBaseCost(
   state: Pick<ItineraryState, 'itinerary' | 'hotels' | 'flights' | 'cabs' | 'buses' | 'pricing'>,
 ): number {
@@ -122,18 +168,16 @@ export function calcBaseCost(
     let manualCost = 0;
     for (const item of manualOptions) {
       if (item.linkedItemId) {
-        let linkedItem: any = null;
-        if (item.category === 'Hotel') {
-          linkedItem = (hotels || []).find((h) => h.id === item.linkedItemId);
-        } else if (item.category === 'Flight') {
-          linkedItem = (flights || []).find((f) => f.id === item.linkedItemId);
-        } else if (item.category === 'Transport') {
-          linkedItem =
-            (cabs || []).find((c) => c.id === item.linkedItemId) ||
-            (buses || []).find((b) => b.id === item.linkedItemId);
-        }
-        if (linkedItem) {
-          manualCost += getItemBaseCostForPax(linkedItem, pax);
+        const { isLogisticsCategory, linkedItem } = findCompleteLinkedLogisticsItem(item, {
+          hotels,
+          flights,
+          cabs,
+          buses,
+        });
+        if (isLogisticsCategory) {
+          if (linkedItem) {
+            manualCost += getItemBaseCostForPax(linkedItem, pax);
+          }
           continue;
         }
       }
@@ -189,17 +233,14 @@ export function calcTotalMarkupAmount(
   for (const item of items) {
     let itemBase = calcItemBaseCost(item, totalPax);
     if (item.linkedItemId) {
-      let linkedItem: any = null;
-      if (item.category === 'Hotel') {
-        linkedItem = (hotels || []).find((h) => h.id === item.linkedItemId);
-      } else if (item.category === 'Flight') {
-        linkedItem = (flights || []).find((f) => f.id === item.linkedItemId);
-      } else if (item.category === 'Transport') {
-        linkedItem =
-          (cabs || []).find((c) => c.id === item.linkedItemId) ||
-          (buses || []).find((b) => b.id === item.linkedItemId);
-      }
-      if (linkedItem) {
+      const { isLogisticsCategory, linkedItem } = findCompleteLinkedLogisticsItem(item, {
+        hotels,
+        flights,
+        cabs,
+        buses,
+      });
+      if (isLogisticsCategory) {
+        if (!linkedItem) continue;
         itemBase = getItemBaseCostForPax(linkedItem, pax);
       }
     }
@@ -250,18 +291,12 @@ export function calcItemClientPrice(
   let itemBase = calcItemBaseCost(item, totalPax);
 
   if (item.linkedItemId && logistics) {
-    let linkedItem: any = null;
-    if (item.category === 'Hotel') {
-      linkedItem = (logistics.hotels || []).find((h: any) => h.id === item.linkedItemId);
-    } else if (item.category === 'Flight') {
-      linkedItem = (logistics.flights || []).find((f: any) => f.id === item.linkedItemId);
-    } else if (item.category === 'Transport') {
-      linkedItem =
-        (logistics.cabs || []).find((c: any) => c.id === item.linkedItemId) ||
-        (logistics.buses || []).find((b: any) => b.id === item.linkedItemId);
-    }
-    if (linkedItem && logistics.pax) {
-      itemBase = getItemBaseCostForPax(linkedItem, logistics.pax);
+    const { isLogisticsCategory, linkedItem } = findCompleteLinkedLogisticsItem(item, logistics);
+    if (isLogisticsCategory) {
+      if (!linkedItem) return { qty, rate: 0, amount: 0 };
+      if (logistics.pax) {
+        itemBase = getItemBaseCostForPax(linkedItem, logistics.pax);
+      }
     }
   }
 
@@ -310,17 +345,14 @@ export function calcTotalTaxAmount(
   for (const item of items) {
     let itemBase = calcItemBaseCost(item, totalPax);
     if (item.linkedItemId) {
-      let linkedItem: any = null;
-      if (item.category === 'Hotel') {
-        linkedItem = (hotels || []).find((h) => h.id === item.linkedItemId);
-      } else if (item.category === 'Flight') {
-        linkedItem = (flights || []).find((f) => f.id === item.linkedItemId);
-      } else if (item.category === 'Transport') {
-        linkedItem =
-          (cabs || []).find((c) => c.id === item.linkedItemId) ||
-          (buses || []).find((b) => b.id === item.linkedItemId);
-      }
-      if (linkedItem) {
+      const { isLogisticsCategory, linkedItem } = findCompleteLinkedLogisticsItem(item, {
+        hotels,
+        flights,
+        cabs,
+        buses,
+      });
+      if (isLogisticsCategory) {
+        if (!linkedItem) continue;
         itemBase = getItemBaseCostForPax(linkedItem, pax);
       }
     }
@@ -548,8 +580,8 @@ export function buildInvoiceLineItems(params: BuildInvoiceLineItemsParams): Invo
 
   const items: InvoiceLineItem[] = [];
 
-  // 1. Hotels
-  (params.hotels || []).forEach((h: any, idx: number) => {
+  // 1. Hotels (only complete)
+  filterCompleteEntriesForExport(params.hotels, 'hotel').forEach((h: any, idx: number) => {
     const itemBase = getItemBaseCostForPax(h, pax);
     const pricing = getItemPricing(h.id, itemBase, h.costType, h.taxPercentage);
     if (pricing.netRate > 0 || (h.name && h.name.trim())) {
@@ -591,8 +623,8 @@ export function buildInvoiceLineItems(params: BuildInvoiceLineItemsParams): Invo
     }
   });
 
-  // 2. Flights
-  (params.flights || []).forEach((f: any, idx: number) => {
+  // 2. Flights (only complete)
+  filterCompleteEntriesForExport(params.flights, 'flight').forEach((f: any, idx: number) => {
     const itemBase = getItemBaseCostForPax(f, pax);
     const pricing = getItemPricing(f.id, itemBase, f.costType, f.taxPercentage);
     if (pricing.netRate > 0 || (f.airline && f.airline.trim()) || (f.flightNumber && f.flightNumber.trim())) {
@@ -634,8 +666,8 @@ export function buildInvoiceLineItems(params: BuildInvoiceLineItemsParams): Invo
     }
   });
 
-  // 3. Cabs
-  (params.cabs || []).forEach((c: any, idx: number) => {
+  // 3. Cabs (only complete)
+  filterCompleteEntriesForExport(params.cabs, 'cab').forEach((c: any, idx: number) => {
     const itemBase = getItemBaseCostForPax(c, pax);
     const pricing = getItemPricing(c.id, itemBase, c.costType || 'flat', c.taxPercentage);
     if (pricing.netRate > 0 || (c.vehicleType && c.vehicleType.trim()) || (c.route && c.route.trim())) {
@@ -662,8 +694,8 @@ export function buildInvoiceLineItems(params: BuildInvoiceLineItemsParams): Invo
     }
   });
 
-  // 4. Buses
-  (params.buses || []).forEach((b: any, idx: number) => {
+  // 4. Buses (only complete)
+  filterCompleteEntriesForExport(params.buses, 'bus').forEach((b: any, idx: number) => {
     const itemBase = getItemBaseCostForPax(b, pax);
     const pricing = getItemPricing(b.id, itemBase, b.costType, b.taxPercentage);
     if (pricing.netRate > 0 || (b.busType && b.busType.trim()) || (b.route && b.route.trim())) {

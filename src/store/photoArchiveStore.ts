@@ -69,8 +69,13 @@ interface PhotoArchiveState {
   createCategory: (rawName: string) => Promise<{
     collection: PhotoCollection | null;
     error?: string;
+    pendingMigration?: boolean;
   }>;
-  deleteCategory: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteCategory: (id: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    pendingMigration?: boolean;
+  }>;
   savePhotoToCollection: (
     url: string,
     options: {
@@ -79,7 +84,7 @@ interface PhotoArchiveState {
       collection_name?: string | null;
       photoSeed?: Partial<ArchivedPhoto>;
     }
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; pendingMigration?: boolean }>;
 }
 
 let inflightFetch: Promise<void> | null = null;
@@ -189,9 +194,11 @@ export const usePhotoArchiveStore = create<PhotoArchiveState>((set, get) => ({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.collection?.id) {
+        if (data.pendingMigration) set({ tableReady: false });
         return {
           collection: null,
           error: data.error || "Could not save category to database.",
+          ...(data.pendingMigration ? { pendingMigration: true } : {}),
         };
       }
 
@@ -241,10 +248,15 @@ export const usePhotoArchiveStore = create<PhotoArchiveState>((set, get) => ({
       );
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
+        if (data.pendingMigration) set({ tableReady: false });
         set({ collections: previousCollections, photos: previousPhotos });
         writeLocalJson(LOCAL_COLLECTIONS_KEY, previousCollections);
         writeLocalJson(LOCAL_PHOTOS_KEY, previousPhotos.slice(0, 250));
-        return { ok: false, error: data.error || "Database update failed." };
+        return {
+          ok: false,
+          error: data.error || "Database update failed.",
+          ...(data.pendingMigration ? { pendingMigration: true } : {}),
+        };
       }
       return { ok: true };
     } catch (error) {
@@ -326,7 +338,12 @@ export const usePhotoArchiveStore = create<PhotoArchiveState>((set, get) => ({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         updateLocalPhoto(previous || null);
-        return { ok: false, error: data.error || "Failed to update database." };
+        if (data.pendingMigration) set({ tableReady: false });
+        return {
+          ok: false,
+          error: data.error || "Failed to update database.",
+          ...(data.pendingMigration ? { pendingMigration: true } : {}),
+        };
       }
 
       if (data.schemaReady === false) set({ schemaReady: false });

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerComponentClient } from '@/lib/supabase/server';
 import { getRazorpay, RAZORPAY_PLANS } from '@/lib/razorpay';
-import { cookies } from 'next/headers';
+import { logger } from '@/lib/logger';
 
 export async function POST(req: NextRequest) {
+  const requestId = req.headers.get('x-request-id') || undefined;
   try {
     const supabase = await createServerComponentClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -21,8 +22,22 @@ export async function POST(req: NextRequest) {
     const planId = RAZORPAY_PLANS[planType as keyof typeof RAZORPAY_PLANS];
 
     if (!planId || planId.includes('placeholder')) {
-       console.error('Razorpay Plan ID not configured.');
+       logger.error('subscription.missing_plan_id', { requestId, planType });
        return NextResponse.json({ error: 'Configuration Error. Please contact support.' }, { status: 500 });
+    }
+
+    // Prevent creating duplicate Razorpay subscriptions if user already has an active one on this tier
+    const { data: existingSub } = await (supabase as any)
+      .from('subscriptions')
+      .select('razorpay_subscription_id, plan_type, status')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (existingSub?.status === 'active' && existingSub?.plan_type === planType) {
+      return NextResponse.json(
+        { error: `You already have an active ${planType} subscription.` },
+        { status: 409 }
+      );
     }
 
     // 1. Create a Customer in Razorpay (optional but recommended)
@@ -51,9 +66,9 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (error: any) {
-    console.error('Subscription creation failed:', error);
+    logger.error('subscription.create_failed', { requestId, error });
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: 'Subscription creation failed' },
       { status: 500 }
     );
   }

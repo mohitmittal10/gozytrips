@@ -100,15 +100,15 @@ function MarkupDemo() {
         onChange={(e) => setMarkup(Number(e.target.value))}
         className="w-full accent-emerald-500 h-1 rounded-full"
       />
-      <div className="grid grid-cols-3 gap-2 mt-1">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-1">
         {[
           { label: "Adult", value: adult },
           { label: "Child", value: child },
           { label: "Infant", value: infant },
         ].map((r) => (
-          <div key={r.label} className="rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.07] p-2.5 text-center">
-            <p className="text-[9px] uppercase tracking-widest text-slate-500 dark:text-zinc-500 mb-1">{r.label}</p>
-            <p className="text-xs font-black text-slate-900 dark:text-white">₹{r.value.toLocaleString("en-IN")}</p>
+          <div key={r.label} className="rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.07] p-1.5 sm:p-2.5 text-center min-w-0">
+            <p className="text-[9px] uppercase tracking-wider sm:tracking-widest text-slate-500 dark:text-zinc-500 mb-1 truncate">{r.label}</p>
+            <p className="text-[11px] sm:text-xs font-black text-slate-900 dark:text-white truncate">₹{r.value.toLocaleString("en-IN")}</p>
           </div>
         ))}
       </div>

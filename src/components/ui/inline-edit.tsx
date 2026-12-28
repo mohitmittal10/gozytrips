@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Pencil } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { sanitizeRichHtml } from "@/lib/security/html-sanitizer";
 
 interface InlineEditProps {
   value: string;
@@ -16,10 +17,7 @@ interface InlineEditProps {
   allowHtml?: boolean;
 }
 
-const sanitizeHtml = (str: string) => {
-  if (!str) return "";
-  return str.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
-};
+const sanitizeHtml = (str: string) => sanitizeRichHtml(str);
 
 export function InlineEdit({
   value,

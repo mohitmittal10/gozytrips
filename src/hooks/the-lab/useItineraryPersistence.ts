@@ -46,8 +46,23 @@ export function buildComparisonPayload(data: Partial<LoadedPersistenceData>) {
   }
   const generatedTitle = formatTitleCase(rawTitle || "Untitled Lab Draft");
 
+  const cleanedItinerary = data.itinerary
+    ? {
+        ...data.itinerary,
+        ...(Array.isArray((data.itinerary as any).itinerary)
+          ? {
+              itinerary: (data.itinerary as any).itinerary.map((day: any) => {
+                if (!day || typeof day !== "object" || !("imageLoading" in day)) return day;
+                const { imageLoading: _ignored, ...restDay } = day;
+                return restDay;
+              }),
+            }
+          : {}),
+      }
+    : {};
+
   const itineraryData = {
-    ...(data.itinerary || {}),
+    ...cleanedItinerary,
     title: generatedTitle,
     tripTitle: generatedTitle,
     hotels: data.hotels || [],
@@ -160,6 +175,40 @@ export function shouldSkipSilentRefetch({
   return false;
 }
 
+/**
+ * Guards persistence → store hydration so a stale `loadedData` reference or a
+ * delayed empty snapshot can never overwrite an in-flight generation, a live
+ * generated itinerary, or a prefilled Lead enquiry.
+ */
+export function shouldApplyLoadedPersistenceSnapshot({
+  loadedData,
+  lastAppliedLoadedData,
+  isGenerating,
+  hasActiveEnquiry,
+  hasLiveItinerary,
+}: {
+  loadedData: LoadedPersistenceData | null;
+  lastAppliedLoadedData: LoadedPersistenceData | null;
+  isGenerating: boolean;
+  hasActiveEnquiry: boolean;
+  hasLiveItinerary: boolean;
+}): boolean {
+  if (!loadedData || loadedData === lastAppliedLoadedData) {
+    return false;
+  }
+  if (isGenerating) {
+    return false;
+  }
+  const isEmptySnapshot =
+    !loadedData.itinerary &&
+    !loadedData.tripMetadata &&
+    (!loadedData.hotels || loadedData.hotels.length === 0);
+  if (isEmptySnapshot && (hasActiveEnquiry || hasLiveItinerary)) {
+    return false;
+  }
+  return true;
+}
+
 function parseStoredDate(raw: any) {
   if (!raw) return raw;
   if (raw instanceof Date) return raw;
@@ -171,10 +220,12 @@ function parseStoredDate(raw: any) {
 
 export function useItineraryPersistence({
   currentTripId,
-  setCurrentTripId
+  setCurrentTripId,
+  skipInitialDraftLoad = false,
 }: {
   currentTripId: string | null;
   setCurrentTripId: (id: string | null) => void;
+  skipInitialDraftLoad?: boolean;
 }) {
   const [loadedData, setLoadedData] = useState<LoadedPersistenceData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -185,6 +236,7 @@ export function useItineraryPersistence({
   const mounted = useRef(false);
   const initialized = useRef(false);
   const lastFetchedIdRef = useRef<string | null>(null);
+  const suppressNextNullLoadRef = useRef(false);
 
   // Cached session ref — avoids async getSession() on every auto-save.
   // Refreshed when null or when the session has expired.
@@ -223,17 +275,42 @@ export function useItineraryPersistence({
     const loadDraft = async () => {
       // Prevent redundant fetches if we already fetched this exact ID
       if (currentTripId && lastFetchedIdRef.current === currentTripId) {
+        suppressNextNullLoadRef.current = false;
         return;
       }
 
-      // If ID is null AND we've already initialized, we are making a "New Itinerary" (no DB fetch).
-      if (!currentTripId && initialized.current) {
-        if (active) {
-          setLoadedData(getEmptyData());
-          lastPayloadRef.current = ""; 
+      if (currentTripId) {
+        suppressNextNullLoadRef.current = false;
+      } else {
+        // Explicit resetForNewTrip() already cleared memory/store state; do not emit
+        // a delayed empty snapshot that would wipe in-flight enquiry/generation state.
+        if (suppressNextNullLoadRef.current) {
+          suppressNextNullLoadRef.current = false;
+          initialized.current = true;
           lastFetchedIdRef.current = null;
+          if (active) setIsLoading(false);
+          return;
         }
-        return;
+
+        // Initial mount with ?enquiry= skips loading an unrelated draft without
+        // emitting an empty snapshot over the prefilled enquiry.
+        if (skipInitialDraftLoad && !initialized.current) {
+          initialized.current = true;
+          lastFetchedIdRef.current = null;
+          if (active) setIsLoading(false);
+          return;
+        }
+
+        // If ID is null AND we've already initialized, we are switching to a blank trip.
+        if (initialized.current) {
+          if (active) {
+            setLoadedData(getEmptyData());
+            lastPayloadRef.current = "";
+            lastFetchedIdRef.current = null;
+            setIsLoading(false);
+          }
+          return;
+        }
       }
 
       await _fetchAndApply(active);
@@ -304,7 +381,7 @@ export function useItineraryPersistence({
           const itineraryData = sanitizeItineraryObject(rawItineraryData);
           const { hotels, flights, cabs, buses, pricing, ...itineraryObj } = itineraryData;
 
-          let _tripMetadata = data.generation_preferences || {};
+          const _tripMetadata = data.generation_preferences || {};
 
           if (_tripMetadata.startDate) _tripMetadata.startDate = parseStoredDate(_tripMetadata.startDate);
           if (_tripMetadata.endDate) _tripMetadata.endDate = parseStoredDate(_tripMetadata.endDate);
@@ -393,7 +470,7 @@ export function useItineraryPersistence({
       active = false;
       window.removeEventListener("focus", handleFocus);
     };
-  }, [currentTripId, supabase, setCurrentTripId]);
+  }, [currentTripId, supabase, setCurrentTripId, skipInitialDraftLoad]);
 
 
   const executeSave = useCallback(async (data: Partial<LoadedPersistenceData>, id: string | null, allowInsert = true): Promise<{ id: string | null; ok: boolean }> => {
@@ -528,9 +605,11 @@ export function useItineraryPersistence({
       clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
+    suppressNextNullLoadRef.current = true;
     currentTripIdRef.current = null;
     lastPayloadRef.current = ""; // Reset dirty-check so next real save always writes
     lastFetchedIdRef.current = null; // Allow a fresh fetch if needed
+    setLoadedData(null);
     useLabStore.getState().setAutosaveStatus("saved");
   }, []);
 

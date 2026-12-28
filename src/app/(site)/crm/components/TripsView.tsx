@@ -202,7 +202,7 @@ const TripsListView = ({ trips, loading, onTripClick, itineraryStatuses = [], on
     };
 
     const sortedTrips = useMemo(() => {
-        let items = [...trips];
+        const items = [...trips];
         if (sortConfig) {
             items.sort((a, b) => {
                 let aVal: any = a[sortConfig.key as keyof FlatTrip] ?? "";

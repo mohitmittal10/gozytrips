@@ -117,7 +117,8 @@ export function detectInjectionAttempt(
 export function wrapUserField(fieldName: string, value: string | undefined | null): string {
   if (!value || value.trim() === '') return '';
   const tagName = `user_${fieldName.toLowerCase().replace(/\s+/g, '_')}`;
-  return `<${tagName}>\n${value.trim()}\n</${tagName}>`;
+  const escaped = value.trim().replace(/<\/?user_[a-z0-9_]+>/gi, '');
+  return `<${tagName}>\n${escaped}\n</${tagName}>`;
 }
 
 // ── Unified guard for server actions ─────────────────────────────────────────

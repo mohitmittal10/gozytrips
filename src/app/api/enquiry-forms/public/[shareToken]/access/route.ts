@@ -20,18 +20,23 @@ export async function GET(
     }
 
     const admin = createAdminClient();
-    const { data: form, error: formError } = await (admin as any)
-      .from("client_enquiry_forms")
-      .select("id, title, description, status, expires_at, user_id")
-      .eq("share_token", shareToken)
-      .maybeSingle();
+    const supabase = await createServerComponentClient();
+
+    const [
+      { data: form, error: formError },
+      { data: { user } },
+    ] = await Promise.all([
+      (admin as any)
+        .from("client_enquiry_forms")
+        .select("id, title, description, status, expires_at, user_id")
+        .eq("share_token", shareToken)
+        .maybeSingle(),
+      supabase.auth.getUser(),
+    ]);
 
     if (formError || !form) {
       return NextResponse.json({ error: "Form not found." }, { status: 404 });
     }
-
-    const supabase = await createServerComponentClient();
-    const { data: { user } } = await supabase.auth.getUser();
 
     const isAgentOwner = Boolean(user && user.id === form.user_id);
     const isExpired = Boolean(form.expires_at && new Date(form.expires_at) < new Date());
@@ -53,8 +58,18 @@ export async function GET(
       }
     }
 
-    // Fetch agent branding info (safe subset)
-    const [{ data: agentProfile }, { data: agencySettings }] = await Promise.all([
+    const CLIENT_RESPONSE_FIELDS = `
+      id, form_id, client_name, client_email, starting_location, destinations,
+      ending_location, start_date, end_date, adult_pax, child_pax, infant_pax,
+      trip_type, travel_methods, must_include, avoid, leisure_time, leisure_day,
+      travel_time_preference, meal_plan, budget, currency, special_requests,
+      submitted_at, agent_note, agent_note_updated_at, itinerary_share_url,
+      workflow_status, converted_itinerary_id, itinerary_visible_to_client,
+      itinerary_last_pushed_at
+    `;
+
+    // Fetch agent branding info + client response (if authenticated non-owner) in parallel
+    const [{ data: agentProfile }, { data: agencySettings }, responseQuery] = await Promise.all([
       admin
         .from("user_profiles")
         .select("full_name, company_name, avatar_url")
@@ -65,6 +80,17 @@ export async function GET(
         .select("brand_name")
         .eq("user_id", form.user_id)
         .maybeSingle(),
+      user && !isAgentOwner
+        ? (admin as any)
+            .from("client_enquiry_responses")
+            .select(CLIENT_RESPONSE_FIELDS)
+            .eq("form_id", form.id)
+            .eq("client_user_id", user.id)
+            .neq("status", "archived")
+            .order("submitted_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
     const publicMeta = {
@@ -81,20 +107,8 @@ export async function GET(
       agent_avatar_url: agentProfile?.avatar_url || null,
     };
 
-    let existingResponseId: string | null = null;
-    if (user && !isAgentOwner) {
-      const { data: existingResponse } = await (admin as any)
-        .from("client_enquiry_responses")
-        .select("id")
-        .eq("form_id", form.id)
-        .eq("client_user_id", user.id)
-        .neq("status", "archived")
-        .order("submitted_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      existingResponseId = existingResponse?.id || null;
-    }
+    const existingResponse = responseQuery?.data || null;
+    const existingResponseId: string | null = existingResponse?.id || null;
 
     const viewerRole = isAgentOwner ? "agent_owner" : user ? "client" : "anonymous";
 
@@ -104,6 +118,7 @@ export async function GET(
         authenticated: Boolean(user),
         isFormActive,
         existingResponseId,
+        existingResponse,
         form: publicMeta,
       },
       {

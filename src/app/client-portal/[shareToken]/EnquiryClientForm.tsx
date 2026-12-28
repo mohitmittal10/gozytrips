@@ -248,7 +248,7 @@ export function EnquiryClientForm({ formMeta, shareToken, isGuest, isPreview, on
       case 1:
         return (
           <div className="space-y-5 animate-in fade-in slide-in-from-bottom-3 duration-400">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
               <div>
                 <label className={LabelClass}><Calendar className="inline w-3 h-3 mr-1" />Start Date <span className="text-red-400">*</span></label>
                 <GlassDatePicker

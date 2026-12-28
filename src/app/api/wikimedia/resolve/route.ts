@@ -1,8 +1,9 @@
-import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerComponentClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { authorizeCron } from '@/lib/security/cron-auth';
+import { checkRateLimit, RateLimitError } from '@/lib/security/rate-limiter';
 import { generateWikimediaQueriesForStops } from '@/lib/wikimedia-query-planner';
 import {
   resolveItineraryStopImages,
@@ -42,17 +43,7 @@ const ResolveRequestSchema = z.union([
 ]);
 
 function hasValidServiceSecret(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const provided =
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
-    request.headers.get('x-cron-secret');
-  if (!provided || provided.length !== expected.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  } catch {
-    return false;
-  }
+  return authorizeCron(request);
 }
 
 /**
@@ -146,6 +137,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
       userId = user.id;
+
+      try {
+        await checkRateLimit(userId, 'wikimedia_query_generation', {
+          maxCalls: 60,
+          windowSeconds: 60,
+        });
+      } catch (err) {
+        if (err instanceof RateLimitError) {
+          return NextResponse.json(
+            { error: err.message },
+            { status: 429, headers: { 'Retry-After': String(err.retryAfterSeconds) } }
+          );
+        }
+        throw err;
+      }
     }
 
     const rawBody = await request.json();
@@ -178,8 +184,9 @@ export async function POST(request: Request) {
         .select('job_id, stop_id, status');
 
       if (insertError) {
+        console.error('[POST /api/wikimedia/resolve] Insert job error:', insertError);
         return NextResponse.json(
-          { error: 'Failed to enqueue background image jobs', detail: insertError.message },
+          { error: 'Failed to enqueue background image jobs' },
           { status: 500 }
         );
       }
@@ -203,7 +210,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error('[POST /api/wikimedia/resolve] Error:', err);
     return NextResponse.json(
-      { error: err?.message || 'Internal server error' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -216,11 +223,28 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   try {
     const isService = hasValidServiceSecret(request);
+    let userId: string | undefined;
     if (!isService) {
       const supabase = await createServerComponentClient();
       const { data: { user }, error } = await supabase.auth.getUser();
       if (error || !user) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      userId = user.id;
+
+      try {
+        await checkRateLimit(userId, 'wikimedia_query_generation', {
+          maxCalls: 60,
+          windowSeconds: 60,
+        });
+      } catch (err) {
+        if (err instanceof RateLimitError) {
+          return NextResponse.json(
+            { error: err.message },
+            { status: 429, headers: { 'Retry-After': String(err.retryAfterSeconds) } }
+          );
+        }
+        throw err;
       }
     }
 
@@ -232,11 +256,15 @@ export async function GET(request: Request) {
 
     const admin = createAdminClient() as any;
 
-    // 1. Check latest job status for stop_id
-    const { data: job } = await admin
+    // 1. Check latest job status for stop_id (scoped to caller unless service request)
+    let jobQuery = admin
       .from('wikimedia_image_jobs')
       .select('job_id, status, result_payload, updated_at')
-      .eq('stop_id', stopId)
+      .eq('stop_id', stopId);
+    if (!isService && userId) {
+      jobQuery = jobQuery.eq('user_id', userId);
+    }
+    const { data: job } = await jobQuery
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

@@ -173,7 +173,7 @@ export default function SecurityPage() {
   return (
     <div className="flex flex-col min-h-screen bg-[#0A0A0A] text-white">
 
-      <main className="flex-grow container mx-auto px-4 py-20 max-w-5xl">
+      <main className="flex-grow container mx-auto px-4 pt-24 pb-14 sm:py-20 max-w-5xl">
         <Link href="/profile">
           <Button variant="ghost" className="mb-6 gap-2 text-slate-600 dark:text-gray-400 hover:text-white">
             <ArrowLeft className="w-4 h-4" />
@@ -182,16 +182,16 @@ export default function SecurityPage() {
         </Link>
 
         {/* Page Header */}
-        <div className="mb-10">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="p-3 bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-xl">
-              <Shield className="w-8 h-8 text-green-400" />
+        <div className="mb-8 sm:mb-10">
+          <div className="flex items-start sm:items-center gap-3 mb-3">
+            <div className="p-2.5 sm:p-3 bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-xl shrink-0">
+              <Shield className="w-6 h-6 sm:w-8 sm:h-8 text-green-400" />
             </div>
-            <div>
-              <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-emerald-500">
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-emerald-500">
                 Security & Trust Center
               </h1>
-              <p className="text-slate-600 dark:text-gray-400 mt-1">
+              <p className="text-sm sm:text-base text-slate-600 dark:text-gray-400 mt-1">
                 Your data protection status and activity history
               </p>
             </div>
@@ -277,11 +277,11 @@ export default function SecurityPage() {
         </div>
 
         {/* Audit Log Feed */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-4 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3 sm:gap-4">
           <h2 className="text-xl font-bold text-white">Activity Audit Log</h2>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <Select defaultValue="all" onValueChange={(v) => setFilter(v)}>
-              <SelectTrigger className="w-[180px] bg-[#111] border-white/10 text-white">
+              <SelectTrigger className="flex-1 sm:flex-initial w-full sm:w-[180px] bg-[#111] border-white/10 text-white">
                 <SelectValue placeholder="Filter actions" />
               </SelectTrigger>
               <SelectContent className="bg-[#111] border-white/10 text-white">
@@ -362,25 +362,25 @@ export default function SecurityPage() {
         </Card>
 
         {/* Security Promise */}
-        <Card className="bg-gradient-to-br from-green-900/20 to-emerald-900/20 border-green-500/20 mt-10">
-          <CardContent className="pt-6">
-            <div className="flex items-start gap-4">
-              <div className="p-3 bg-green-500/10 rounded-xl shrink-0">
-                <Shield className="w-8 h-8 text-green-400" />
+        <Card className="bg-gradient-to-br from-green-900/20 to-emerald-900/20 border-green-500/20 mt-8 sm:mt-10">
+          <CardContent className="pt-6 px-4 sm:px-6">
+            <div className="flex flex-col sm:flex-row items-start gap-4">
+              <div className="p-2.5 sm:p-3 bg-green-500/10 rounded-xl shrink-0">
+                <Shield className="w-7 h-7 sm:w-8 sm:h-8 text-green-400" />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white mb-2">Our Security Promise</h3>
-                <ul className="space-y-1.5 text-sm text-slate-600 dark:text-gray-400">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
+                <ul className="space-y-2 sm:space-y-1.5 text-sm text-slate-600 dark:text-gray-400">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
                     <span><strong className="text-zinc-200">Your data is yours</strong> — We never sell or share your client data with third parties.</span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
                     <span><strong className="text-zinc-200">Isolated environments</strong> — Your data is mathematically separated from other agents.</span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
                     <span><strong className="text-zinc-200">Permanent accountability</strong> — All actions are permanently logged and cannot be tampered with.</span>
                   </li>
                 </ul>

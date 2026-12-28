@@ -2,7 +2,7 @@
  * @fileOverview Hook for real-time two-way messaging between agents and clients.
  * Uses Supabase Realtime for live updates and a REST API for sending/fetching.
  */
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchJson, FetchHttpError } from "@/lib/fetch-json";
 
@@ -16,21 +16,47 @@ export interface ClientMessage {
   created_at: string;
 }
 
-export function useClientMessages(responseId: string | null, role: "agent" | "client" = "client") {
+export interface UseClientMessagesOptions {
+  /** Whether GET should mark unread messages from the other party as read. Defaults to true. */
+  markReadOnFetch?: boolean;
+}
+
+export function useClientMessages(
+  responseId: string | null,
+  role: "agent" | "client" = "client",
+  options: UseClientMessagesOptions = {}
+) {
+  const { markReadOnFetch = true } = options;
   const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const channelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
-  const supabase = createClient();
+  const fetchSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  const supabase = useMemo(() => createClient(), []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchMessages = useCallback(async (id: string) => {
+    const seq = ++fetchSeqRef.current;
+
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchJson<{ messages?: ClientMessage[]; error?: string }>(`/api/messages/${id}`);
+      const query = markReadOnFetch ? "" : "?markRead=0";
+      const data = await fetchJson<{ messages?: ClientMessage[]; error?: string }>(
+        `/api/messages/${id}${query}`
+      );
+      if (!mountedRef.current || fetchSeqRef.current !== seq) return;
       setMessages(data.messages || []);
     } catch (err: unknown) {
+      if (!mountedRef.current || fetchSeqRef.current !== seq) return;
       const message =
         err instanceof FetchHttpError
           ? (err.body as { error?: string })?.error || err.message
@@ -39,9 +65,11 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
             : "Failed to load messages";
       setError(message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && fetchSeqRef.current === seq) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [markReadOnFetch]);
 
   // Initial load + Realtime subscription
   useEffect(() => {
@@ -52,9 +80,9 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
 
     fetchMessages(responseId);
 
-    // Subscribe to new messages on this response via Supabase Realtime
+    // Use a role-scoped channel name to avoid collisions if both sides or listeners coexist
     const channel = supabase
-      .channel(`client_messages:${responseId}`)
+      .channel(`client_messages:${responseId}:${role}`)
       .on(
         "postgres_changes",
         {
@@ -66,7 +94,6 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
         (payload) => {
           const newMsg = payload.new as ClientMessage;
           setMessages((prev) => {
-            // Avoid duplicate if we already optimistically added it
             if (prev.some((m) => m.id === newMsg.id)) return prev;
             return [...prev, newMsg];
           });
@@ -88,7 +115,7 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
         }
       )
       .subscribe((status) => {
-        if (process.env.NODE_ENV === 'development') {
+        if (process.env.NODE_ENV === "development") {
           console.log(`Realtime message subscription for response ${responseId}:`, status);
         }
       });
@@ -96,14 +123,15 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
     channelRef.current = channel;
 
     return () => {
+      fetchSeqRef.current += 1;
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [responseId, fetchMessages]);
+  }, [responseId, role, fetchMessages, supabase]);
 
   const sendMessage = useCallback(
-    async (body: string) => {
-      if (!responseId || !body.trim()) return;
+    async (body: string): Promise<boolean> => {
+      if (!responseId || !body.trim()) return false;
       setSending(true);
       setError(null);
 
@@ -130,14 +158,20 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to send message");
 
-        // Replace the optimistic message with the real one
-        setMessages((prev) =>
-          prev.map((m) => (m.id === tempId ? data.message : m))
-        );
+        // Replace the optimistic message with the real one (or deduplicate if Realtime arrived first)
+        setMessages((prev) => {
+          const alreadyHasReal = prev.some((m) => m.id === data.message.id);
+          if (alreadyHasReal) {
+            return prev.filter((m) => m.id !== tempId);
+          }
+          return prev.map((m) => (m.id === tempId ? data.message : m));
+        });
+        return true;
       } catch (err: any) {
         // Roll back optimistic update
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
         setError(err.message);
+        return false;
       } finally {
         setSending(false);
       }
@@ -152,7 +186,6 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
         method: "PATCH",
       });
       if (!res.ok) throw new Error("Failed to mark messages as read");
-      // Optimistically update our local messages state to show them as read
       setMessages((prev) =>
         prev.map((m) =>
           m.sender_role !== role ? { ...m, is_read: true } : m
@@ -163,9 +196,10 @@ export function useClientMessages(responseId: string | null, role: "agent" | "cl
     }
   }, [responseId, role]);
 
-  const unreadCount = messages.filter(
-    (m) => !m.is_read && m.sender_role !== role
-  ).length;
+  const unreadCount = useMemo(
+    () => messages.filter((m) => !m.is_read && m.sender_role !== role).length,
+    [messages, role]
+  );
 
   return {
     messages,

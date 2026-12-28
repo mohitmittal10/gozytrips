@@ -39,13 +39,30 @@ export class BackupService {
       supabase.from('clients').select('*').eq('user_id', userId),
       supabase.from('itineraries').select('*').eq('user_id', userId),
       supabase.from('audit_logs').select('*').eq('user_id', userId),
-      supabase.from('user_profiles').select('*').eq('id', userId),
+      supabase.from('user_profiles').select('id, email, full_name, bio, avatar_url, company_name, business_email, business_phone, website, brand_color, logo_url, google_drive_folder_id, backup_frequency, last_backup_date, plan_type, account_role, created_at, updated_at').eq('id', userId),
       supabase.from('agency_settings').select('*').eq('user_id', userId),
       supabase.from('trip_line_items').select('*, itineraries!inner(user_id)').eq('itineraries.user_id', userId),
       supabase.from('trip_payments').select('*, itineraries!inner(user_id)').eq('itineraries.user_id', userId),
       supabase.from('trip_expenses').select('*, itineraries!inner(user_id)').eq('itineraries.user_id', userId),
       supabase.from('standalone_bookings').select('*').eq('user_id', userId),
     ]);
+
+    const namedQueries: Array<[string, { error: any }]> = [
+      ['clients', clientsRes],
+      ['itineraries', itinerariesRes],
+      ['audit_logs', auditLogsRes],
+      ['user_profiles', profileRes],
+      ['agency_settings', settingsRes],
+      ['trip_line_items', tripLineItemsRes],
+      ['trip_payments', tripPaymentsRes],
+      ['trip_expenses', tripExpensesRes],
+      ['standalone_bookings', standaloneBookingsRes],
+    ];
+    for (const [tableName, res] of namedQueries) {
+      if (res.error) {
+        throw new Error(`Backup export failed for ${tableName}: ${res.error.message || 'query error'}`);
+      }
+    }
 
     const backupData = {
       version: '1.2',
@@ -100,11 +117,15 @@ export class BackupService {
   /**
    * Orchestrates the full backup process.
    */
-  static async performBackup(customSupabase?: SupabaseClient, customUserId?: string): Promise<void> {
+  static async performBackup(
+    customSupabase?: SupabaseClient,
+    customUserId?: string,
+    options?: { googleRefreshToken?: string | null }
+  ): Promise<void> {
     const supabase = customSupabase || createClient();
 
     let userId = customUserId;
-    let googleRefreshToken: string | null = null;
+    let googleRefreshToken: string | null = options?.googleRefreshToken ?? null;
 
     if (!userId) {
       const { data: { user } } = await supabase.auth.getUser();
@@ -115,14 +136,17 @@ export class BackupService {
     let accessToken: string;
 
     if (typeof window === 'undefined') {
-      // Server-side: Direct refresh via googleapis
-      const { data: profile } = await supabase
-        .from('user_profiles')
-        .select('google_refresh_token')
-        .eq('id', userId)
-        .single();
+      // Server-side: Direct refresh via googleapis (reuse pre-fetched token when supplied by cron)
+      if (!googleRefreshToken) {
+        const { data: profile, error: profileError } = await supabase
+          .from('user_profiles')
+          .select('google_refresh_token')
+          .eq('id', userId)
+          .single();
+        if (profileError) throw profileError;
+        googleRefreshToken = profile?.google_refresh_token ?? null;
+      }
 
-      googleRefreshToken = profile?.google_refresh_token;
       if (!googleRefreshToken) throw new Error('Google Drive integration not configured.');
 
       const { google } = await import('googleapis');
@@ -131,8 +155,26 @@ export class BackupService {
         process.env.GOOGLE_CLIENT_SECRET,
       );
       oauth2Client.setCredentials({ refresh_token: googleRefreshToken });
-      const { credentials } = await oauth2Client.refreshAccessToken();
-      accessToken = credentials.access_token!;
+      try {
+        const { credentials } = await oauth2Client.refreshAccessToken();
+        if (credentials.refresh_token && credentials.refresh_token !== googleRefreshToken) {
+          await supabase
+            .from('user_profiles')
+            .update({ google_refresh_token: credentials.refresh_token })
+            .eq('id', userId);
+        }
+        accessToken = credentials.access_token!;
+      } catch (refreshErr: any) {
+        const errMsg = String(refreshErr?.message || refreshErr?.response?.data?.error || '').toLowerCase();
+        if (errMsg.includes('invalid_grant') || errMsg.includes('token has been expired or revoked')) {
+          await supabase
+            .from('user_profiles')
+            .update({ google_refresh_token: null })
+            .eq('id', userId);
+          throw new Error('Google Drive token revoked (invalid_grant); cleared stale token.');
+        }
+        throw refreshErr;
+      }
     } else {
       // Client-side: Call API route
       const tokenRes = await fetch('/api/google/token');
@@ -152,10 +194,13 @@ export class BackupService {
 
     await this.uploadToGoogleDrive(accessToken, fileBlob, filename);
 
-    await supabase
+    const { error: updateErr } = await supabase
       .from('user_profiles')
       .update({ last_backup_date: new Date().toISOString() })
       .eq('id', userId);
+    if (updateErr) {
+      throw new Error(`Failed to record last_backup_date: ${updateErr.message}`);
+    }
   }
 
   /**

@@ -1,21 +1,26 @@
 "use client";
 
 import React, { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useCrmContext } from "../context/CrmContext";
 import { useAuth } from "@/contexts/auth-context";
 import { useReferenceOptions } from "@/hooks/use-reference-options";
-
-import { DashboardView } from "./DashboardView";
-import { CRMTableView } from "./CRMTableView";
-import { KanbanView } from "./KanbanView";
-import { ArchiveView } from "./ArchiveView";
-import { BookingsView } from "./BookingsView";
-import { TimelineView } from "./TimelineView";
-import { FinanceView } from "./FinanceView";
-import { EditItineraryView } from "./EditItineraryView";
-import { TripsView } from "./TripsView";
-import { getAvatarColor } from "@/lib/utils";
 import { normalizeItineraryStatus } from "@/services/itinerary";
+
+const TabLoader = () => (
+    <div className="min-h-[320px] flex items-center justify-center text-sm text-slate-500 dark:text-zinc-400">
+        Loading view…
+    </div>
+);
+
+const DashboardView = dynamic(() => import("./DashboardView").then((m) => m.DashboardView), { loading: TabLoader });
+const CRMTableView = dynamic(() => import("./CRMTableView").then((m) => m.CRMTableView), { loading: TabLoader });
+const ArchiveView = dynamic(() => import("./ArchiveView").then((m) => m.ArchiveView), { loading: TabLoader });
+const BookingsView = dynamic(() => import("./BookingsView").then((m) => m.BookingsView), { loading: TabLoader });
+const TimelineView = dynamic(() => import("./TimelineView").then((m) => m.TimelineView), { loading: TabLoader });
+const FinanceView = dynamic(() => import("./FinanceView").then((m) => m.FinanceView), { loading: TabLoader });
+const EditItineraryView = dynamic(() => import("./EditItineraryView").then((m) => m.EditItineraryView), { loading: TabLoader });
+const TripsView = dynamic(() => import("./TripsView").then((m) => m.TripsView), { loading: TabLoader });
 
 export function CrmTabRouter() {
     const context = useCrmContext();

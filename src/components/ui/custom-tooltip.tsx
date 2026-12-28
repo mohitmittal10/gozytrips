@@ -40,7 +40,7 @@ export const CustomTooltip = ({
       <div id={id} className="font-sans">{children}</div>
       <ReactTooltip
         anchorSelect={`#${id}`}
-        //@ts-ignore
+        //@ts-expect-error react-tooltip place union does not include template string alignment variants
         place={`${position}${{ left: "-start", right: "-end", center: "" }[boxAlign]}`}
         delayShow={delay ? 500 : 0}
         opacity={1}

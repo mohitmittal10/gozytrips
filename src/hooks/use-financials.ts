@@ -17,6 +17,7 @@ import type { Currency } from "@/types/pricing";
 import { DEFAULT_CURRENCY } from "@/types/pricing";
 import { isBookedTripStatus } from "@/services/crm/CrmService";
 import { buildInvoiceLineItems } from "@/services/financial";
+import { filterCompleteEntriesForExport } from "@/lib/validation/logistics-validation";
 
 // ── Reference-data fallbacks (used only when the DB has no rows for a scope) ──
 export const DEFAULT_PAYMENT_METHODS = [
@@ -115,7 +116,7 @@ export function useFinancials(
 ): UseFinancialsReturn {
     const supabase = createClient();
     const { toast } = useToast();
-    const { agencySettings } = useAuth();
+    const { user, agencySettings } = useAuth();
 
     // ── State ──────────────────────────────────────────────────────────────
     const [financials, setFinancials] = useState<TripFinancial[]>([]);
@@ -193,57 +194,92 @@ export function useFinancials(
 
     // ── Data loading ───────────────────────────────────────────────────────
     const fetchFinancials = useCallback(async () => {
+        if (!user?.id) {
+            setFinancials([]);
+            setIsLoading(false);
+            return;
+        }
         setIsLoading(true);
         try {
-            const [
-                { data: itineraries, error: itError },
-                { data: payments, error: pError },
-                { data: expenses, error: eError },
-            ] = await Promise.all([
-                supabase
-                    .from("itineraries")
-                    .select("*")
-                    .order("created_at", { ascending: false }),
-                supabase.from("trip_payments").select("*"),
-                supabase.from("trip_expenses").select("*"),
-            ]);
+            const bookedStatuses = ["booked", "confirmed", "completed"];
+            const { data: itineraries, error: itError } = await supabase
+                .from("itineraries")
+                .select(
+                    "id, trip_id, client_id, title, status, destinations, start_date, end_date, budget, client_price, currency, commission_rate, commission_amount, markup_value, markup_type, tax_percentage, adult_pax, child_pax, infant_pax, itinerary_data, created_at, updated_at"
+                )
+                .eq("user_id", user.id)
+                .in("status", bookedStatuses)
+                .order("created_at", { ascending: false })
+                .limit(500);
 
             if (itError) throw itError;
-            if (pError) throw pError;
-            if (eError) throw eError;
 
             const bookedItineraries = (itineraries ?? []).filter((it) =>
                 isBookedTripStatus(it.status ?? "")
             );
+            const bookedIds = bookedItineraries.map((it) => it.id);
+
+            let payments: any[] = [];
+            let expenses: any[] = [];
+            if (bookedIds.length > 0) {
+                const [
+                    { data: paymentsData, error: pError },
+                    { data: expensesData, error: eError },
+                ] = await Promise.all([
+                    supabase
+                        .from("trip_payments")
+                        .select("id, itinerary_id, amount, date, method, type, reference, notes")
+                        .in("itinerary_id", bookedIds),
+                    supabase
+                        .from("trip_expenses")
+                        .select("id, itinerary_id, category, vendor, description, amount, date, is_paid")
+                        .in("itinerary_id", bookedIds),
+                ]);
+
+                if (pError) throw pError;
+                if (eError) throw eError;
+                payments = paymentsData ?? [];
+                expenses = expensesData ?? [];
+            }
+
+            const paymentsByTrip = new Map<string, Payment[]>();
+            for (const p of payments) {
+                const list = paymentsByTrip.get(p.itinerary_id) ?? [];
+                list.push({
+                    id: p.id,
+                    itineraryId: p.itinerary_id,
+                    amount: p.amount,
+                    date: p.date,
+                    method: p.method as any,
+                    type: p.type as any,
+                    reference: p.reference ?? "",
+                    notes: p.notes ?? "",
+                });
+                paymentsByTrip.set(p.itinerary_id, list);
+            }
+
+            const expensesByTrip = new Map<string, Expense[]>();
+            for (const e of expenses) {
+                const list = expensesByTrip.get(e.itinerary_id) ?? [];
+                list.push({
+                    id: e.id,
+                    itineraryId: e.itinerary_id,
+                    category: e.category as any,
+                    vendor: e.vendor ?? "",
+                    description: e.description ?? "",
+                    amount: e.amount,
+                    date: e.date,
+                    isPaid: e.is_paid,
+                });
+                expensesByTrip.set(e.itinerary_id, list);
+            }
+
+            const clientsById = new Map(enrichedClients.map((c) => [c.id, c]));
 
             const mapped: TripFinancial[] = bookedItineraries.map((it) => {
-                const itPayments: Payment[] = (payments ?? [])
-                    .filter((p) => p.itinerary_id === it.id)
-                    .map((p) => ({
-                        id: p.id,
-                        itineraryId: p.itinerary_id,
-                        amount: p.amount,
-                        date: p.date,
-                        method: p.method as any,
-                        type: p.type as any,
-                        reference: p.reference ?? "",
-                        notes: p.notes ?? "",
-                    }));
-
-                const itExpenses: Expense[] = (expenses ?? [])
-                    .filter((e) => e.itinerary_id === it.id)
-                    .map((e) => ({
-                        id: e.id,
-                        itineraryId: e.itinerary_id,
-                        category: e.category as any,
-                        vendor: e.vendor ?? "",
-                        description: e.description ?? "",
-                        amount: e.amount,
-                        date: e.date,
-                        isPaid: e.is_paid,
-                    }));
-
-                const itClient = enrichedClients.find((c) => c.id === it.client_id);
+                const itPayments = paymentsByTrip.get(it.id) ?? [];
+                const itExpenses = expensesByTrip.get(it.id) ?? [];
+                const itClient = it.client_id ? clientsById.get(it.client_id) : undefined;
                 const itData = it.itinerary_data || {};
                 const pricingData = itData.pricing || {};
 
@@ -272,8 +308,8 @@ export function useFinancials(
                 const childPaxCount = it.child_pax ?? 0;
                 const infantPaxCount = it.infant_pax ?? 0;
 
-                // Hotels
-                for (const h of (itData.hotels || [])) {
+                // Hotels (only complete)
+                for (const h of filterCompleteEntriesForExport(itData.hotels, "hotel")) {
                     const perAdult = Number(h.costAdult) || 0;
                     const perChild = Number(h.costChild) || 0;
                     const perInfant = Number(h.costInfant) || 0;
@@ -302,8 +338,8 @@ export function useFinancials(
                     }
                 }
 
-                // Flights
-                for (const f of (itData.flights || [])) {
+                // Flights (only complete)
+                for (const f of filterCompleteEntriesForExport(itData.flights, "flight")) {
                     const perAdult = Number(f.costAdult) || 0;
                     const perChild = Number(f.costChild) || 0;
                     const perInfant = Number(f.costInfant) || 0;
@@ -332,8 +368,8 @@ export function useFinancials(
                     }
                 }
 
-                // Cabs
-                for (const c of (itData.cabs || [])) {
+                // Cabs (only complete)
+                for (const c of filterCompleteEntriesForExport(itData.cabs, "cab")) {
                     const perAdult = Number(c.costAdult) || 0;
                     const perChild = Number(c.costChild) || 0;
                     const perInfant = Number(c.costInfant) || 0;
@@ -361,8 +397,8 @@ export function useFinancials(
                     }
                 }
 
-                // Buses
-                for (const b of (itData.buses || [])) {
+                // Buses (only complete)
+                for (const b of filterCompleteEntriesForExport(itData.buses, "bus")) {
                     const perAdult = Number(b.costAdult) || 0;
                     const perChild = Number(b.costChild) || 0;
                     const perInfant = Number(b.costInfant) || 0;

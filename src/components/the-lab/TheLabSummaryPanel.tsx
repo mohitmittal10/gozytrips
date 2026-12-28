@@ -309,7 +309,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
         </div>
 
         <div className="w-full sm:w-auto">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-2 block">Journey Summary</h3>
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-2 block pr-24 sm:pr-28">Journey Summary</h3>
           <div className="flex flex-wrap gap-3 sm:gap-4 md:gap-8">
             <div className="flex flex-col min-w-0 max-w-[200px] sm:max-w-[240px]">
               <span className="text-[9px] font-black text-primary uppercase tracking-widest mb-0.5">Focus</span>
@@ -450,7 +450,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
                     <div>
                       <label className="text-[9px] text-slate-600 dark:text-zinc-400 font-bold block mb-1">Start Date *</label>
                       <GlassDatePicker

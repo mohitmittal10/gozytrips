@@ -188,12 +188,26 @@ export const PdfPreviewEditor = forwardRef<PdfPreviewEditorRef, PdfPreviewEditor
     useEffect(() => { templatePropsRef.current = templateProps; }, [templateProps]);
     useEffect(() => { pdfOverridesRef.current = pdfOverrides; }, [pdfOverrides]);
 
-    // ─── Unlock body scroll on close ────────────────────────────────────────
+    // ─── Unlock body scroll on close & release canvas backing stores on unmount ──
     useEffect(() => {
       if (!isOpen) {
         document.body.style.overflow = "";
       }
     }, [isOpen]);
+
+    useEffect(() => {
+      const cacheRef = themePagesCache;
+      return () => {
+        const cache = cacheRef.current;
+        for (const key of Object.keys(cache) as PdfTheme[]) {
+          for (const canvas of cache[key] || []) {
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          delete cache[key];
+        }
+      };
+    }, []);
 
     // ─── Build overrides object ──────────────────────────────────────────────
     const buildOverrides = useCallback((): any | undefined => {

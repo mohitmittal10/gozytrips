@@ -250,7 +250,7 @@ export const ClientsView = (props: ClientsViewProps) => {
             {/* Table */}
             <div className={CRM_UI.tableCard}>
                 <div className="crm-table-wrapper">
-                    <table className="w-full text-left border-collapse min-w-[500px]">
+                    <table className="crm-clients-table w-full text-left border-collapse min-w-[500px]">
                         <thead>
                             <tr className={CRM_UI.tableHeadRow}>
                                 <th className={`${CRM_UI.tableHeadCell} w-9`}>
@@ -264,10 +264,10 @@ export const ClientsView = (props: ClientsViewProps) => {
                                     <span className="inline-flex items-center">Client Info <SortIcon col="name" /></span>
                                 </th>
                                 {visibleColumns.destination && (
-                                    <th className={CRM_UI.tableHeadCell}>Destination</th>
+                                    <th className={`crm-table-destination ${CRM_UI.tableHeadCell}`}>Destination</th>
                                 )}
                                 {visibleColumns.lastUpdated && (
-                                    <th className={`${CRM_UI.tableHeadCell} cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('date')}>
+                                    <th className={`crm-table-updated ${CRM_UI.tableHeadCell} cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors`} onClick={() => handleSort('date')}>
                                         <span className="inline-flex items-center">Last Updated <SortIcon col="date" /></span>
                                     </th>
                                 )}
@@ -325,7 +325,7 @@ export const ClientsView = (props: ClientsViewProps) => {
                                             </div>
                                         </td>
                                         {visibleColumns.destination && (
-                                            <td className={`${CRM_UI.tableCell} text-slate-700 dark:text-gray-300`}>
+                                            <td className={`crm-table-destination ${CRM_UI.tableCell} text-slate-700 dark:text-gray-300`}>
                                                 <div className="flex flex-col gap-0.5">
                                                     {client.bookedDestinations && client.bookedDestinations.length > 0 ? (
                                                         client.bookedDestinations.map((dest: any, idx: number) => (
@@ -341,7 +341,7 @@ export const ClientsView = (props: ClientsViewProps) => {
                                             </td>
                                         )}
                                         {visibleColumns.lastUpdated && (
-                                            <td className={`${CRM_UI.tableCell} text-[11px] text-gray-500 whitespace-nowrap`}>
+                                            <td className={`crm-table-updated ${CRM_UI.tableCell} text-[11px] text-gray-500 whitespace-nowrap`}>
                                                 <div className="flex items-center gap-1">
                                                     <Clock className="w-3 h-3 shrink-0" />
                                                     <span>{client.latestContact}</span>

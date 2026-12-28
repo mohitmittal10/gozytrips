@@ -11,24 +11,24 @@
 
 .crm-page {
   --crm-container-max: 1500px;
-  --crm-page-pad-x: 0.75rem;
+  --crm-page-pad-x: 1rem;
   --crm-page-pad-top: 4.5rem;
-  --crm-layout-gap: 0.75rem;
-  --crm-section-gap: 0.875rem;
-  --crm-card-pad: 0.75rem;
-  --crm-card-radius: 0.75rem;
-  --crm-cell-pad-y: 0.5rem;
-  --crm-cell-pad-x: 0.75rem;
-  --crm-font-xs: 0.6875rem;  /* 11px */
-  --crm-font-sm: 0.75rem;    /* 12px */
-  --crm-font-base: 0.8125rem;/* 13px */
-  --crm-font-title: clamp(1.125rem, 1.5vw, 1.375rem);
+  --crm-layout-gap: 1rem;
+  --crm-section-gap: 1rem;
+  --crm-card-pad: 1rem;
+  --crm-card-radius: 0.875rem;
+  --crm-cell-pad-y: 0.625rem;
+  --crm-cell-pad-x: 0.875rem;
+  --crm-font-xs: 0.75rem;    /* 12px */
+  --crm-font-sm: 0.8125rem;  /* 13px */
+  --crm-font-base: 0.875rem; /* 14px */
+  --crm-font-title: clamp(1.25rem, 1.6vw, 1.5rem);
   --crm-sidebar-top: 4.75rem;
   --crm-sidebar-bottom: 0.75rem;
 
   min-height: 100vh;
   padding-top: var(--crm-page-pad-top);
-  padding-bottom: 1rem;
+  padding-bottom: 1.5rem;
   overflow-x: clip; /* clip instead of hidden so sticky + docked toolbars work */
   word-break: break-word;
   overflow-wrap: break-word;
@@ -101,7 +101,7 @@
 }
 
 .crm-metrics-grid .metric-value {
-  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
   font-weight: 800;
   line-height: 1.2;
 }
@@ -292,8 +292,8 @@
   .crm-page {
     --crm-page-pad-x: 1.25rem;
     --crm-page-pad-top: 4.75rem;
-    --crm-section-gap: 1rem;
-    --crm-card-pad: 0.875rem;
+    --crm-section-gap: 1.125rem;
+    --crm-card-pad: 1rem;
   }
 }
 
@@ -302,7 +302,7 @@
    ===================================================== */
 @media (min-width: 1024px) {
   .crm-page {
-    --crm-layout-gap: 1rem;
+    --crm-layout-gap: 1.25rem;
   }
 
   .crm-layout {
@@ -322,7 +322,7 @@
   .crm-page {
     --crm-page-pad-x: 1.5rem;
     --crm-layout-gap: 1.25rem;
-    --crm-section-gap: 1.125rem;
+    --crm-section-gap: 1.25rem;
   }
 }
 

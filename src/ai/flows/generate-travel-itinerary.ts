@@ -515,6 +515,10 @@ const generateTravelItineraryFlow = ai.defineFlow(
         input
       );
 
+      if (!output || !Array.isArray(output.itinerary) || output.itinerary.length === 0) {
+        throw new Error('The AI returned an incomplete itinerary. Please try generating again.');
+      }
+
       // Log token usage if available
       if (usage) {
         await logTokenUsage(
@@ -526,7 +530,7 @@ const generateTravelItineraryFlow = ai.defineFlow(
       }
 
       console.log(`Itinerary generation successful (model: ${modelUsed})`);
-      return output!;
+      return output;
     } catch (error) {
       console.error('[generateTravelItinerary] failed:', error instanceof Error ? error.message : 'unknown');
       throw error;
@@ -714,6 +718,10 @@ const regenerateItineraryDayFlow = ai.defineFlow(
         input
       );
 
+      if (!output || !Array.isArray(output.timeline)) {
+        throw new Error('The AI returned an incomplete day plan. Please try again.');
+      }
+
       if (usage) {
         await logTokenUsage(
           'regenerateItineraryDayFlow',
@@ -724,7 +732,7 @@ const regenerateItineraryDayFlow = ai.defineFlow(
       }
 
       console.log(`Day regeneration successful (model: ${modelUsed})`);
-      return output!;
+      return output;
     } catch (error) {
       console.error('------- AI DAY REGENERATION FAILED -------');
       console.error('Error message:', error instanceof Error ? error.message : String(error));

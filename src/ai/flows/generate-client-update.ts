@@ -91,7 +91,12 @@ export async function generateSuggestionsWithEmails(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { success: false, error: 'Unauthorized: You must be logged in.' };
 
-    assertNoInjection({ Destination: input.destination });
+    assertNoInjection({
+      Destination: input.destination,
+      'Client Name': input.clientName,
+      'Agent Name': input.agentName,
+      'Custom Message': input.customMessage,
+    });
     await checkRateLimit(user.id, 'client_update');
 
     const sanitized: ClientUpdateContext = {
@@ -122,7 +127,13 @@ export async function generateClientUpdateEmail(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { success: false, error: 'Unauthorized: You must be logged in.' };
 
-    assertNoInjection({ 'Custom Message': input.customMessage, Destination: input.destination });
+    assertNoInjection({
+      'Custom Message': input.customMessage,
+      Destination: input.destination,
+      'Suggestion Title': input.suggestionTitle,
+      'Client Name': input.clientName,
+      'Agent Name': input.agentName,
+    });
     await checkRateLimit(user.id, 'client_update');
 
     const sanitized = {
@@ -201,8 +212,11 @@ const combinedFlow = ai.defineFlow(
           usage.outputTokens || 0
         );
       }
+      if (!output) {
+        throw new Error('AI returned empty client update suggestions.');
+      }
       // Enforce output caps
-      const suggestions = (output!.suggestions || []).map(s => ({
+      const suggestions = (output.suggestions || []).map(s => ({
         ...s,
         subject: s.subject.length > 80 ? s.subject.slice(0, 77) + '...' : s.subject,
         body: s.body.length > 800 ? s.body.slice(0, 797) + '...' : s.body,
@@ -235,7 +249,10 @@ const redoEmailFlow = ai.defineFlow(
           usage.outputTokens || 0
         );
       }
-      const result = output!;
+      if (!output) {
+        throw new Error('AI returned an empty client update email.');
+      }
+      const result = output;
       return {
         subject: result.subject.length > 80 ? result.subject.slice(0, 77) + '...' : result.subject,
         body: result.body.length > 800 ? result.body.slice(0, 797) + '...' : result.body,

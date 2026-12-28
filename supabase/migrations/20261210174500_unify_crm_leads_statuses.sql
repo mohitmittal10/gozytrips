@@ -10,32 +10,52 @@
 --      status drifted out of sync.
 -- ──────────────────────────────────────────────────────────────────────────────
 
--- 1. Update reference_options display labels for itinerary_status
+-- 1. Update reference_options display labels, ordering, and styling for itinerary_status
+--    Use an UPDATE + conditional INSERT so this works whether reference_options has
+--    UNIQUE (scope, value), a partial index WHERE user_id IS NULL, or no unique index.
+WITH desired(scope, value, label, sort_order, is_active, metadata) AS (
+  VALUES
+    ('itinerary_status', 'draft',     'New Enquiry',     10, true, '{"color": "sky", "borderColor": "border-sky-500/30", "bgColor": "bg-sky-500/10"}'::jsonb),
+    ('itinerary_status', 'proposed',  'Under Review',    20, true, '{"color": "amber", "borderColor": "border-amber-500/30", "bgColor": "bg-amber-500/10"}'::jsonb),
+    ('itinerary_status', 'sent',      'Itinerary Ready', 30, true, '{"color": "purple", "borderColor": "border-purple-500/30", "bgColor": "bg-purple-500/10"}'::jsonb),
+    ('itinerary_status', 'booked',    'Booked',          40, true, '{"color": "green", "borderColor": "border-emerald-500/30", "bgColor": "bg-emerald-500/10"}'::jsonb),
+    ('itinerary_status', 'rejected',  'Rejected',        50, true, '{"color": "red", "borderColor": "border-rose-500/30", "bgColor": "bg-rose-500/10"}'::jsonb),
+    ('itinerary_status', 'completed', 'Completed',       60, true, '{"color": "teal", "borderColor": "border-teal-500/30", "bgColor": "bg-teal-500/10"}'::jsonb)
+),
+updated AS (
+  UPDATE public.reference_options ro
+  SET
+    label = d.label,
+    sort_order = d.sort_order,
+    is_active = d.is_active,
+    metadata = d.metadata,
+    updated_at = NOW()
+  FROM desired d
+  WHERE ro.scope = d.scope
+    AND ro.value = d.value
+    AND ro.user_id IS NULL
+  RETURNING ro.scope, ro.value
+)
 INSERT INTO public.reference_options (scope, value, label, sort_order, is_active, metadata)
-VALUES
-  ('itinerary_status', 'draft',     'New Enquiry',     10, true, '{"color": "sky", "borderColor": "border-sky-500/30", "bgColor": "bg-sky-500/10"}'::jsonb),
-  ('itinerary_status', 'proposed',  'Under Review',    20, true, '{"color": "amber", "borderColor": "border-amber-500/30", "bgColor": "bg-amber-500/10"}'::jsonb),
-  ('itinerary_status', 'sent',      'Itinerary Ready', 30, true, '{"color": "purple", "borderColor": "border-purple-500/30", "bgColor": "bg-purple-500/10"}'::jsonb),
-  ('itinerary_status', 'booked',    'Booked',          40, true, '{"color": "green", "borderColor": "border-emerald-500/30", "bgColor": "bg-emerald-500/10"}'::jsonb),
-  ('itinerary_status', 'rejected',  'Rejected',        50, true, '{"color": "red", "borderColor": "border-rose-500/30", "bgColor": "bg-rose-500/10"}'::jsonb),
-  ('itinerary_status', 'completed', 'Completed',       60, true, '{"color": "teal", "borderColor": "border-teal-500/30", "bgColor": "bg-teal-500/10"}'::jsonb)
-ON CONFLICT (scope, value) WHERE user_id IS NULL DO UPDATE
-SET
-  label = EXCLUDED.label,
-  sort_order = EXCLUDED.sort_order,
-  is_active = EXCLUDED.is_active,
-  metadata = EXCLUDED.metadata,
-  updated_at = NOW();
+SELECT d.scope, d.value, d.label, d.sort_order, d.is_active, d.metadata
+FROM desired d
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM updated u
+  WHERE u.scope = d.scope
+    AND u.value = d.value
+)
+AND NOT EXISTS (
+  SELECT 1
+  FROM public.reference_options ro
+  WHERE ro.scope = d.scope
+    AND ro.value = d.value
+);
 
--- Fallback update for setups where reference_options has no unique index on (scope, value)
-UPDATE public.reference_options SET label = 'New Enquiry'     WHERE scope = 'itinerary_status' AND value = 'draft';
-UPDATE public.reference_options SET label = 'Under Review'    WHERE scope = 'itinerary_status' AND value = 'proposed';
-UPDATE public.reference_options SET label = 'Itinerary Ready' WHERE scope = 'itinerary_status' AND value = 'sent';
-UPDATE public.reference_options SET label = 'Booked'          WHERE scope = 'itinerary_status' AND value = 'booked';
-UPDATE public.reference_options SET label = 'Rejected'        WHERE scope = 'itinerary_status' AND value = 'rejected';
-UPDATE public.reference_options SET label = 'Completed'       WHERE scope = 'itinerary_status' AND value = 'completed';
+-- 2. Ensure column exists and expand client_enquiry_responses.workflow_status CHECK constraint
+ALTER TABLE public.client_enquiry_responses
+  ADD COLUMN IF NOT EXISTS workflow_status TEXT NOT NULL DEFAULT 'submitted';
 
--- 2. Expand client_enquiry_responses.workflow_status CHECK constraint
 ALTER TABLE public.client_enquiry_responses
   DROP CONSTRAINT IF EXISTS client_enquiry_responses_workflow_status_check;
 

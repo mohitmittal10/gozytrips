@@ -43,7 +43,7 @@ export default function Step3Animation() {
     ];
 
     return (
-        <div ref={ref} className="relative w-full max-w-[380px] md:ml-0 mx-auto perspective-1000 h-[420px] xs:h-[390px] sm:h-[380px]">
+        <div ref={ref} className="relative w-full max-w-[380px] md:ml-0 mx-auto perspective-1000 h-[420px] min-[400px]:h-[390px] sm:h-[380px]">
             <motion.div 
                 className="bg-zinc-950/40 backdrop-blur-md rounded-3xl p-4 sm:p-6 h-full relative overflow-hidden border border-white/5 shadow-2xl flex flex-col"
                 initial={{ opacity: 0, y: 20 }}

@@ -117,7 +117,7 @@ function CrmAppShell({ navHeight, mobileNavRef }: CrmAppShellProps) {
                         aria-hidden="true"
                         className={cn(
                             "hidden lg:block shrink-0 transition-all duration-300 pointer-events-none",
-                            isSidebarExpanded ? "w-52" : "w-12"
+                            isSidebarExpanded ? "w-56" : "w-14"
                         )}
                     />
 
@@ -142,7 +142,7 @@ function CrmAppShell({ navHeight, mobileNavRef }: CrmAppShellProps) {
                                             data-crm-tab={tab.id}
                                             onClick={() => setActiveTab(tab.id)}
                                             className={cn(
-                                                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors shrink-0 border cursor-pointer",
+                                                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 border cursor-pointer min-h-[36px]",
                                                 isActive
                                                     ? "bg-primary/10 dark:bg-primary/20 text-slate-900 dark:text-white border-primary/30 dark:border-primary/40 font-bold"
                                                     : "bg-white/75 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border-slate-200/80 dark:border-white/10 hover:bg-slate-200/50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
@@ -166,11 +166,11 @@ function CrmAppShell({ navHeight, mobileNavRef }: CrmAppShellProps) {
 
                     {/* Main Content Area */}
                     <div className="crm-main-content pt-0 pb-6">
-                        {/* Compact Enterprise Header */}
-                        <div className="crm-header-section mb-3.5 sm:mb-4">
+                        {/* Balanced Header */}
+                        <div className="crm-header-section mb-4 sm:mb-5">
                             <div className="min-w-0 flex-1">
                                 <h1 className={CRM_UI.pageTitle}>
-                                    <ActiveTabIcon className="w-5 h-5 text-primary shrink-0" />
+                                    <ActiveTabIcon className="w-[22px] h-[22px] text-primary shrink-0" />
                                     <span className="truncate">{activeTabMeta.label}</span>
                                 </h1>
                                 <p className={CRM_UI.pageSubtitle}>
@@ -190,14 +190,14 @@ function CrmAppShell({ navHeight, mobileNavRef }: CrmAppShellProps) {
                                     }}
                                     className={cn(CRM_UI.primaryCtaBtn, "w-full sm:w-auto justify-center")}
                                 >
-                                    <Plus className="w-3.5 h-3.5" />
+                                    <Plus className="w-4 h-4" />
                                     <span>{activeTabMeta.primaryCtaLabel}</span>
                                 </Button>
                             </div>
                         </div>
 
                         {/* TAB VIEWS */}
-                        <div className="min-h-[60vh] space-y-3.5 sm:space-y-4">
+                        <div className="min-h-[60vh] space-y-4 sm:space-y-5">
                             {activeTabMeta.hasPrimarySearchToolbar && (
                                 <ScrollDockToolbar
                                     dockId="crm-primary-toolbar"

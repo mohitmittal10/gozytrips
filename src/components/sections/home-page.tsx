@@ -27,10 +27,11 @@ import {
   Percent,
 } from "@/components/icons";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 import MotionButton from "@/components/ui/motion-button";
-import { ProblemsBento } from "@/components/ui/problems-bento";
-import { Skiper31 } from "@/components/ui/text-scroll-animation";
+const ProblemsBento = dynamic(() => import("@/components/ui/problems-bento").then((m) => m.ProblemsBento));
+const Skiper31 = dynamic(() => import("@/components/ui/text-scroll-animation").then((m) => m.Skiper31));
 import { HeroWithMarquee } from "@/components/ui/cta-with-marquee";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -314,7 +315,7 @@ function BoardingPassCalculatorSection({
       >
         {/* ── Main Pass ── */}
         <div
-          className="bp-main-stub flex-1 bg-gradient-to-br from-white via-slate-50 to-amber-50/40 dark:from-[rgba(20,27,45,0.85)] dark:to-[rgba(10,14,24,0.95)] border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#F0EFE9] p-[36px_40px] font-sans rounded-t-[24px] md:rounded-l-[24px] md:rounded-tr-none relative overflow-hidden backdrop-blur-2xl"
+          className="bp-main-stub flex-1 bg-gradient-to-br from-white via-slate-50 to-amber-50/40 dark:from-[rgba(20,27,45,0.85)] dark:to-[rgba(10,14,24,0.95)] border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#F0EFE9] p-5 sm:p-8 md:p-[36px_40px] font-sans rounded-t-[24px] md:rounded-l-[24px] md:rounded-tr-none relative overflow-hidden backdrop-blur-2xl"
         >
           {/* Top orange accent line */}
           <div
@@ -364,29 +365,22 @@ function BoardingPassCalculatorSection({
           </div>
 
           {/* Interactive Slider Input */}
-          <div className="p-6 rounded-2xl bg-white/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] mb-8 shadow-sm dark:shadow-none">
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 16,
-              }}
-            >
-              <div>
+          <div className="p-4 sm:p-6 rounded-2xl bg-white/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] mb-6 sm:mb-8 shadow-sm dark:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="min-w-0">
                 <label
                   htmlFor="bp-monthly-itineraries"
-                  className="text-base font-semibold text-slate-900 dark:text-[#F0EFE9] block"
+                  className="text-sm sm:text-base font-semibold text-slate-900 dark:text-[#F0EFE9] block"
                 >
                   Quotes created per month
                 </label>
                 <span className="text-xs text-slate-500 dark:text-[#8B95B0]">Adjust to match your monthly client enquiries</span>
               </div>
-              <div className="flex items-baseline gap-1 bg-amber-500/10 border border-amber-500/30 px-4 py-1.5 rounded-xl">
+              <div className="flex items-baseline gap-1 bg-amber-500/10 border border-amber-500/30 px-3 sm:px-4 py-1.5 rounded-xl shrink-0">
                 <span
                   style={{
                     fontFamily: "'Space Mono', monospace",
-                    fontSize: 24,
+                    fontSize: 22,
                     fontWeight: 700,
                     color: "#E8A33D",
                   }}
@@ -408,33 +402,27 @@ function BoardingPassCalculatorSection({
               className="bp-slider"
             />
             
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginTop: 8,
-              }}
-            >
-              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">1 quote/mo</span>
-              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">20 quotes/mo</span>
-              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">40 quotes/mo</span>
+            <div className="flex justify-between gap-2 mt-2">
+              <span className="font-mono text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">1 quote/mo</span>
+              <span className="font-mono text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">20 quotes/mo</span>
+              <span className="font-mono text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 dark:text-[#5E6680]">40 quotes/mo</span>
             </div>
           </div>
 
           {/* ── Visual Bar Graph Comparison ── */}
-          <div className="p-6 rounded-2xl bg-white/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] mb-8 shadow-sm dark:shadow-none">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] mb-6 sm:mb-8 shadow-sm dark:shadow-none">
             <h4 className="text-xs uppercase tracking-wider text-slate-500 dark:text-[#8B95B0] font-bold mb-4">
               Monthly Time Spent Comparison
             </h4>
             
             {/* Manual Bar */}
             <div className="mb-4">
-              <div className="flex justify-between text-xs mb-1.5 font-medium">
+              <div className="flex flex-wrap justify-between gap-1 text-xs mb-1.5 font-medium">
                 <span className="text-slate-600 dark:text-zinc-400 flex items-center gap-2">
                   <Clock className="size-3.5 text-slate-600 dark:text-slate-400 dark:text-[#71717A] shrink-0" />
                   Manual / Word / Excel ({oldHours}h per quote)
                 </span>
-                <span className="font-mono text-slate-800 dark:text-zinc-300 font-bold">{manualHoursMonth} hrs/mo</span>
+                <span className="font-mono text-slate-800 dark:text-zinc-300 font-bold shrink-0">{manualHoursMonth} hrs/mo</span>
               </div>
               <div className="w-full bg-slate-200 dark:bg-white/5 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-300 dark:border-white/5">
                 <div 
@@ -446,12 +434,12 @@ function BoardingPassCalculatorSection({
 
             {/* WanderLabs Bar */}
             <div>
-              <div className="flex justify-between text-xs mb-1.5 font-medium">
+              <div className="flex flex-wrap justify-between gap-1 text-xs mb-1.5 font-medium">
                 <span className="text-slate-600 dark:text-zinc-400 flex items-center gap-2">
                   <Zap className="size-3.5 text-amber-500 dark:text-[#71717A] shrink-0" />
                   With WanderLabs (15 mins per quote)
                 </span>
-                <span className="font-mono text-slate-800 dark:text-zinc-300 font-bold">{wanderlabsHoursMonth} hrs/mo</span>
+                <span className="font-mono text-slate-800 dark:text-zinc-300 font-bold shrink-0">{wanderlabsHoursMonth} hrs/mo</span>
               </div>
               <div className="w-full bg-slate-200 dark:bg-white/5 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-300 dark:border-white/5">
                 <div 
@@ -463,10 +451,10 @@ function BoardingPassCalculatorSection({
           </div>
 
           {/* Key Metrics Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-md dark:shadow-none">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:gap-5">
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-md dark:shadow-none">
               <div
-                className="font-mono text-4xl font-bold text-slate-700 dark:text-[#71717A] mb-1.5"
+                className="font-mono text-3xl sm:text-4xl font-bold text-slate-700 dark:text-[#71717A] mb-1.5"
               >
                 {animatedYearlyHours.toLocaleString()}
               </div>
@@ -478,9 +466,9 @@ function BoardingPassCalculatorSection({
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-md dark:shadow-none">
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-md dark:shadow-none">
               <div
-                className="font-mono text-4xl font-bold text-slate-700 dark:text-[#71717A] mb-1.5"
+                className="font-mono text-3xl sm:text-4xl font-bold text-slate-700 dark:text-[#71717A] mb-1.5"
               >
                 {animatedWorkdays.toLocaleString()}
               </div>
@@ -496,7 +484,7 @@ function BoardingPassCalculatorSection({
 
         {/* ── Side Stub (Ticket Details) ── */}
         <div
-          className="bp-side-stub w-full md:w-[260px] bg-slate-100 dark:bg-gradient-to-b dark:from-[rgba(15,20,35,0.9)] dark:to-[rgba(8,12,20,0.95)] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#F0EFE9] p-[36px_30px] flex flex-col justify-between gap-5 font-sans rounded-b-[24px] md:rounded-r-[24px] md:rounded-bl-none shrink-0 relative overflow-hidden backdrop-blur-2xl"
+          className="bp-side-stub w-full md:w-[260px] bg-slate-100 dark:bg-gradient-to-b dark:from-[rgba(15,20,35,0.9)] dark:to-[rgba(8,12,20,0.95)] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#F0EFE9] p-5 sm:p-7 md:p-[36px_30px] flex flex-col justify-between gap-5 font-sans rounded-b-[24px] md:rounded-r-[24px] md:rounded-bl-none shrink-0 relative overflow-hidden backdrop-blur-2xl"
         >
           <div>
             <div
@@ -615,10 +603,10 @@ export default function HomePage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center gap-4 mb-16"
+          className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mb-12 sm:mb-16 w-full sm:w-auto px-2 sm:px-0"
         >
-          <Link href="/auth/register">
-            <MotionButton label="Start Creating Quotes Free" classes="w-72" />
+          <Link href="/auth/register" className="w-full sm:w-auto flex justify-center">
+            <MotionButton label="Start Creating Quotes Free" classes="w-full max-w-xs sm:w-72" />
           </Link>
           <Link href="#comparison">
             <button className="h-14 px-7 rounded-full font-semibold text-base border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 hover:border-slate-400 dark:hover:border-white/40 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white backdrop-blur-sm transition-all duration-300 flex items-center gap-3 shadow-sm hover:shadow-md dark:hover:shadow-white/5">
@@ -746,9 +734,9 @@ export default function HomePage() {
                 <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-60 h-40 bg-slate-100 dark:bg-zinc-800/10 rounded-full blur-3xl pointer-events-none" />
                 
                 <div>
-                  <div className="p-8 pb-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+                  <div className="p-5 sm:p-8 pb-4 sm:pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
                         Without WanderLabs
                       </h3>
                       <span className="text-slate-500 dark:text-zinc-500 text-xs font-bold uppercase tracking-wider">
@@ -760,11 +748,11 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <div className="px-8">
+                  <div className="px-5 sm:px-8">
                     <Separator className="bg-slate-200 dark:bg-zinc-800" />
                   </div>
 
-                  <div className="p-8 pt-5 pb-6">
+                  <div className="p-5 sm:p-8 pt-4 sm:pt-5 pb-5 sm:pb-6">
                     <ul className="space-y-3.5">
                       {WITHOUT_ITEMS.map((item, i) => (
                         <motion.li
@@ -785,7 +773,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="p-8 pt-0 border-t border-slate-200 dark:border-zinc-800 flex flex-col items-start bg-slate-50/80 dark:bg-zinc-900/20">
+                <div className="p-5 sm:p-8 pt-0 border-t border-slate-200 dark:border-zinc-800 flex flex-col items-start bg-slate-50/80 dark:bg-zinc-900/20">
                   <div className="pt-4 w-full">
                     <p className="text-slate-800 dark:text-zinc-300 text-sm font-semibold flex items-center gap-2">
                       <Timer className="size-4 text-slate-600 dark:text-zinc-400 shrink-0" />
@@ -811,9 +799,9 @@ export default function HomePage() {
                 <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-60 h-40 bg-slate-100 dark:bg-zinc-800/10 rounded-full blur-3xl pointer-events-none" />
                 
                 <div>
-                  <div className="p-8 pb-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+                  <div className="p-5 sm:p-8 pb-4 sm:pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
                         <span>With WanderLabs</span>
                       </h3>
                       <span className="text-slate-500 dark:text-[#71717A] text-xs font-black uppercase tracking-wider">
@@ -825,11 +813,11 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <div className="px-8">
+                  <div className="px-5 sm:px-8">
                     <Separator className="bg-slate-200 dark:bg-zinc-800" />
                   </div>
 
-                  <div className="p-8 pt-5 pb-6">
+                  <div className="p-5 sm:p-8 pt-4 sm:pt-5 pb-5 sm:pb-6">
                     <ul className="space-y-3.5">
                       {WITH_ITEMS.map((item, i) => (
                         <motion.li
@@ -850,7 +838,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="p-8 pt-0 border-t border-slate-200 dark:border-zinc-800 flex flex-col items-start bg-slate-50/80 dark:bg-zinc-900/20">
+                <div className="p-5 sm:p-8 pt-0 border-t border-slate-200 dark:border-zinc-800 flex flex-col items-start bg-slate-50/80 dark:bg-zinc-900/20">
                   <div className="pt-4 w-full">
                     <p className="text-slate-800 dark:text-zinc-300 text-sm font-semibold flex items-center gap-2">
                       <Sparkles className="size-4 text-slate-600 dark:text-zinc-400 shrink-0" />
@@ -890,7 +878,7 @@ export default function HomePage() {
             </h2>
           </motion.div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-12">
             {[
               { value: 85, suffix: "%", label: "Less time spent building a single quote", color: "text-slate-700 dark:text-[#71717A]" },
               { value: 3, suffix: "x", label: "More proposals sent per week", color: "text-slate-700 dark:text-[#71717A]" },
@@ -903,9 +891,9 @@ export default function HomePage() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="p-6 rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] backdrop-blur-xl text-center shadow-md dark:shadow-none"
+                className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] backdrop-blur-xl text-center shadow-md dark:shadow-none min-w-0"
               >
-                <p className={cn("text-4xl md:text-5xl font-black mb-2", item.color)}>
+                <p className={cn("text-3xl sm:text-4xl md:text-5xl font-black mb-1.5 sm:mb-2 break-words", item.color)}>
                   <Counter to={item.value} suffix={item.suffix} duration={1.8} />
                 </p>
                 <p className="text-slate-600 dark:text-zinc-500 text-xs leading-snug">{item.label}</p>

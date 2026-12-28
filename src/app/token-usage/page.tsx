@@ -60,10 +60,10 @@ export default function TokenUsageDashboard() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Token Usage Dashboard</h1>
-        <div className="flex gap-2">
+    <div className="p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <h1 className="text-2xl sm:text-3xl font-bold">Token Usage Dashboard</h1>
+        <div className="flex flex-wrap gap-2">
           {[7, 30, 90].map(days => (
             <Button
               key={days}

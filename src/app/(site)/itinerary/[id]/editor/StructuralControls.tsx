@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     ChevronUp,
     ChevronDown,
@@ -81,6 +81,12 @@ export function StructuralControls({
     const [activeTab, setActiveTab] = useState<"days" | "about" | "lists">("days");
     const [expandedDayIdx, setExpandedDayIdx] = useState<number | null>(0);
 
+    useEffect(() => {
+        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+            setCollapsed(true);
+        }
+    }, []);
+
     if (!editMode || !liveData) return null;
 
     const days = Array.isArray(liveData.itinerary) ? liveData.itinerary : [];
@@ -111,7 +117,7 @@ export function StructuralControls({
             <button
                 onClick={() => setCollapsed(false)}
                 title="Expand Structure Navigator"
-                className="fixed right-2 sm:right-4 top-20 z-[9990] bg-white/90 dark:bg-zinc-900/90 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-zinc-800/90 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 cursor-pointer flex items-center gap-2 text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-200 active:scale-95 group"
+                className="fixed right-3 bottom-4 lg:bottom-auto lg:top-20 lg:right-4 z-[9990] bg-white/95 dark:bg-zinc-900/95 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-zinc-800/90 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 cursor-pointer flex items-center gap-2 text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-200 active:scale-95 group"
             >
                 <PanelRightOpen size={16} className="text-slate-600 dark:text-zinc-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors" />
                 <span>Structure Editor</span>
@@ -120,7 +126,7 @@ export function StructuralControls({
     }
 
     return (
-        <aside className="fixed right-2 sm:right-4 top-20 bottom-4 sm:bottom-6 w-[calc(100vw-16px)] sm:w-[350px] max-w-[360px] z-[9990] bg-white dark:bg-zinc-950/95 border border-slate-300 dark:border-zinc-800/80 rounded-2xl flex flex-col shadow-2xl backdrop-blur-2xl font-sans overflow-hidden transition-all duration-300 ease-out animate-in fade-in slide-in-from-right-4">
+        <aside className="fixed right-2 sm:right-4 top-28 lg:top-20 bottom-3 sm:bottom-6 w-[calc(100vw-16px)] sm:w-[350px] max-w-[360px] z-[9990] bg-white dark:bg-zinc-950/95 border border-slate-300 dark:border-zinc-800/80 rounded-2xl flex flex-col shadow-2xl backdrop-blur-2xl font-sans overflow-hidden transition-all duration-300 ease-out animate-in fade-in slide-in-from-right-4">
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-slate-200 dark:border-zinc-800/80 flex items-center justify-between bg-slate-50/80 dark:bg-zinc-950/80">
                 <div className="flex items-center gap-2.5">

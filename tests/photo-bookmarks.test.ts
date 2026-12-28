@@ -36,7 +36,7 @@ function makeAdminMock() {
     from(table: string) {
       if (table === "photo_collections") {
         let mode: "select" | "upsert" | "delete" = "select";
-        let filters: Array<(row: DbCollectionRow) => boolean> = [];
+        const filters: Array<(row: DbCollectionRow) => boolean> = [];
         let upsertPayload: any = null;
         let orderCol: string | null = null;
         let orderAsc = true;
@@ -130,7 +130,7 @@ function makeAdminMock() {
       if (table === "photo_archive") {
         let mode: "select" | "update" | "upsert" = "select";
         let selectCols = "*";
-        let filters: Array<(row: DbPhotoRow) => boolean> = [];
+        const filters: Array<(row: DbPhotoRow) => boolean> = [];
         let payloadData: any = null;
         let upsertOpts: { ignoreDuplicates?: boolean } = {};
         let orderCol: string | null = null;
@@ -224,7 +224,7 @@ function makeAdminMock() {
           }
 
           if (mode === "update") {
-            let matched: DbPhotoRow[] = [];
+            const matched: DbPhotoRow[] = [];
             photoRows = photoRows.map((row) => {
               if (!filters.every((f) => f(row))) return row;
               const updated = { ...row, ...payloadData };

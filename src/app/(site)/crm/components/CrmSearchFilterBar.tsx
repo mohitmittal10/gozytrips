@@ -62,8 +62,8 @@ export function CrmSearchFilterBar({
     const tabIndex = tabFocusable ? undefined : -1;
     const row1TabFocusable = isCompact ? tabFocusable : tabFocusable && !isDocked;
     const row1TabIndex = row1TabFocusable ? undefined : -1;
-    const controlHeight = "h-8";
-    const buttonWidth = "w-8";
+    const controlHeight = "h-9";
+    const buttonWidth = "w-9";
 
     const searchPlaceholder =
         activeTab === "clients"
@@ -80,7 +80,7 @@ export function CrmSearchFilterBar({
                     <SelectTrigger
                         tabIndex={tabIndex}
                         aria-label="Filter by client activity"
-                        className="w-[140px] h-8 bg-white/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white rounded-lg text-xs font-medium hover:border-slate-300 dark:hover:border-white/20 transition-colors"
+                        className="w-[144px] h-9 bg-white/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white rounded-lg text-[13px] font-medium hover:border-slate-300 dark:hover:border-white/20 transition-colors"
                     >
                         <StitchIcon
                             name="person"
@@ -108,7 +108,7 @@ export function CrmSearchFilterBar({
                     <SelectTrigger
                         tabIndex={tabIndex}
                         aria-label="Filter by pipeline stage"
-                        className="w-[150px] h-8 bg-white/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white rounded-lg text-xs font-medium hover:border-slate-300 dark:hover:border-white/20 transition-colors"
+                        className="w-[156px] h-9 bg-white/80 dark:bg-black/40 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white rounded-lg text-[13px] font-medium hover:border-slate-300 dark:hover:border-white/20 transition-colors"
                     >
                         <StitchIcon
                             name="filter_list"
@@ -202,7 +202,7 @@ export function CrmSearchFilterBar({
                         tabIndex={row1TabIndex}
                         placeholder={searchPlaceholder}
                         className={cn(
-                            "w-full pl-8 pr-7 rounded-lg text-xs transition-all text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/20",
+                            "w-full pl-9 pr-8 rounded-lg text-[13px] transition-all text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/20",
                             controlHeight,
                             isCompact
                                 ? "bg-white/85 dark:bg-white/[0.06] border-slate-200/90 dark:border-white/10"
@@ -275,7 +275,7 @@ export function CrmSearchFilterBar({
                         {renderPrimaryFilterSelect()}
 
                         {/* Date Range */}
-                        <div className="flex items-center flex-wrap sm:flex-nowrap bg-white/80 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 rounded-lg min-h-8 px-1.5 gap-1 max-w-full">
+                        <div className="flex items-center flex-wrap sm:flex-nowrap bg-white/80 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 rounded-lg min-h-9 px-2 gap-1 max-w-full">
                             <GlassDatePicker
                                 value={filters.dateFrom}
                                 onChange={filters.setDateFrom}
@@ -286,8 +286,8 @@ export function CrmSearchFilterBar({
                                 tabIndex={tabIndex}
                                 aria-label="Filter from date"
                                 title="From date"
-                                iconClassName="h-3 w-3 text-primary opacity-100"
-                                className="h-6 px-1.5 rounded-md text-[11px] text-slate-900 dark:text-gray-200 hover:bg-slate-200/50 dark:hover:bg-white/10 w-[104px]"
+                                iconClassName="h-3.5 w-3.5 text-primary opacity-100"
+                                className="h-7 px-1.5 rounded-md text-xs text-slate-900 dark:text-gray-200 hover:bg-slate-200/50 dark:hover:bg-white/10 w-[108px]"
                             />
                             <StitchIcon
                                 name="arrow_forward"
@@ -305,12 +305,12 @@ export function CrmSearchFilterBar({
                                 aria-label="Filter to date"
                                 title="To date"
                                 showIcon={false}
-                                className="h-6 px-1.5 rounded-md text-[11px] text-slate-900 dark:text-gray-200 hover:bg-slate-200/50 dark:hover:bg-white/10 w-[86px]"
+                                className="h-7 px-1.5 rounded-md text-xs text-slate-900 dark:text-gray-200 hover:bg-slate-200/50 dark:hover:bg-white/10 w-[90px]"
                             />
                         </div>
 
                         {/* Budget Range */}
-                        <div className="flex items-center bg-white/80 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 rounded-lg h-8 px-2 gap-1">
+                        <div className="flex items-center bg-white/80 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 rounded-lg h-9 px-2.5 gap-1">
                             <StitchIcon
                                 name="payments"
                                 size={14}
@@ -324,9 +324,9 @@ export function CrmSearchFilterBar({
                                 title="Minimum budget"
                                 value={filters.budgetMin}
                                 onChange={(e) => filters.setBudgetMin(e.target.value)}
-                                className="w-[56px] h-full px-1 text-[11px] bg-transparent text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none text-right font-medium tabular-nums"
+                                className="w-[60px] h-full px-1 text-xs bg-transparent text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none text-right font-medium tabular-nums"
                             />
-                            <span className="text-slate-400 dark:text-zinc-500 text-[11px] mx-0.5 select-none">
+                            <span className="text-slate-400 dark:text-zinc-500 text-xs mx-0.5 select-none">
                                 –
                             </span>
                             <input
@@ -337,7 +337,7 @@ export function CrmSearchFilterBar({
                                 title="Maximum budget"
                                 value={filters.budgetMax}
                                 onChange={(e) => filters.setBudgetMax(e.target.value)}
-                                className="w-[56px] h-full px-1 text-[11px] bg-transparent text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none font-medium tabular-nums"
+                                className="w-[60px] h-full px-1 text-xs bg-transparent text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none font-medium tabular-nums"
                             />
                         </div>
 
@@ -352,7 +352,7 @@ export function CrmSearchFilterBar({
                                         tabIndex={tabIndex}
                                         aria-label="Saved Filter Presets"
                                         title="Saved Filter Presets"
-                                        className="relative h-8 w-8 p-0 rounded-lg bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-all"
+                                        className="relative h-9 w-9 p-0 rounded-lg bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-all"
                                     >
                                         <StitchIcon
                                             name="bookmarks"
@@ -399,7 +399,7 @@ export function CrmSearchFilterBar({
                                                             e.stopPropagation();
                                                             filters.deletePreset(idx);
                                                         }}
-                                                        className="opacity-0 group-hover:opacity-100 text-slate-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-500/10 transition-opacity p-1 rounded"
+                                                        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-slate-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-500/10 transition-opacity p-1 rounded"
                                                     >
                                                         <StitchIcon name="delete_outline" size={14} />
                                                     </button>
@@ -470,7 +470,7 @@ export function CrmSearchFilterBar({
                                     tabIndex={tabIndex}
                                     aria-label="Clear all filters"
                                     title="Clear all filters"
-                                    className="h-8 w-8 p-0 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded-lg transition-colors cursor-pointer"
+                                    className="h-9 w-9 p-0 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded-lg transition-colors cursor-pointer"
                                     onClick={filters.clearAllFilters}
                                 >
                                     <StitchIcon name="filter_alt_off" size={15} />

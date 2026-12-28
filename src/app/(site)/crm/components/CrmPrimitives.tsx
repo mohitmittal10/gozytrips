@@ -35,20 +35,20 @@ export function CrmKpiCard({
         <div
             className={cn(
                 CRM_UI.surfaceCard,
-                "metric-card p-3 sm:p-3.5 relative overflow-hidden group hover:border-primary/40 transition-all duration-200",
+                "metric-card p-3.5 sm:p-4 relative overflow-hidden group hover:border-primary/40 transition-all duration-200",
                 className
             )}
         >
-            <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-start justify-between gap-3 min-w-0">
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-1 min-w-0">
-                        <p className="metric-label text-[10px] text-slate-600 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
+                        <p className="metric-label text-[11px] text-slate-600 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
                             {title}
                         </p>
                         {badge && (
                             <Badge
                                 variant="outline"
-                                className="text-[9px] px-1.5 py-0 border-primary/30 text-primary h-4 shrink-0 font-bold bg-primary/10 leading-none"
+                                className="text-[10px] px-1.5 py-0 border-primary/30 text-primary h-4 shrink-0 font-bold bg-primary/10 leading-none"
                             >
                                 {badge}
                             </Badge>
@@ -56,18 +56,18 @@ export function CrmKpiCard({
                     </div>
                     <p
                         className={cn(
-                            "metric-value text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight truncate",
+                            "metric-value text-xl sm:text-[22px] font-black text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight truncate",
                             valueClassName
                         )}
                     >
                         {loading ? (
-                            <span className="inline-block w-14 h-5 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
+                            <span className="inline-block w-16 h-6 bg-slate-200 dark:bg-white/10 rounded animate-pulse" />
                         ) : (
                             value
                         )}
                     </p>
                     {subtext && (
-                        <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5 truncate font-medium leading-snug">
+                        <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1 truncate font-medium leading-snug">
                             {subtext}
                         </p>
                     )}
@@ -75,11 +75,11 @@ export function CrmKpiCard({
                 {Icon && (
                     <div
                         className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
                             iconBg
                         )}
                     >
-                        <Icon className={cn("w-3.5 h-3.5", iconColor)} />
+                        <Icon className={cn("w-4 h-4", iconColor)} />
                     </div>
                 )}
             </div>

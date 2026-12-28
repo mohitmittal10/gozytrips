@@ -94,7 +94,7 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
       });
 
       // Sync duration
-      let startDate = trip.start_date;
+      const startDate = trip.start_date;
       let endDate = trip.end_date;
       if (startDate && canonicalState.itinerary?.length > 0) {
           const dtStart = new Date(startDate);
@@ -169,8 +169,8 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
   return (
     <>
       {/* Sticky Header */}
-      <div className="sticky top-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/10 px-6 py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
+      <div className="sticky top-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 py-3 sm:py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0 w-full md:w-auto">
           <div className="flex items-center gap-2 group">
             {isEditingTitle ? (
               <Input
@@ -178,27 +178,27 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => setIsEditingTitle(false)}
                 onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
-                className="h-8 py-0 px-2 text-xl md:text-2xl font-bold bg-white/5 border-white/20 text-white w-auto min-w-[200px]"
+                className="h-8 py-0 px-2 text-lg sm:text-xl md:text-2xl font-bold bg-white/5 border-white/20 text-white w-full sm:w-auto sm:min-w-[200px]"
                 autoFocus
               />
             ) : (
-              <DialogTitle className="text-xl md:text-2xl text-white flex items-center gap-2">
-                {title}
+              <DialogTitle className="text-lg sm:text-xl md:text-2xl text-white flex items-center gap-2 min-w-0 flex-wrap">
+                <span className="truncate">{title}</span>
                 <button 
                   onClick={() => setIsEditingTitle(true)}
-                  className="opacity-0 group-hover:opacity-100 p-1 hover:bg-white/10 rounded transition-all"
+                  className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 hover:bg-white/10 rounded transition-all shrink-0"
                 >
                   <Edit className="w-4 h-4 text-slate-600 dark:text-gray-400" />
                 </button>
                 {isDirty && (
-                  <span className="ml-2 text-xs font-normal text-amber-400 align-middle">
+                  <span className="ml-1 text-xs font-normal text-amber-400 align-middle">
                     ● unsaved
                   </span>
                 )}
               </DialogTitle>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-1.5 text-sm text-slate-600 dark:text-gray-400">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-gray-400">
             <span className="flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5" /> {trip.starting_location}
             </span>
@@ -218,9 +218,9 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-[140px] h-9 glass-button border-white/20">
+            <SelectTrigger className="w-full min-[420px]:w-[140px] h-9 glass-button border-white/20">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent className="bg-[#1a1a2e] border-white/10 text-white">
@@ -264,7 +264,7 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
                   setSelectedTheme(value as PdfTheme);
                 }}
               >
-                <SelectTrigger className="w-[150px] h-9 glass-button border-white/20 hidden md:flex">
+                <SelectTrigger className="w-full min-[420px]:w-[150px] h-9 glass-button border-white/20 flex">
                   <SelectValue placeholder="PDF Format" />
                 </SelectTrigger>
                 <SelectContent>
@@ -296,25 +296,25 @@ function InnerEditor({ trip, clientName, onSave, onOpenChange }: InnerEditorProp
       </div>
 
       {/* Scrolling Workspace */}
-      <div className="flex-1 p-6 md:p-8 bg-gradient-to-b from-transparent to-black/40">
+      <div className="flex-1 p-4 sm:p-6 md:p-8 bg-gradient-to-b from-transparent to-black/40">
         <Tabs defaultValue="timeline" className="w-full">
-          <div className="flex justify-center mb-8">
-            <TabsList className="glass-main border-white/10 p-1">
+          <div className="flex justify-center mb-6 sm:mb-8">
+            <TabsList className="glass-main border-white/10 p-1 max-w-full overflow-x-auto no-scrollbar justify-start sm:justify-center">
               <TabsTrigger
                 value="timeline"
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex gap-2"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex gap-2 whitespace-nowrap shrink-0"
               >
                 <span className="w-4 h-4 flex items-center justify-center text-xs">●</span> Outline
               </TabsTrigger>
               <TabsTrigger
                 value="logistics"
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex gap-2"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex gap-2 whitespace-nowrap shrink-0"
               >
                 <Plane className="w-4 h-4" /> Flights &amp; Hotels
               </TabsTrigger>
               <TabsTrigger
                 value="pricing"
-                className="data-[state=active]:bg-emerald-600 dark:bg-emerald-500 data-[state=active]:text-white flex gap-2"
+                className="data-[state=active]:bg-emerald-600 dark:bg-emerald-500 data-[state=active]:text-white flex gap-2 whitespace-nowrap shrink-0"
               >
                 <DollarSign className="w-4 h-4" /> Costing &amp; Markup
               </TabsTrigger>

@@ -240,7 +240,7 @@ export default function Step1Animation() {
                         </div>
                     </div>
 
-                <div className="h-[340px] xs:h-[320px] sm:h-[310px] w-full">
+                <div className="h-[340px] min-[400px]:h-[320px] sm:h-[310px] w-full">
                     <AnimatePresence mode="wait">
                     {step === 0 && (
                         <motion.div

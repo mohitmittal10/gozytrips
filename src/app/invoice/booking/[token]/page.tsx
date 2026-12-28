@@ -115,14 +115,14 @@ export default async function BookingInvoicePage({ params }: { params: Promise<{
                 <div className="bg-white dark:bg-zinc-900 shadow-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
 
                     {/* Card Header */}
-                    <div className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-8 py-6">
-                        <div className="flex items-start justify-between">
-                            <div>
+                    <div className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-8 py-5 sm:py-6">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="min-w-0">
                                 <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-widest mb-1">Invoice</p>
-                                <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">{booking.title}</h2>
+                                <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 break-words">{booking.title}</h2>
                                 <p className="text-zinc-500 text-sm mt-1 capitalize inline-flex items-center gap-1.5">{getServiceIcon(booking.service_type)} <span>{booking.service_type} Booking</span></p>
                             </div>
-                            <div className="text-right">
+                            <div className="sm:text-right shrink-0">
                                 <p className="text-xs text-slate-600 dark:text-zinc-400">Reference</p>
                                 <p className="text-sm font-mono font-bold text-zinc-600 dark:text-zinc-400 uppercase">
                                     {booking.id.split("-")[0]}
@@ -144,7 +144,7 @@ export default async function BookingInvoicePage({ params }: { params: Promise<{
                         </div>
                     </div>
 
-                    <div className="px-8 py-6 space-y-8">
+                    <div className="px-4 sm:px-8 py-5 sm:py-6 space-y-6 sm:space-y-8">
 
                         {/* Client & Agent Details */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -198,17 +198,17 @@ export default async function BookingInvoicePage({ params }: { params: Promise<{
                         {/* Booking Details */}
                         <div>
                             <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-widest mb-3">Booking Details</p>
-                            <div className="bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 overflow-hidden">
+                            <div className="bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-zinc-100 dark:bg-zinc-800">
                                         <tr>
-                                            <th className="px-5 py-3 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">Description</th>
-                                            <th className="px-5 py-3 text-right text-xs font-semibold text-zinc-500 uppercase tracking-wider">Amount</th>
+                                            <th className="px-3.5 sm:px-5 py-3 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">Description</th>
+                                            <th className="px-3.5 sm:px-5 py-3 text-right text-xs font-semibold text-zinc-500 uppercase tracking-wider">Amount</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr className="border-t border-zinc-100 dark:border-zinc-800">
-                                            <td className="px-5 py-4">
+                                            <td className="px-3.5 sm:px-5 py-4">
                                                 <p className="font-medium text-zinc-900 dark:text-zinc-100">{booking.title}</p>
                                                 <p className="text-xs text-zinc-500 mt-0.5 capitalize">{booking.service_type} — {booking.booking_details?.provider || "N/A"}</p>
                                                 {booking.booking_details?.pnr_or_confirmation && (
@@ -218,7 +218,7 @@ export default async function BookingInvoicePage({ params }: { params: Promise<{
                                                     <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">{booking.booking_details.passengers} Passenger(s)</p>
                                                 )}
                                             </td>
-                                            <td className="px-5 py-4 text-right font-semibold text-zinc-900 dark:text-zinc-100">
+                                            <td className="px-3.5 sm:px-5 py-4 text-right font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                                                 {currencySymbol}{grossTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
                                         </tr>
@@ -227,36 +227,36 @@ export default async function BookingInvoicePage({ params }: { params: Promise<{
                                         {taxPercentage > 0 && (
                                             <>
                                                 <tr>
-                                                    <td className="px-5 py-2.5 text-right text-xs text-zinc-500 uppercase tracking-wider">Subtotal</td>
-                                                    <td className="px-5 py-2.5 text-right font-semibold text-zinc-900 dark:text-zinc-100">
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right text-xs text-zinc-500 uppercase tracking-wider">Subtotal</td>
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                                                         {currencySymbol}{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>
                                                 <tr>
-                                                    <td className="px-5 py-2.5 text-right text-xs text-zinc-500 uppercase tracking-wider">GST / Tax ({taxPercentage}%)</td>
-                                                    <td className="px-5 py-2.5 text-right font-semibold text-zinc-900 dark:text-zinc-100">
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right text-xs text-zinc-500 uppercase tracking-wider">GST / Tax ({taxPercentage}%)</td>
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                                                         {currencySymbol}{taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>
                                             </>
                                         )}
                                         <tr>
-                                            <td className="px-5 py-3 text-right text-sm font-semibold text-zinc-700 dark:text-zinc-300">Total</td>
-                                            <td className="px-5 py-3 text-right font-bold text-xl text-zinc-900 dark:text-zinc-100">
+                                            <td className="px-3.5 sm:px-5 py-3 text-right text-sm font-semibold text-zinc-700 dark:text-zinc-300">Total</td>
+                                            <td className="px-3.5 sm:px-5 py-3 text-right font-bold text-lg sm:text-xl text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                                                 {currencySymbol}{grossTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
                                         </tr>
                                         {paidAmount > 0 && (
                                             <>
                                                 <tr>
-                                                    <td className="px-5 py-2.5 text-right text-xs text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider">Amount Paid</td>
-                                                    <td className="px-5 py-2.5 text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right text-xs text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider">Amount Paid</td>
+                                                    <td className="px-3.5 sm:px-5 py-2.5 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                                                         -{currencySymbol}{paidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>
                                                 <tr className="bg-zinc-100/50 dark:bg-zinc-800/50 font-bold">
-                                                    <td className="px-5 py-3 text-right text-sm text-zinc-900 dark:text-zinc-100">Balance Due</td>
-                                                    <td className="px-5 py-3 text-right text-xl text-zinc-900 dark:text-zinc-100">
+                                                    <td className="px-3.5 sm:px-5 py-3 text-right text-sm text-zinc-900 dark:text-zinc-100">Balance Due</td>
+                                                    <td className="px-3.5 sm:px-5 py-3 text-right text-lg sm:text-xl text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                                                         {currencySymbol}{balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>

@@ -106,6 +106,75 @@ async function writeTokenLogs(records: TokenUsageRecord[]) {
   }
 }
 
+async function getSupabaseAdminSafe(): Promise<any | null> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return null;
+  }
+  try {
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    return createAdminClient() as any;
+  } catch {
+    return null;
+  }
+}
+
+async function insertDbTokenUsage(record: TokenUsageRecord): Promise<boolean> {
+  const admin = await getSupabaseAdminSafe();
+  if (!admin) return false;
+  try {
+    const { error } = await admin.from('token_usage_logs').insert({
+      id: record.id,
+      timestamp: record.timestamp,
+      flow_name: record.flowName,
+      model: record.model,
+      input_tokens: record.inputTokens,
+      output_tokens: record.outputTokens,
+      total_tokens: record.totalTokens,
+      cost: record.cost,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+async function readDbTokenUsage(
+  flowName?: string,
+  model?: string,
+  daysBack: number = 30
+): Promise<TokenUsageRecord[] | null> {
+  const admin = await getSupabaseAdminSafe();
+  if (!admin) return null;
+  try {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - Math.max(1, daysBack));
+    let query = admin
+      .from('token_usage_logs')
+      .select('id, timestamp, flow_name, model, input_tokens, output_tokens, total_tokens, cost')
+      .gte('timestamp', cutoff.toISOString())
+      .order('timestamp', { ascending: true })
+      .limit(5000);
+    if (flowName) query = query.eq('flow_name', flowName);
+    if (model) query = query.eq('model', model);
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) return null;
+
+    return data.map((row: any) => ({
+      id: String(row.id),
+      timestamp: String(row.timestamp),
+      flowName: String(row.flow_name),
+      model: String(row.model),
+      inputTokens: Number(row.input_tokens || 0),
+      outputTokens: Number(row.output_tokens || 0),
+      totalTokens: Number(row.total_tokens || 0),
+      cost: Number(row.cost || 0),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export async function logTokenUsage(
   flowName: string,
   model: string,
@@ -127,13 +196,19 @@ export async function logTokenUsage(
     cost,
   };
 
-  try {
-    const logs = await readTokenLogs();
-    logs.push(record);
-    await writeTokenLogs(logs);
-  } catch (error) {
-    // Gracefully handle read-only file systems (e.g., Vercel serverless)
-    console.warn('Token usage logging skipped (file system may be read-only):', error instanceof Error ? error.message : error);
+  // Prefer persistent DB telemetry for serverless compatibility; fall back to local JSON in dev
+  const persistedToDb = await insertDbTokenUsage(record);
+  if (!persistedToDb || process.env.NODE_ENV !== 'production') {
+    try {
+      const logs = await readTokenLogs();
+      logs.push(record);
+      if (logs.length > 5000) {
+        logs.splice(0, logs.length - 5000);
+      }
+      await writeTokenLogs(logs);
+    } catch (error) {
+      console.warn('Token usage logging skipped (file system may be read-only):', error instanceof Error ? error.message : error);
+    }
   }
 
   return record;
@@ -144,9 +219,10 @@ export async function getTokenStats(
   model?: string,
   daysBack: number = 30
 ): Promise<TokenStats> {
-  const logs = await readTokenLogs();
+  const dbLogs = await readDbTokenUsage(flowName, model, daysBack);
+  const logs = dbLogs ?? (await readTokenLogs());
   const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - daysBack);
+  cutoffDate.setDate(cutoffDate.getDate() - Math.max(1, daysBack));
 
   let filteredLogs = logs.filter(log => new Date(log.timestamp) >= cutoffDate);
 
@@ -212,6 +288,14 @@ export async function getTokenStats(
 }
 
 export async function clearTokenLogs() {
+  const admin = await getSupabaseAdminSafe();
+  if (admin) {
+    try {
+      await admin.from('token_usage_logs').delete().neq('id', '');
+    } catch {
+      // Ignore if table not created yet
+    }
+  }
   await writeTokenLogs([]);
 }
 

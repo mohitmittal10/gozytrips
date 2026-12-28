@@ -29,11 +29,14 @@ export function useItinerarySave({
   const { toast } = useToast();
   const supabase = createClient();
 
-  const _upsertItinerary = async (tripData: any, activeTripId: string | null) => {
+  const _upsertItinerary = async (tripData: any, activeTripId: string | null, ownerId: string) => {
     if (activeTripId) {
-      const { error } = await supabase.from("itineraries").update(tripData).eq("id", activeTripId);
+      const { error } = await supabase
+        .from("itineraries")
+        .update(tripData)
+        .eq("id", activeTripId)
+        .eq("user_id", ownerId);
       if (error) throw error;
-      await supabase.from("trip_line_items").delete().eq("itinerary_id", activeTripId);
       return activeTripId;
     } else {
       const { data, error } = await supabase.from("itineraries").insert([tripData]).select("id");
@@ -252,14 +255,14 @@ export function useItinerarySave({
       };
 
       // ── Step 6: Upsert ──────────────────────────────────────────────────────
-      const resolvedActiveTripId = await _upsertItinerary(tripData, currentTripId);
+      const resolvedActiveTripId = await _upsertItinerary(tripData, currentTripId, user.id);
       if (resolvedActiveTripId) {
         setCurrentTripId(resolvedActiveTripId);
         await syncLeadWorkflowStatusFromItinerary(resolvedActiveTripId, tripData.status, supabase);
       }
       newlyCreatedTripId = resolvedActiveTripId;
 
-      // ── Step 7: Line items ───────────────────────────────────────────────────
+      // ── Step 7: Line items (atomic RPC with pre-migration fallback) ─────────
       if (resolvedActiveTripId) {
         const lineItems = buildLineItems({
           activeTripId: resolvedActiveTripId,
@@ -272,9 +275,25 @@ export function useItinerarySave({
           pricingCfg,
         });
 
-        if (lineItems.length > 0) {
-          const { error: liError } = await supabase.from("trip_line_items").insert(lineItems);
-          if (liError) console.warn("Failed to seed trip_line_items:", liError.message);
+        const { error: rpcError } = await supabase.rpc("replace_trip_line_items", {
+          target_itinerary_id: resolvedActiveTripId,
+          items: lineItems as any,
+        });
+
+        if (rpcError) {
+          const isMissingRpc =
+            rpcError.code === "PGRST202" ||
+            rpcError.code === "42883" ||
+            (typeof rpcError.message === "string" && rpcError.message.includes("replace_trip_line_items"));
+          if (isMissingRpc) {
+            await supabase.from("trip_line_items").delete().eq("itinerary_id", resolvedActiveTripId);
+            if (lineItems.length > 0) {
+              const { error: liError } = await supabase.from("trip_line_items").insert(lineItems);
+              if (liError) console.warn("Failed to seed trip_line_items:", liError.message);
+            }
+          } else {
+            console.warn("Failed to atomically replace trip_line_items:", rpcError.message);
+          }
         }
       }
 

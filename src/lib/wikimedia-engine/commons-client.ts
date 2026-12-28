@@ -425,7 +425,21 @@ export class WikimediaCommonsClient {
     opts: { maxBytes?: number } = {}
   ): Promise<{ ok: boolean; buffer: Buffer | null; contentType: string | null; status: number }> {
     const maxBytes = opts.maxBytes ?? 5 * 1024 * 1024;
-    if (!url || !/^https?:\/\//i.test(url)) {
+    if (!url) {
+      return { ok: false, buffer: null, contentType: null, status: 0 };
+    }
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.toLowerCase();
+      const allowedHost =
+        host === 'upload.wikimedia.org' ||
+        host === 'commons.wikimedia.org' ||
+        host.endsWith('.wikimedia.org') ||
+        host.endsWith('.wikipedia.org');
+      if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !allowedHost) {
+        return { ok: false, buffer: null, contentType: null, status: 0 };
+      }
+    } catch {
       return { ok: false, buffer: null, contentType: null, status: 0 };
     }
 
@@ -435,6 +449,7 @@ export class WikimediaCommonsClient {
         try {
           const res = await this.fetchImpl(url, {
             method: 'GET',
+            redirect: 'error',
             headers: {
               'User-Agent': this.config.userAgent,
             },

@@ -2,7 +2,11 @@
 import React from 'react';
 import { UseFormReturn, useFieldArray } from "react-hook-form";
 import { format, addDays } from "date-fns";
-import { Calendar as CalendarIcon, Check, ArrowRight, Star, Eye, ChevronDown } from "@/components/icons";
+import {
+  Calendar as CalendarIcon, Check, ArrowRight, ArrowLeft, Star, Eye, ChevronDown,
+  MapPin, ClipboardList, Sliders, Hotel, CheckCircle2, AlertCircle, Edit3,
+  Sparkles, Users, DollarSign, MessageSquare, Zap
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -19,11 +23,14 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { theLabSteps } from "@/constants/the-lab";
+import { theLabSteps, REVIEW_STEP_INDEX } from "@/constants/the-lab";
 import type { TheLabFormValues } from "@/types/the-lab";
-import { useAuth } from "@/contexts/auth-context";
+import {
+  getLabStepStatuses,
+  parseEnquiryDate,
+  type EnquiryPrefillContext,
+} from "@/lib/the-lab/enquiry-prefill";
 import { getCurrencySymbol } from "@/lib/utils/currency";
-import { DEFAULT_CURRENCY } from "@/types/pricing";
 
 const LabelClass = "text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-1.5 block";
 
@@ -59,15 +66,16 @@ interface TheLabFormProps {
   isGenerating: boolean;
   sidebarMode?: boolean;
   isActive?: boolean;
+  enquiryContext?: EnquiryPrefillContext | null;
 }
 
-const StepDestinations = React.memo(({ form }: { form: UseFormReturn<TheLabFormValues> }) => (
+const StepDestinations = React.memo(({ form, autoFocusOrigin = true }: { form: UseFormReturn<TheLabFormValues>; autoFocusOrigin?: boolean }) => (
   <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-700">
     <FormField control={form.control} name="startingLocation" render={({ field }) => (
       <FormItem className="space-y-1">
         <FormLabel className={LabelClass}>Starting Location</FormLabel>
         <FormControl>
-          <Input placeholder="e.g., New Delhi, India" autoFocus {...field} value={field.value || ''} className="h-10 sm:h-11 text-sm border-white/10 focus:border-primary/50 bg-white/5 backdrop-blur rounded-xl" />
+          <Input placeholder="e.g., New Delhi, India" autoFocus={autoFocusOrigin} {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
         <FormMessage className="text-[10px]" />
       </FormItem>
@@ -76,7 +84,7 @@ const StepDestinations = React.memo(({ form }: { form: UseFormReturn<TheLabFormV
       <FormItem className="space-y-1">
         <FormLabel className={LabelClass}>Destinations to Visit</FormLabel>
         <FormControl>
-          <Input placeholder="e.g., Paris, Rome, Florence" {...field} value={field.value || ''} className="h-10 sm:h-11 text-sm border-white/10 focus:border-primary/50 bg-white/5 backdrop-blur rounded-xl" />
+          <Input placeholder="e.g., Paris, Rome, Florence" {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
         <FormMessage className="text-[10px]" />
       </FormItem>
@@ -85,7 +93,7 @@ const StepDestinations = React.memo(({ form }: { form: UseFormReturn<TheLabFormV
       <FormItem className="space-y-1">
         <FormLabel className={LabelClass}>Ending Location (Optional)</FormLabel>
         <FormControl>
-          <Input placeholder="Return location" {...field} value={field.value || ''} className="h-10 sm:h-11 text-sm border-white/10 focus:border-primary/50 bg-white/5 backdrop-blur rounded-xl" />
+          <Input placeholder="Return location" {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
         <FormMessage className="text-[10px]" />
       </FormItem>
@@ -155,7 +163,7 @@ const StepDaywisePlan = React.memo(({ form }: { form: UseFormReturn<TheLabFormVa
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
-      <div className="flex items-center justify-between pb-2 border-b border-white/5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-white/5">
         <div>
           <span className={LabelClass}>Day-by-Day Focus</span>
           <p className="text-[10px] text-zinc-500 mt-0.5">Specify focus or activities (up to 300 characters per day). AI will construct detailed schedules around these.</p>
@@ -170,7 +178,7 @@ const StepDaywisePlan = React.memo(({ form }: { form: UseFormReturn<TheLabFormVa
           const currentLength = (localDays[index] || "").length;
 
           return (
-            <div key={index} className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4 p-2.5 bg-white/5 border border-white/10 rounded-xl hover:border-primary/30 transition-all duration-200">
+            <div key={index} className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4 p-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl hover:border-primary/30 transition-all duration-200">
               <div className="min-w-[80px] shrink-0 sm:pt-1">
                 <span className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 block">DAY {index + 1}</span>
                 <span className="text-[9px] text-zinc-500 font-medium block mt-0.5">{formattedDate}</span>
@@ -182,7 +190,7 @@ const StepDaywisePlan = React.memo(({ form }: { form: UseFormReturn<TheLabFormVa
                   maxLength={300}
                   rows={2}
                   onChange={(e) => handleDayChange(index, e.target.value)}
-                  className="min-h-[64px] text-xs border-white/5 focus:border-primary/50 bg-white/5 backdrop-blur rounded-lg w-full resize-none pb-5 text-slate-900 dark:text-zinc-100 placeholder:text-zinc-500"
+                  className="min-h-[64px] text-xs border-slate-300 dark:border-white/5 focus:border-primary/50 bg-white dark:bg-white/5 backdrop-blur rounded-lg w-full resize-none pb-5 text-slate-900 dark:text-zinc-100 placeholder:text-zinc-500"
                 />
                 <div className="absolute bottom-1.5 right-2 flex items-center pointer-events-none select-none">
                   <span className={cn(
@@ -311,7 +319,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
-      <div className="flex items-center justify-between pb-2 border-b border-white/5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5">
         <div>
           <span className={LabelClass}>Stay & Accommodation Options</span>
           <p className="text-[10px] text-zinc-500 mt-0.5">Specify stay options for each night. These sync with the Logistics tab.</p>
@@ -326,7 +334,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
           const hotelRating = form.watch(`hotels.${index}.starRating`) || 3;
 
           return (
-            <div key={field.id} className="p-3 bg-white/5 border border-white/10 rounded-xl hover:border-primary/30 transition-all duration-200 space-y-2">
+            <div key={field.id} className="p-3 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl hover:border-primary/30 transition-all duration-200 space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-0">
                 <span className="text-[10px] font-bold text-slate-600 dark:text-zinc-400">NIGHT {index + 1} ({formattedDate})</span>
                 <div className="flex items-center gap-1">
@@ -343,7 +351,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
                   <Input
                     placeholder="e.g., Marriott, Cozy Homestay"
                     {...form.register(`hotels.${index}.name` as const)}
-                    className="h-8.5 text-xs border-white/5 bg-white/5 backdrop-blur rounded-lg"
+                    className="h-8.5 text-xs border-slate-300 dark:border-white/5 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg"
                   />
                 </div>
                 <div className="space-y-1">
@@ -351,7 +359,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
                   <Input
                     placeholder="e.g., Delhi, Paris"
                     {...form.register(`hotels.${index}.address` as const)}
-                    className="h-8.5 text-xs border-white/5 bg-white/5 backdrop-blur rounded-lg"
+                    className="h-8.5 text-xs border-slate-300 dark:border-white/5 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg"
                   />
                 </div>
               </div>
@@ -390,29 +398,32 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
   };
 
   const effectiveMinEndDate = React.useMemo(() => {
-    if (startDate) {
-      return addDays(new Date(startDate), 1);
+    const parsed = parseCalendarDate(startDate);
+    if (parsed) {
+      return addDays(parsed, 1);
     }
     return addDays(new Date(), 1);
   }, [startDate]);
 
   return (
     <div className={cn("grid gap-4 animate-in fade-in slide-in-from-bottom-2 duration-700", sidebarMode ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
-      <FormField control={form.control} name="startDate" render={({ field }) => (
+      <FormField control={form.control} name="startDate" render={({ field }) => {
+        const parsedVal = parseCalendarDate(field.value);
+        return (
         <FormItem className="space-y-1">
           <FormLabel className={LabelClass}>Start Date</FormLabel>
           <Popover open={startOpen} onOpenChange={setStartOpen}>
             <PopoverTrigger asChild>
               <FormControl>
-                <Button type="button" variant="outline" className={cn("w-full justify-start text-left font-normal px-3 py-2 h-10 sm:h-11 text-sm border-white/10 bg-white/5 backdrop-blur rounded-xl", !field.value && "text-muted-foreground/50")}>
+                <Button type="button" variant="outline" className={cn("w-full justify-start text-left font-normal px-3 py-2 h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg", !parsedVal && "text-muted-foreground/50")}>
                   <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0 text-foreground/40" />
-                  {field.value ? <span className="font-medium">{format(new Date(field.value), "MMM dd, yyyy")}</span> : <span>Select date</span>}
+                  {parsedVal ? <span className="font-medium">{format(parsedVal, "MMM dd, yyyy")}</span> : <span>Select date</span>}
                 </Button>
               </FormControl>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 border-none bg-transparent shadow-2xl rounded-3xl" align="start">
               <GlassCalendar
-                selectedDate={field.value ? new Date(field.value) : undefined}
+                selectedDate={parsedVal || undefined}
                 onDateSelect={handleStartDateSelect}
                 minDate={new Date()}
               />
@@ -420,22 +431,25 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
           </Popover>
           <FormMessage className="text-[10px]" />
         </FormItem>
-      )} />
-      <FormField control={form.control} name="endDate" render={({ field }) => (
+        );
+      }} />
+      <FormField control={form.control} name="endDate" render={({ field }) => {
+        const parsedVal = parseCalendarDate(field.value);
+        return (
         <FormItem className="space-y-1">
           <FormLabel className={LabelClass}>End Date</FormLabel>
           <Popover open={endOpen} onOpenChange={setEndOpen}>
             <PopoverTrigger asChild>
               <FormControl>
-                <Button type="button" variant="outline" className={cn("w-full justify-start text-left font-normal px-3 py-2 h-10 sm:h-11 text-sm border-white/10 bg-white/5 backdrop-blur rounded-xl", !field.value && "text-muted-foreground/50")}>
+                <Button type="button" variant="outline" className={cn("w-full justify-start text-left font-normal px-3 py-2 h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg", !parsedVal && "text-muted-foreground/50")}>
                   <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0 text-foreground/40" />
-                  {field.value ? <span className="font-medium">{format(new Date(field.value), "MMM dd, yyyy")}</span> : <span>Select date</span>}
+                  {parsedVal ? <span className="font-medium">{format(parsedVal, "MMM dd, yyyy")}</span> : <span>Select date</span>}
                 </Button>
               </FormControl>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 border-none bg-transparent shadow-2xl rounded-3xl" align="start">
               <GlassCalendar
-                selectedDate={field.value ? new Date(field.value) : undefined}
+                selectedDate={parsedVal || undefined}
                 onDateSelect={handleEndDateSelect}
                 minDate={effectiveMinEndDate}
               />
@@ -443,16 +457,14 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
           </Popover>
           <FormMessage className="text-[10px]" />
         </FormItem>
-      )} />
+        );
+      }} />
     </div>
   );
 });
 StepDates.displayName = 'StepDates';
 
 const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLabFormValues>, sidebarMode?: boolean }) => {
-  const { agencySettings } = useAuth();
-  const currencySymbol = getCurrencySymbol((agencySettings as any)?.default_currency || DEFAULT_CURRENCY);
-
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
@@ -461,7 +473,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
             <FormLabel className={LabelClass}>Trip Type</FormLabel>
             <Select onValueChange={field.onChange} value={field.value || "relaxed"} defaultValue={field.value || "relaxed"}>
               <FormControl>
-                <SelectTrigger className="h-10 sm:h-11 text-sm border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-xl text-slate-900 dark:text-white">
+                <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
               </FormControl>
@@ -483,7 +495,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
             <FormLabel className={LabelClass}>Meal Plan</FormLabel>
             <Select onValueChange={field.onChange} value={field.value || "CP"} defaultValue={field.value || "CP"}>
               <FormControl>
-                <SelectTrigger className="h-10 sm:h-11 text-sm border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-xl text-slate-900 dark:text-white">
+                <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
                   <SelectValue placeholder="Select Meal Plan" />
                 </SelectTrigger>
               </FormControl>
@@ -502,7 +514,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
             <FormLabel className={LabelClass}>Timing Preference</FormLabel>
             <Select onValueChange={field.onChange} value={field.value || "no_preference"} defaultValue={field.value || "no_preference"}>
               <FormControl>
-                <SelectTrigger className="h-10 sm:h-11 text-sm border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-xl text-slate-900 dark:text-white">
+                <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
                   <SelectValue placeholder="Preference" />
                 </SelectTrigger>
               </FormControl>
@@ -539,10 +551,10 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
                       field.onChange(next);
                     }}
                     className={cn(
-                      "px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-all duration-200",
+                      "px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-all duration-200 cursor-pointer",
                       isSelected 
                         ? "bg-primary/20 border-primary/50 text-primary" 
-                        : "bg-white/5 border-white/10 text-slate-600 dark:text-zinc-400 hover:bg-white/10"
+                        : "bg-slate-100/80 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-700 dark:text-zinc-400 hover:bg-slate-200/80 dark:hover:bg-white/10"
                     )}
                   >
                     {method}
@@ -559,7 +571,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
           <FormItem className="space-y-1">
             <FormLabel className={LabelClass}>Must-Include</FormLabel>
             <FormControl>
-              <Textarea placeholder="e.g., Eiffel Tower" {...field} value={field.value || ''} className="min-h-[80px] border-white/10 bg-white/5 backdrop-blur rounded-xl p-3 resize-none text-xs" />
+              <Textarea placeholder="e.g., Eiffel Tower" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs" />
             </FormControl>
             <FormMessage className="text-[10px]" />
           </FormItem>
@@ -568,7 +580,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
           <FormItem className="space-y-1">
             <FormLabel className={LabelClass}>Things to Avoid</FormLabel>
             <FormControl>
-              <Textarea placeholder="e.g., Long queues" {...field} value={field.value || ''} className="min-h-[80px] border-white/10 bg-white/5 backdrop-blur rounded-xl p-3 resize-none text-xs" />
+              <Textarea placeholder="e.g., Long queues" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs" />
             </FormControl>
             <FormMessage className="text-[10px]" />
           </FormItem>
@@ -577,7 +589,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <FormField control={form.control} name="leisureTime" render={({ field }) => (
-          <FormItem className="flex flex-row items-center justify-between rounded-xl border border-white/10 bg-white/5 backdrop-blur px-3 py-2">
+          <FormItem className="flex flex-row items-center justify-between rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur px-3 py-2">
             <FormLabel className="text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-500 m-0">Leisure Time</FormLabel>
             <FormControl><Switch className="scale-75 origin-right" checked={!!field.value} onCheckedChange={field.onChange} /></FormControl>
           </FormItem>
@@ -585,7 +597,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
         <FormField control={form.control} name="leisureDay" render={({ field }) => (
           <FormItem className={cn("space-y-1 transition-opacity duration-300", !form.watch("leisureTime") && "opacity-30 pointer-events-none")}>
             <FormControl>
-              <Input type="number" placeholder="Day Preference" {...field} value={field.value || ''} className="h-9 text-[11px] border-white/10 bg-white/5 backdrop-blur rounded-xl" />
+              <Input type="number" placeholder="Day Preference" {...field} value={field.value || ''} className="h-9 text-[11px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl" />
             </FormControl>
           </FormItem>
         )} />
@@ -594,12 +606,420 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
   );
 });
 StepPreferences.displayName = 'StepPreferences';
+const MEAL_PLAN_LABELS: Record<string, string> = {
+  CP: "Breakfast Included (CP)",
+  MAP: "Breakfast & Dinner (MAP)",
+  AP: "All Meals Included (AP)",
+  EP: "Room Only / No Meals (EP)",
+};
+
+const STEP_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  destinations: MapPin,
+  dates: CalendarIcon,
+  daywise: ClipboardList,
+  preferences: Sliders,
+  stays: Hotel,
+  review: CheckCircle2,
+};
+
+const TopSectionNavigation = ({
+  currentStep,
+  setCurrentStep,
+  values,
+  allowAllSteps,
+}: {
+  currentStep: number;
+  setCurrentStep: (step: number) => void;
+  values: Partial<TheLabFormValues>;
+  allowAllSteps: boolean;
+}) => {
+  const statuses = React.useMemo(() => getLabStepStatuses(values), [values]);
+  const hasDestinations = Boolean(values.destinations && values.destinations.trim().length > 0);
+
+  return (
+    <div className="space-y-3">
+      <nav
+        aria-label="Itinerary form sections"
+        className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]"
+      >
+        {theLabSteps.map((step, index) => {
+          const Icon = STEP_ICONS[step.key] || CheckCircle2;
+          const isActive = index === currentStep;
+          const stepStatus = statuses[step.key] || "optional";
+          const isEnabled = allowAllSteps || index <= currentStep || hasDestinations;
+
+          return (
+            <button
+              key={step.id}
+              type="button"
+              aria-current={isActive ? "step" : undefined}
+              data-step-key={step.key}
+              disabled={!isEnabled}
+              onClick={() => {
+                if (isEnabled) setCurrentStep(index);
+              }}
+              className={cn(
+                "group relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
+                isActive
+                  ? "bg-primary text-white shadow-md shadow-primary/25"
+                  : "bg-white/80 dark:bg-white/[0.03] text-slate-700 dark:text-zinc-300 border border-slate-200/80 dark:border-white/[0.06] hover:border-primary/40 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : stepStatus === "complete"
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : stepStatus === "incomplete"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        : "bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-zinc-400"
+                )}
+              >
+                {!isActive && stepStatus === "complete" ? (
+                  <Check className="h-3 w-3" strokeWidth={2.5} />
+                ) : (
+                  <Icon className="h-3 w-3" />
+                )}
+              </span>
+              <span className="whitespace-nowrap">{step.label}</span>
+              {!isActive && stepStatus === "incomplete" && allowAllSteps && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+                  title="Required fields incomplete"
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="overflow-hidden rounded-full bg-slate-200 dark:bg-white/5 h-[2px]">
+        <div
+          className="h-full bg-primary/70 transition-all duration-500 ease-out"
+          style={{ width: `${((currentStep + 1) / theLabSteps.length) * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const StepReviewConfirm = ({
+  values,
+  enquiryContext,
+  onJumpToStep,
+}: {
+  values: Partial<TheLabFormValues>;
+  enquiryContext?: EnquiryPrefillContext | null;
+  onJumpToStep: (step: number) => void;
+}) => {
+  const statuses = React.useMemo(() => getLabStepStatuses(values), [values]);
+  const startDate = parseEnquiryDate(values.startDate as any);
+  const endDate = parseEnquiryDate(values.endDate as any);
+  const dayCount = calculateCalendarDays(startDate, endDate);
+  const nightsCount = Math.max(0, dayCount - 1);
+  const configuredHotels = (values.hotels || []).filter(
+    (h: any) => h && typeof h.name === "string" && h.name.trim().length > 0
+  );
+  const daywiseLines = (values.daywiseDestinations || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const missingSections: Array<{ label: string; stepIndex: number }> = [];
+  if (statuses.destinations === "incomplete") {
+    missingSections.push({ label: "Destinations", stepIndex: 0 });
+  }
+  if (statuses.dates === "incomplete") {
+    missingSections.push({ label: "Dates", stepIndex: 1 });
+  }
+
+  const totalPax = enquiryContext
+    ? enquiryContext.adultPax + enquiryContext.childPax + enquiryContext.infantPax
+    : 0;
+  const formattedBudget =
+    enquiryContext?.budget && Number(enquiryContext.budget) > 0
+      ? `${getCurrencySymbol(enquiryContext.currency as any)}${Number(enquiryContext.budget).toLocaleString("en-IN")}`
+      : null;
+
+  return (
+    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-white/10">
+        <div>
+          <span className={LabelClass}>Final Review</span>
+          <p className="text-xs text-slate-600 dark:text-zinc-400">
+            Verify each section below or jump back to any tab before confirming generation.
+          </p>
+        </div>
+        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">
+          {missingSections.length === 0 ? "Ready to Generate" : `${missingSections.length} Section Needs Input`}
+        </span>
+      </div>
+
+      {missingSections.length > 0 && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-500" />
+            <span>
+              Complete required details in{" "}
+              <strong>{missingSections.map((s) => s.label).join(" & ")}</strong> before confirming.
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {missingSections.map((sec) => (
+              <button
+                key={sec.stepIndex}
+                type="button"
+                onClick={() => onJumpToStep(sec.stepIndex)}
+                className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold hover:bg-amber-600 transition-colors cursor-pointer"
+              >
+                Fix {sec.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {enquiryContext && (
+        <div className="p-4 rounded-2xl bg-purple-500/5 dark:bg-purple-500/10 border border-purple-500/20 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" /> Lead Enquiry Context
+            </span>
+            <span className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
+              {enquiryContext.clientName}
+              {enquiryContext.clientEmail ? ` · ${enquiryContext.clientEmail}` : ""}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-zinc-300">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Users className="w-3.5 h-3.5 text-purple-500" />
+              {totalPax} Pax ({enquiryContext.adultPax}A
+              {enquiryContext.childPax > 0 ? ` · ${enquiryContext.childPax}C` : ""}
+              {enquiryContext.infantPax > 0 ? ` · ${enquiryContext.infantPax}I` : ""})
+            </span>
+            {formattedBudget && (
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                <DollarSign className="w-3.5 h-3.5" />
+                Budget: {formattedBudget}
+              </span>
+            )}
+          </div>
+          {enquiryContext.specialRequests && (
+            <div className="pt-1.5 border-t border-purple-500/15 text-xs text-slate-700 dark:text-zinc-300 flex items-start gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5 text-purple-500 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-slate-900 dark:text-white">Client Note:</strong>{" "}
+                {enquiryContext.specialRequests}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Section 1: Destinations */}
+        <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-primary" /> 1. Destinations
+            </span>
+            <button
+              type="button"
+              onClick={() => onJumpToStep(0)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" /> Edit
+            </button>
+          </div>
+          <div className="space-y-1 text-xs">
+            <p className="text-slate-600 dark:text-zinc-400">
+              From:{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {values.startingLocation?.trim() || "Missing"}
+              </strong>
+            </p>
+            <p className="text-slate-600 dark:text-zinc-400">
+              Visiting:{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {values.destinations?.trim() || "Missing"}
+              </strong>
+            </p>
+            <p className="text-slate-600 dark:text-zinc-400">
+              Return:{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {values.endingLocation?.trim() || values.startingLocation?.trim() || "Same as origin"}
+              </strong>
+            </p>
+          </div>
+        </div>
+
+        {/* Section 2: Dates */}
+        <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+              <CalendarIcon className="w-3.5 h-3.5 text-primary" /> 2. Dates
+            </span>
+            <button
+              type="button"
+              onClick={() => onJumpToStep(1)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" /> Edit
+            </button>
+          </div>
+          <div className="space-y-1 text-xs">
+            {startDate && endDate && endDate > startDate ? (
+              <>
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  {format(startDate, "MMM dd, yyyy")} → {format(endDate, "MMM dd, yyyy")}
+                </p>
+                <p className="text-slate-600 dark:text-zinc-400">
+                  Duration: <strong>{dayCount} Days / {nightsCount} Nights</strong>
+                </p>
+              </>
+            ) : (
+              <p className="text-amber-600 dark:text-amber-400 font-medium">
+                Valid start and end dates required
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Section 3: Day-wise Plan */}
+        <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+              <ClipboardList className="w-3.5 h-3.5 text-primary" /> 3. Day-wise Plan
+            </span>
+            <button
+              type="button"
+              onClick={() => onJumpToStep(2)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" /> Edit
+            </button>
+          </div>
+          {daywiseLines.length > 0 ? (
+            <ul className="space-y-1 text-xs text-slate-700 dark:text-zinc-300 max-h-24 overflow-y-auto pr-1">
+              {daywiseLines.map((line, i) => (
+                <li key={i} className="truncate" title={line}>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              No manual day overrides — AI will structure each day automatically.
+            </p>
+          )}
+        </div>
+
+        {/* Section 5: Stay Options */}
+        <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+              <Hotel className="w-3.5 h-3.5 text-primary" /> 5. Stay Options
+            </span>
+            <button
+              type="button"
+              onClick={() => onJumpToStep(4)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" /> Edit
+            </button>
+          </div>
+          {configuredHotels.length > 0 ? (
+            <ul className="space-y-1 text-xs text-slate-700 dark:text-zinc-300 max-h-24 overflow-y-auto pr-1">
+              {configuredHotels.map((h: any, idx: number) => (
+                <li key={h.id || idx} className="truncate">
+                  Night {(h.dayIndex ?? idx) + 1}: <strong>{h.name}</strong>
+                  {h.address ? ` (${h.address})` : ""}
+                  {h.starRating ? ` · ${h.starRating}★` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              No hotels pinned — AI will recommend stays for each night.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Section 4: Preferences (full width) */}
+      <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+            <Sliders className="w-3.5 h-3.5 text-primary" /> 4. Preferences &amp; Guardrails
+          </span>
+          <button
+            type="button"
+            onClick={() => onJumpToStep(3)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+          >
+            <Edit3 className="w-3 h-3" /> Edit
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 capitalize">
+            Style: <strong>{values.tripType || "relaxed"}</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200">
+            Meals: <strong>{MEAL_PLAN_LABELS[values.mealPlan || "CP"] || values.mealPlan || "CP"}</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 capitalize">
+            Timing: <strong>{(values.travelTimePreference || "no_preference").replace(/_/g, " ")}</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200">
+            Leisure:{" "}
+            <strong>
+              {values.leisureTime
+                ? values.leisureDay
+                  ? `Day ${values.leisureDay}`
+                  : "Yes"
+                : "No"}
+            </strong>
+          </span>
+          {values.travelMethods && values.travelMethods.length > 0 && (
+            <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200">
+              Transport: <strong>{values.travelMethods.join(", ")}</strong>
+            </span>
+          )}
+        </div>
+
+        {(values.mustInclude || values.avoid) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+            {values.mustInclude && (
+              <div className="p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-slate-700 dark:text-zinc-300">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block mb-0.5">
+                  Must Include
+                </span>
+                <p className="whitespace-pre-wrap break-words">{values.mustInclude}</p>
+              </div>
+            )}
+            {values.avoid && (
+              <div className="p-2.5 rounded-xl bg-rose-500/5 border border-rose-500/20 text-slate-700 dark:text-zinc-300">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block mb-0.5">
+                  Things to Avoid
+                </span>
+                <p className="whitespace-pre-wrap break-words">{values.avoid}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const WizardInputSummary = ({ form, currentStep }: { form: UseFormReturn<TheLabFormValues>; currentStep: number }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const values = form.getValues();
 
-  // If we are on the first step, nothing to review yet.
-  if (currentStep === 0) return null;
+  // Hidden on step 0 and on the dedicated Review & Confirm step
+  if (currentStep === 0 || currentStep === REVIEW_STEP_INDEX) return null;
 
   const summaryItems = [];
 
@@ -651,11 +1071,11 @@ const WizardInputSummary = ({ form, currentStep }: { form: UseFormReturn<TheLabF
   if (summaryItems.length === 0) return null;
 
   return (
-    <div className="border border-white/5 bg-white/[0.02] backdrop-blur-md rounded-xl overflow-hidden transition-all duration-300">
+    <div className="border border-slate-200 dark:border-white/5 bg-slate-50/80 dark:bg-white/[0.02] backdrop-blur-md rounded-xl overflow-hidden transition-all duration-300">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 hover:text-zinc-200 transition-colors"
+        className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors cursor-pointer"
       >
         <span className="flex items-center gap-1.5">
           <Eye className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -668,11 +1088,11 @@ const WizardInputSummary = ({ form, currentStep }: { form: UseFormReturn<TheLabF
       </button>
       
       {isOpen && (
-        <div className="px-4 pb-3 pt-1 border-t border-white/5 space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
+        <div className="px-4 pb-3 pt-1 border-t border-slate-200 dark:border-white/5 space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
           {summaryItems.map((item, idx) => (
-            <div key={idx} className="flex flex-col sm:flex-row sm:items-start text-[11px] gap-1 sm:gap-4 py-1 border-b border-white/[0.02] last:border-0">
-              <span className="font-bold text-zinc-500 uppercase tracking-widest sm:w-24 shrink-0">{item.label}</span>
-              <span className="text-zinc-300 break-words line-clamp-2" title={item.value}>{item.value}</span>
+            <div key={idx} className="flex flex-col sm:flex-row sm:items-start text-[11px] gap-1 sm:gap-4 py-1 border-b border-slate-100 dark:border-white/[0.02] last:border-0">
+              <span className="font-bold text-slate-500 dark:text-zinc-500 uppercase tracking-widest sm:w-24 shrink-0">{item.label}</span>
+              <span className="text-slate-800 dark:text-zinc-300 break-words line-clamp-2" title={item.value}>{item.value}</span>
             </div>
           ))}
         </div>
@@ -683,24 +1103,90 @@ const WizardInputSummary = ({ form, currentStep }: { form: UseFormReturn<TheLabF
 
 
 const TheLabForm = React.memo(function TheLabForm({
-  form, currentStep, setCurrentStep, onNext, onSubmit, isGenerating, sidebarMode, isActive = true
+  form, currentStep, setCurrentStep, onNext, onSubmit, isGenerating, sidebarMode, isActive = true, enquiryContext
 }: TheLabFormProps) {
   const { toast } = useToast();
+  const watchedValues = form.watch();
+  const allowAllSteps = Boolean(enquiryContext) || Boolean(watchedValues?.destinations?.trim());
+  const isReviewStep = currentStep === REVIEW_STEP_INDEX;
+
+  const handleConfirmAndGenerate = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    // Clean stale hotel entries from RHF's internal registry.
+    // RHF's shouldUnregister:false default keeps registrations from
+    // previously-rendered hotel inputs alive, causing getValues() to
+    // reconstruct partial objects (with only name/address) at old indices.
+    // Filter to only keep entries that have both id and dayIndex, capped at staySlotsCount.
+    const rawHotels = form.getValues("hotels") || [];
+    const cleanHotels = rawHotels.filter(
+      (h: any) => h && typeof h.id === 'string' && h.id.length > 0 && typeof h.dayIndex === 'number'
+    );
+    const dayCount = calculateCalendarDays(form.getValues("startDate"), form.getValues("endDate"));
+    const maxStaySlots = Math.max(0, dayCount - 1);
+    const finalHotels = dayCount > 0 ? cleanHotels.slice(0, maxStaySlots) : cleanHotels;
+    if (finalHotels.length !== rawHotels.length) {
+      form.setValue("hotels", finalHotels, { shouldValidate: false });
+    }
+    // Validate ALL fields explicitly before submitting
+    const isValid = await form.trigger();
+    if (isValid) {
+      onSubmit(form.getValues());
+    } else {
+      console.error("[TheLabForm] Validation failed. Errors:", JSON.stringify(form.formState.errors, null, 2));
+      const errors = form.formState.errors;
+      const errorKeys = Object.keys(errors);
+      const extractMessage = (err: unknown): string | undefined => {
+        if (!err || typeof err !== "object") return undefined;
+        if (typeof (err as any).message === "string" && (err as any).message.trim()) {
+          return (err as any).message;
+        }
+        if (Array.isArray(err)) {
+          for (const item of err) {
+            const msg = extractMessage(item);
+            if (msg) return msg;
+          }
+        } else {
+          for (const val of Object.values(err as Record<string, unknown>)) {
+            const msg = extractMessage(val);
+            if (msg) return msg;
+          }
+        }
+        return undefined;
+      };
+      const errorMessage = extractMessage(errors) || "Please complete all required fields before generating.";
+
+      toast({
+        variant: "destructive",
+        title: "Incomplete Trip Details",
+        description: errorMessage,
+      });
+
+      // Automatically navigate user to the step that has the invalid field
+      for (let sIdx = 0; sIdx < theLabSteps.length; sIdx++) {
+        const stepFields = theLabSteps[sIdx].fields as readonly string[];
+        if (stepFields.some(f => errorKeys.includes(f))) {
+          setCurrentStep(sIdx);
+          break;
+        }
+      }
+    }
+  };
+
   return (
     <Form {...form}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (currentStep < theLabSteps.length - 1) {
+          if (currentStep < REVIEW_STEP_INDEX) {
             onNext();
           }
           // Last step: handled by the button's onClick directly
         }}
-        className="space-y-8"
+        className="space-y-4 sm:space-y-5"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             // Prevent default Enter key behavior and call onNext if not on last step
-            if (currentStep < theLabSteps.length - 1) {
+            if (currentStep < REVIEW_STEP_INDEX) {
               const target = e.target as HTMLElement;
               // Don't interfere with textareas or buttons that might have their own behavior
               if (target.tagName !== "TEXTAREA" && target.getAttribute("role") !== "button" && target.tagName !== "BUTTON") {
@@ -712,114 +1198,81 @@ const TheLabForm = React.memo(function TheLabForm({
         }}
       >
         {!sidebarMode && (
-          <>
-            {/* Progress Bar & Indicators */}
-            <div className="mb-4 flex items-center justify-center gap-2 sm:gap-3">
-              {theLabSteps.map((step, index) => (
-                <div key={step.id} className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (index <= currentStep || Boolean(form.getValues("destinations"))) {
-                        setCurrentStep(index);
-                      }
-                    }}
-                    disabled={index > currentStep && !Boolean(form.getValues("destinations"))}
-                    className={cn(
-                      "group relative flex h-7 w-7 items-center justify-center rounded-full transition-all duration-700 ease-out cursor-pointer disabled:cursor-not-allowed",
-                      index < currentStep && "bg-foreground/10 text-foreground/60",
-                      index === currentStep && "bg-foreground text-background shadow-lg",
-                      index > currentStep && "bg-muted/50 text-muted-foreground/40",
-                    )}
-                  >
-                    {index < currentStep ? <Check className="h-3 w-3 animate-in zoom-in duration-500" strokeWidth={2.5} /> : <span className="text-[10px] font-bold tabular-nums">{step.id}</span>}
-                  </button>
-                  {index < theLabSteps.length - 1 && (
-                    <div className="relative h-[1px] w-4 sm:w-8 md:w-10">
-                      <div className="absolute inset-0 bg-white/10" />
-                      <div className="absolute inset-0 bg-foreground/30 transition-all duration-700 ease-out origin-left" style={{ transform: `scaleX(${index < currentStep ? 1 : 0})` }} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="mb-4 overflow-hidden rounded-full bg-white/5 h-[1px]">
-              <div className="h-full bg-foreground/60 transition-all duration-1000 ease-out" style={{ width: `${((currentStep + 1) / theLabSteps.length) * 100}%` }} />
-            </div>
-          </>
+          <TopSectionNavigation
+            currentStep={currentStep}
+            setCurrentStep={setCurrentStep}
+            values={watchedValues}
+            allowAllSteps={allowAllSteps}
+          />
         )}
 
         <WizardInputSummary form={form} currentStep={currentStep} />
 
-        {currentStep === 0 && <StepDestinations form={form} />}
+        {currentStep === 0 && <StepDestinations form={form} autoFocusOrigin={!enquiryContext} />}
         {currentStep === 1 && <StepDates form={form} sidebarMode={sidebarMode} />}
         {currentStep === 2 && <StepDaywisePlan form={form} />}
         {currentStep === 3 && <StepPreferences form={form} sidebarMode={sidebarMode} />}
         {currentStep === 4 && isActive && <StepStayOptions form={form} isActive={isActive} />}
-
+        {isReviewStep && (
+          <StepReviewConfirm
+            values={watchedValues}
+            enquiryContext={enquiryContext}
+            onJumpToStep={setCurrentStep}
+          />
+        )}
 
         {/* Actions */}
         <div className="space-y-3 pt-2">
-          {currentStep < theLabSteps.length - 1 ? (
-            <Button key="btn-continue" type="button" onClick={(e) => { e.preventDefault(); onNext(); }} className="w-full h-10 group transition-all duration-300 hover:shadow-lg bg-primary text-white rounded-xl">
-              <span className="flex items-center justify-center gap-2 text-sm font-bold">Continue <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 duration-300" strokeWidth={2} /></span>
+          {!isReviewStep ? (
+            <Button key="btn-continue" type="button" onClick={(e) => { e.preventDefault(); onNext(); }} className="w-full h-9 sm:h-10 group transition-all duration-300 hover:shadow-lg bg-primary text-white rounded-lg cursor-pointer">
+              <span className="flex items-center justify-center gap-2 text-[13px] font-bold">
+                {currentStep === REVIEW_STEP_INDEX - 1
+                  ? "Continue to Review & Confirm"
+                  : `Next: ${theLabSteps[currentStep + 1]?.label || "Continue"}`}
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 duration-300" strokeWidth={2} />
+              </span>
             </Button>
           ) : (
             <Button
               key="btn-generate"
               type="button"
               disabled={isGenerating}
-              onClick={async (e) => {
-                e.preventDefault();
-                // Clean stale hotel entries from RHF's internal registry.
-                // RHF's shouldUnregister:false default keeps registrations from
-                // previously-rendered hotel inputs alive, causing getValues() to
-                // reconstruct partial objects (with only name/address) at old indices.
-                // Filter to only keep entries that have both id and dayIndex, capped at staySlotsCount.
-                const rawHotels = form.getValues("hotels") || [];
-                const cleanHotels = rawHotels.filter(
-                  (h: any) => h && typeof h.id === 'string' && h.id.length > 0 && typeof h.dayIndex === 'number'
-                );
-                const dayCount = calculateCalendarDays(form.getValues("startDate"), form.getValues("endDate"));
-                const maxStaySlots = Math.max(0, dayCount - 1);
-                const finalHotels = maxStaySlots > 0 ? cleanHotels.slice(0, maxStaySlots) : cleanHotels;
-                if (finalHotels.length !== rawHotels.length) {
-                  form.setValue("hotels", finalHotels, { shouldValidate: false });
-                }
-                // Validate ALL fields explicitly before submitting
-                const isValid = await form.trigger();
-                if (isValid) {
-                  onSubmit(form.getValues());
-                } else {
-                  console.error("[TheLabForm] Validation failed. Errors:", JSON.stringify(form.formState.errors, null, 2));
-                  const errors = form.formState.errors;
-                  const errorKeys = Object.keys(errors);
-                  const firstErrorKey = errorKeys[0] as keyof TheLabFormValues;
-                  const firstError = errors[firstErrorKey];
-                  const errorMessage = (firstError as any)?.message || "Please complete all required fields before generating.";
-
-                  toast({
-                    variant: "destructive",
-                    title: "Incomplete Trip Details",
-                    description: errorMessage,
-                  });
-
-                  // Automatically navigate user to the step that has the invalid field
-                  for (let sIdx = 0; sIdx < theLabSteps.length; sIdx++) {
-                    const stepFields = theLabSteps[sIdx].fields as readonly string[];
-                    if (stepFields.some(f => errorKeys.includes(f))) {
-                      setCurrentStep(sIdx);
-                      break;
-                    }
-                  }
-                }
-              }}
-              className="w-full h-10 hover:shadow-lg bg-primary text-white rounded-xl"
+              onClick={handleConfirmAndGenerate}
+              className="w-full h-9 sm:h-10 hover:shadow-lg aurora-gradient text-white rounded-lg cursor-pointer shadow-md"
             >
-              <span className="flex items-center justify-center gap-2 text-sm font-bold">{isGenerating ? "Crafting Your Journey..." : "Generate Optimized Trip"} {!isGenerating && <Check className="h-4 w-4 ml-1" strokeWidth={2} />}</span>
+              <span className="flex items-center justify-center gap-2 text-[13px] font-bold">
+                <Zap className="h-4 w-4" />
+                {isGenerating ? "Crafting Your Journey..." : "Confirm & Generate Itinerary"}
+                {!isGenerating && <Check className="h-4 w-4 ml-1" strokeWidth={2} />}
+              </span>
             </Button>
           )}
-          {currentStep > 0 && <button type="button" onClick={() => setCurrentStep(currentStep - 1)} className="w-full text-center text-[11px] font-bold uppercase tracking-widest text-zinc-600 hover:text-zinc-400">Go back</button>}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {currentStep > 0 ? (
+              <button
+                type="button"
+                onClick={() => setCurrentStep(currentStep - 1)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-300 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back to {theLabSteps[currentStep - 1]?.label || "Previous"}
+              </button>
+            ) : (
+              <span />
+            )}
+
+            {!isReviewStep && allowAllSteps && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep(REVIEW_STEP_INDEX)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-primary hover:underline cursor-pointer"
+              >
+                Skip to Review &amp; Confirm
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </Form>

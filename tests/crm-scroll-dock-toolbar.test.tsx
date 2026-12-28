@@ -479,7 +479,7 @@ describe("CRM ScrollDockToolbar & Hide/Expand filter controls", () => {
         ]);
         expect(CRM_PAGINATION_CONFIG.defaultPageSize).toBe(15);
         expect(DEFAULT_PAYMENT_MILESTONES).toHaveLength(2);
-        expect(CRM_UI.controlHeight).toBe("h-8");
+        expect(CRM_UI.controlHeight).toBe("h-9");
         expect(getCrmTabConfig("itineraries").label).toBe("Itineraries");
         expect(getCrmTabConfig("unknown-tab").id).toBe("dashboard");
 
@@ -569,7 +569,7 @@ describe("CRM ScrollDockToolbar & Hide/Expand filter controls", () => {
         );
         expect(collapsedSidebarHtml).toContain("items-center fixed inset-x-0");
         expect(collapsedSidebarHtml).toContain("h-fit");
-        expect(collapsedSidebarHtml).toContain("w-12");
+        expect(collapsedSidebarHtml).toContain("w-14");
         expect(collapsedSidebarHtml).not.toContain("100vh");
         expect(collapsedSidebarHtml).not.toContain("max-h-[860px]");
         expect(collapsedSidebarHtml).not.toContain("mt-auto");
@@ -585,7 +585,7 @@ describe("CRM ScrollDockToolbar & Hide/Expand filter controls", () => {
                 topOffset={120}
             />
         );
-        expect(expandedSidebarHtml).toContain("w-52");
+        expect(expandedSidebarHtml).toContain("w-56");
         expect(expandedSidebarHtml).toContain("top:120px");
         expect(expandedSidebarHtml).toContain("Collapse");
     });

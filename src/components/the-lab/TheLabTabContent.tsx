@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useCallback, useMemo } from 'react';
 import { Sparkles } from "@/components/icons";
 import type { ActiveLabTab } from '@/types/the-lab';
+import type { EnquiryPrefillContext } from '@/lib/the-lab/enquiry-prefill';
 import { ItineraryErrorBoundary } from './ItineraryErrorBoundary';
 
 // Components
@@ -136,6 +137,7 @@ interface TheLabTabContentProps {
   setCancellationPolicy: (val: string) => void;
   paymentMethods: string;
   setPaymentMethods: (val: string) => void;
+  enquiryContext?: EnquiryPrefillContext | null;
 }
 
 const TheLabTabContent = React.memo(function TheLabTabContent({
@@ -157,6 +159,7 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
   setCancellationPolicy,
   paymentMethods,
   setPaymentMethods,
+  enquiryContext,
 }: TheLabTabContentProps) {
 
   // Determine which itinerary-dependent tabs are actually available
@@ -183,7 +186,7 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
       {/* Tab Content - Timeline */}
       <div className={activeLabTab !== 'itinerary' || !hasItinerary ? 'hidden' : undefined}>
         <ItineraryErrorBoundary onReset={() => setItinerary(null)} fallbackMessage="Timeline failed to render.">
-          <div className="relative rounded-xl sm:rounded-2xl border border-slate-300/60 dark:border-white/[0.06] p-2 sm:p-4 md:p-6 backdrop-blur-sm overflow-hidden bg-[#EFECE5]/95 dark:bg-[#0A0A0B]/95">
+          <div className="relative rounded-xl sm:rounded-2xl border border-slate-300/60 dark:border-white/[0.06] p-3 sm:p-4 md:p-5 backdrop-blur-sm overflow-hidden bg-[#EFECE5]/95 dark:bg-[#0A0A0B]/95">
             <MemoizedItineraryTimeline
               itinerary={itinerary?.itinerary || []}
               isLoading={isGenerating}
@@ -289,11 +292,28 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
       {/* Tab Content - New Trip — always mounted, hidden via CSS */}
       <div className={activeLabTab !== 'new' ? 'hidden' : undefined}>
         <ItineraryErrorBoundary onReset={() => {}} fallbackMessage="Form failed to load.">
-          <div className="mt-4 flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <div className="w-full max-w-3xl bg-white/80 dark:bg-[#0a0a0b]/80 border border-slate-300/60 dark:border-white/[0.08] backdrop-blur-xl rounded-[2.5rem] p-6 sm:p-8 lg:p-12 shadow-[0_24px_48px_rgba(0,0,0,0.5)]">
-              <div className="mb-10 text-center">
-                <h2 className="text-3xl font-bold text-slate-900 dark:text-white uppercase tracking-tight">Plan Your Escape</h2>
-                <p className="text-zinc-500 text-sm mt-3">Define the parameters of your next unforgettable journey.</p>
+          <div className="mt-2 flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <div className="w-full max-w-3xl bg-white/90 dark:bg-[#0a0a0b]/85 border border-slate-300/60 dark:border-white/[0.08] backdrop-blur-xl rounded-2xl p-5 sm:p-6 lg:p-7 shadow-xl dark:shadow-[0_24px_48px_rgba(0,0,0,0.5)]">
+              <div className="mb-5 text-center">
+                {enquiryContext ? (
+                  <>
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/25 text-purple-600 dark:text-purple-300 text-[11px] font-bold uppercase tracking-wider mb-2.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Lead Enquiry Prefilled · {enquiryContext.clientName}
+                    </div>
+                    <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">
+                      Review &amp; Generate Itinerary
+                    </h2>
+                    <p className="text-slate-600 dark:text-zinc-400 text-[13px] mt-1.5 max-w-lg mx-auto">
+                      Use the section tabs below to review or edit each part of the client&apos;s request, then confirm to generate.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white uppercase tracking-tight">Plan Your Escape</h2>
+                    <p className="text-zinc-500 text-[13px] mt-1.5">Define the parameters of your next unforgettable journey.</p>
+                  </>
+                )}
               </div>
               <TheLabForm 
                 form={form} 
@@ -303,6 +323,7 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
                 onSubmit={onSubmit} 
                 isGenerating={isGenerating} 
                 isActive={activeLabTab === 'new'}
+                enquiryContext={enquiryContext}
               />
             </div>
           </div>
@@ -311,12 +332,12 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
 
       {/* Tab Content - Empty/Welcome State (conditionally rendered — no state to preserve) */}
       {!hasItinerary && !isGenerating && activeLabTab !== 'history' && activeLabTab !== 'new' && (
-        <div className="flex flex-col items-center justify-center py-24 text-center px-4 animate-in fade-in duration-1000">
-           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-emerald-500/20 flex items-center justify-center mb-8 shadow-2xl">
-              <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
+        <div className="flex flex-col items-center justify-center py-16 text-center px-4 animate-in fade-in duration-1000">
+           <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500/20 to-emerald-500/20 flex items-center justify-center mb-5 shadow-2xl">
+              <Sparkles className="w-8 h-8 text-purple-400 animate-pulse" />
            </div>
-           <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-4 uppercase tracking-wider">Wander Labs</h2>
-           <p className="text-zinc-500 max-w-md mx-auto text-sm leading-relaxed mb-8">
+           <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white mb-2 uppercase tracking-wider">Wander Labs</h2>
+           <p className="text-zinc-500 max-w-md mx-auto text-[13px] leading-relaxed mb-6">
              Select a trip from your history or click the Plus button to start designing your next journey.
            </p>
         </div>

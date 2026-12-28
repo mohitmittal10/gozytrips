@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMissingTableError } from "@/lib/supabase/errors";
 
 export interface PhotoCollectionItem {
   id: string;
@@ -11,18 +12,6 @@ export interface PhotoCollectionItem {
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isMissingTableError(error: any, tableName: string): boolean {
-  if (!error) return false;
-  return (
-    error.code === "PGRST205" ||
-    error.code === "42P01" ||
-    (typeof error.message === "string" &&
-      error.message.includes(tableName) &&
-      (error.message.includes("schema cache") ||
-        error.message.includes("does not exist")))
-  );
-}
 
 /**
  * GET /api/photos/collections
@@ -61,7 +50,7 @@ export async function GET() {
       console.error("[GET /api/photos/collections] Query error:", error);
       return NextResponse.json({
         collections: [],
-        error: error.message,
+        error: "Failed to load collections",
         tableReady: false,
         userId: user.id,
       });
@@ -76,7 +65,7 @@ export async function GET() {
     console.error("[GET /api/photos/collections] Unexpected error:", err);
     return NextResponse.json({
       collections: [],
-      error: err.message,
+      error: "Failed to load collections",
       tableReady: false,
     });
   }
@@ -137,14 +126,14 @@ export async function POST(request: Request) {
         );
       }
       console.error("[POST /api/photos/collections] Upsert error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
     }
 
     return NextResponse.json({ collection: data });
   } catch (err: any) {
     console.error("[POST /api/photos/collections] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to create category" },
+      { error: "Failed to create category" },
       { status: 500 }
     );
   }
@@ -183,7 +172,36 @@ export async function DELETE(request: Request) {
 
     const admin = createAdminClient();
 
-    // Clear stale metadata collection references on the user's photos first
+    // Prefer single-transaction atomic RPC when available
+    if (typeof (admin as any).rpc === "function") {
+      const { error: rpcErr } = await (admin as any).rpc(
+        "delete_photo_collection_atomic",
+        { target_collection_id: id, target_user_id: user.id }
+      );
+      if (!rpcErr) {
+        return NextResponse.json({ success: true });
+      }
+      const isMissingRpc =
+        rpcErr.code === "PGRST202" ||
+        rpcErr.code === "42883" ||
+        (typeof rpcErr.message === "string" && rpcErr.message.includes("delete_photo_collection_atomic"));
+      if (!isMissingRpc) {
+        if (isMissingTableError(rpcErr, "photo_collections")) {
+          return NextResponse.json(
+            {
+              error:
+                "Database table photo_collections does not exist yet. Run the photo collections SQL migration in Supabase.",
+              pendingMigration: true,
+            },
+            { status: 503 }
+          );
+        }
+        console.error("[DELETE /api/photos/collections] RPC error:", rpcErr);
+        return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
+      }
+    }
+
+    // Fallback when migration RPC is not yet applied
     const { data: affectedPhotos } = await (admin as any)
       .from("photo_archive")
       .select("id, metadata")
@@ -228,14 +246,14 @@ export async function DELETE(request: Request) {
         );
       }
       console.error("[DELETE /api/photos/collections] Delete error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error("[DELETE /api/photos/collections] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to delete category" },
+      { error: "Failed to delete category" },
       { status: 500 }
     );
   }

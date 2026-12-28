@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { logTokenUsage } from '@/lib/token-tracker';
 import { sanitizeText } from '@/lib/security/input-sanitizer';
 import { checkRateLimit } from '@/lib/security/rate-limiter';
+import { assertNoInjection } from '@/lib/security/prompt-guard';
 import {
   sanitizePhotoSearchTerm,
   sanitizeSearchQueries,
@@ -326,17 +327,33 @@ export async function generateWikimediaQueriesForStops(
     });
 
     const capped = stops.slice(0, 30);
-    return Promise.all(
-      capped.map(async (stop) => {
+    const results: Array<WikimediaQueryResult | null> = new Array(capped.length).fill(null);
+    const concurrency = 6;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < capped.length) {
+        const idx = cursor++;
+        const stop = capped[idx];
         try {
+          assertNoInjection({
+            attraction_name: stop.attraction_name,
+            destination_name: stop.destination_name,
+            stop_description: stop.stop_description,
+          });
           const sanitized = sanitizeStopInput(stop);
-          return await generateWikimediaQueriesFlow(sanitized);
+          results[idx] = await generateWikimediaQueriesFlow(sanitized);
         } catch (err) {
           console.warn('[generateWikimediaQueriesForStops] stop fallback:', err instanceof Error ? err.message : err);
-          return null;
+          results[idx] = null;
         }
-      })
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, capped.length) }, () => worker())
     );
+    return results;
   } catch (err) {
     console.warn('[generateWikimediaQueriesForStops] batch fallback:', err instanceof Error ? err.message : err);
     return stops.map(() => null);

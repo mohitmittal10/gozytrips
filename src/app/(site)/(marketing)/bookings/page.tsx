@@ -34,9 +34,10 @@ export default function BookingsPage() {
       setLoading(true);
       const { data, error } = await supabase
         .from('standalone_bookings')
-        .select('*')
+        .select('id, user_id, client_id, title, service_type, status, net_cost, markup_percentage, currency, booking_details, share_token, share_enabled, created_at, updated_at')
         .eq('user_id', user?.id)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error) throw error;
       setBookings(data || []);
@@ -88,16 +89,16 @@ export default function BookingsPage() {
   return (
     <div className="flex flex-col min-h-screen bg-[#05070a] bg-[radial-gradient(circle_at_20%_20%,rgba(124,58,237,0.08),transparent_50%),radial-gradient(circle_at_80%_80%,rgba(255,92,51,0.08),transparent_50%)]">
 
-      <main className="flex-grow container mx-auto px-4 py-20">
+      <main className="flex-grow container mx-auto px-4 pt-24 pb-16 sm:py-20">
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
-              <h1 className="text-4xl font-bold mb-2">Standalone Bookings</h1>
-              <p className="text-muted-foreground">Manage individual flights, cabs, buses, trains, and hotels.</p>
+              <h1 className="text-3xl sm:text-4xl font-bold mb-1.5 sm:mb-2">Standalone Bookings</h1>
+              <p className="text-sm sm:text-base text-muted-foreground">Manage individual flights, cabs, buses, trains, and hotels.</p>
             </div>
             <Button
               onClick={() => setShowDialog(true)}
-              className="glass-button bg-gradient-to-r from-pink-500 to-orange-400 hover:from-pink-600 hover:to-orange-500 text-white border-0 gap-2"
+              className="w-full sm:w-auto glass-button bg-gradient-to-r from-pink-500 to-orange-400 hover:from-pink-600 hover:to-orange-500 text-white border-0 gap-2 shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Booking

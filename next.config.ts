@@ -1,8 +1,17 @@
 import type {NextConfig} from 'next';
 
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+  { key: 'X-DNS-Prefetch-Control', value: 'on' },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
   compress: true,
+  poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -15,7 +24,16 @@ const nextConfig: NextConfig = {
     '@genkit-ai/next',
     'sharp',
   ],
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: securityHeaders,
+      },
+    ];
+  },
   images: {
+    formats: ['image/avif', 'image/webp'],
     qualities: [60, 75],
     remotePatterns: [
       {
@@ -53,6 +71,12 @@ const nextConfig: NextConfig = {
         hostname: 'picsum.photos',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.supabase.co',
+        port: '',
+        pathname: '/storage/v1/object/public/**',
       },
     ],
   },

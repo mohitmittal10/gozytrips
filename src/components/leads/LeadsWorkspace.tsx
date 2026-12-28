@@ -7,9 +7,16 @@ import {
   Copy, Check, Eye, Settings, Users, Calendar, MessageSquare,
   Sparkles, CheckCircle2, Clock, AlertTriangle, Loader2, MapPin,
   DollarSign, TrendingUp, ArrowRight, SlidersHorizontal, Send,
-  Trash2, Edit3, ChevronDown, ChevronUp, Heart, Plane, Compass
+  Trash2, Edit3, ChevronDown, Heart, Plane, Compass
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrencyCompact } from "@/lib/utils/currency";
 import { leadWorkflowToItineraryStatus } from "@/services/itinerary";
@@ -23,6 +30,9 @@ import type {
 import {
   WORKFLOW_STAGES,
   FORM_STATUS_BADGES,
+  LEADS_DROPDOWN_TRIGGER_CLS,
+  LEADS_DROPDOWN_CONTENT_CLS,
+  LEADS_DROPDOWN_ITEM_CLS,
   filterAndSortResponses,
   formatRelativeTime,
   formatBudget,
@@ -76,9 +86,7 @@ function KpiCard({
             </p>
           )}
         </div>
-        <div className={cn("p-2 rounded-xl border shrink-0", accentCls)}>
-          <Icon className="w-4 h-4" />
-        </div>
+        <Icon className={cn("w-5 h-5 shrink-0", accentCls)} />
       </div>
     </div>
   );
@@ -206,7 +214,7 @@ function FormManageCard({
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="opacity-0 group-hover/title:opacity-100 p-1 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+              className="opacity-100 md:opacity-0 md:group-hover/title:opacity-100 p-1 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
               title="Rename form"
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -226,15 +234,17 @@ function FormManageCard({
             onClick={() => setShowFields((v) => !v)}
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
           >
-            {showFields ? (
-              <>Hide Fields <ChevronUp className="w-3 h-3 text-primary" /></>
-            ) : (
-              <>View Collected Fields <ChevronDown className="w-3 h-3 text-primary" /></>
-            )}
+            {showFields ? "Hide Fields" : "View Collected Fields"}
+            <ChevronDown
+              className={cn(
+                "w-3 h-3 text-primary transition-transform duration-200",
+                showFields && "rotate-180"
+              )}
+            />
           </button>
 
           {showFields && (
-            <div className="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] grid grid-cols-2 gap-1.5 text-[11px] text-slate-700 dark:text-zinc-300">
+            <div className="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] grid grid-cols-2 gap-1.5 text-[11px] text-slate-700 dark:text-zinc-300 animate-in fade-in-0 slide-in-from-top-1 duration-200">
               <div className="flex items-center gap-1.5"><MapPin className="w-3 h-3 text-primary" /> Start/End</div>
               <div className="flex items-center gap-1.5"><Compass className="w-3 h-3 text-primary" /> Destinations</div>
               <div className="flex items-center gap-1.5"><Calendar className="w-3 h-3 text-primary" /> Travel Dates</div>
@@ -315,6 +325,11 @@ function LeadsToolbar({
   className,
 }: LeadsToolbarProps) {
   const tabIndex = tabFocusable ? undefined : -1;
+  const [sortOpen, setSortOpen] = useState(false);
+
+  useEffect(() => {
+    if (!tabFocusable) setSortOpen(false);
+  }, [tabFocusable]);
 
   return (
     <div
@@ -379,20 +394,40 @@ function LeadsToolbar({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-white dark:bg-black/40 border border-slate-200 dark:border-white/10">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-          <select
+        <Select
+          open={sortOpen}
+          onOpenChange={(next) => setSortOpen(tabFocusable ? next : false)}
+          value={sort}
+          onValueChange={(value) => onSortChange(value as EnquirySortKey)}
+        >
+          <SelectTrigger
             tabIndex={tabIndex}
-            value={sort}
-            onChange={(e) => onSortChange(e.target.value as EnquirySortKey)}
-            className="bg-transparent text-xs font-medium text-slate-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
+            aria-label="Sort leads"
+            className={cn(
+              LEADS_DROPDOWN_TRIGGER_CLS,
+              "h-9 w-full sm:w-[195px] gap-1.5 px-2.5 text-xs font-medium"
+            )}
           >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
-            <option value="start_date">Trip Date (Soonest)</option>
-            <option value="budget_desc">Highest Budget</option>
-          </select>
-        </div>
+            <span className="flex items-center gap-1.5 min-w-0 truncate">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <SelectValue />
+            </span>
+          </SelectTrigger>
+          <SelectContent align="end" className={LEADS_DROPDOWN_CONTENT_CLS}>
+            <SelectItem value="newest" className={LEADS_DROPDOWN_ITEM_CLS}>
+              Newest First
+            </SelectItem>
+            <SelectItem value="oldest" className={LEADS_DROPDOWN_ITEM_CLS}>
+              Oldest First
+            </SelectItem>
+            <SelectItem value="start_date" className={LEADS_DROPDOWN_ITEM_CLS}>
+              Trip Date (Soonest)
+            </SelectItem>
+            <SelectItem value="budget_desc" className={LEADS_DROPDOWN_ITEM_CLS}>
+              Highest Budget
+            </SelectItem>
+          </SelectContent>
+        </Select>
 
         <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]">
           <button
@@ -978,18 +1013,18 @@ export function LeadsWorkspace({
       {/* ── Page Header & Section Switcher ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
-            <Inbox className="w-8 h-8 text-primary" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5 sm:gap-3">
+            <Inbox className="w-6 h-6 sm:w-8 sm:h-8 text-primary shrink-0" />
             Leads &amp; Enquiries
           </h1>
-          <p className="text-slate-600 dark:text-zinc-400 text-sm mt-1 font-medium">
+          <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm mt-1 font-medium">
             Manage client enquiry leads, shareable form links, and vendor RFQs in one place
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 max-w-full">
           {/* Primary Section Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-white/70 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] shadow-sm">
+          <div className="flex items-center p-1 rounded-xl bg-white/70 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] shadow-sm max-w-full overflow-x-auto no-scrollbar">
             {(
               [
                 {
@@ -1019,7 +1054,7 @@ export function LeadsWorkspace({
                   type="button"
                   onClick={() => setActiveSection(sec.key)}
                   className={cn(
-                    "px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer",
+                    "px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0",
                     active
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
                       : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
@@ -1048,7 +1083,7 @@ export function LeadsWorkspace({
             type="button"
             onClick={() => fetchWorkspace(true)}
             disabled={refreshing}
-            className="h-10 w-10 rounded-xl bg-white/75 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="h-10 w-10 rounded-xl text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer"
             title="Refresh"
           >
             <RefreshCw className={cn("w-4 h-4", refreshing && "animate-spin")} />
@@ -1075,24 +1110,33 @@ export function LeadsWorkspace({
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 Form Scope:
               </span>
-              <select
+              <Select
                 value={selectedFormId}
-                onChange={(e) => {
-                  setSelectedFormId(e.target.value);
+                onValueChange={(value) => {
+                  setSelectedFormId(value);
                   setMobileShowDetail(false);
                 }}
-                className="h-9 px-3 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
-                aria-label="Filter leads by enquiry form"
               >
-                <option value="all">
-                  All Enquiry Forms ({data.responses.length} leads)
-                </option>
-                {data.forms.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.title} ({f.response_count || 0})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label="Filter leads by enquiry form"
+                  className={cn(
+                    LEADS_DROPDOWN_TRIGGER_CLS,
+                    "h-9 w-full sm:w-auto sm:min-w-[220px] max-w-full sm:max-w-[340px] gap-2 px-3 text-xs font-semibold"
+                  )}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={cn(LEADS_DROPDOWN_CONTENT_CLS, "max-w-[360px]")}>
+                  <SelectItem value="all" className={LEADS_DROPDOWN_ITEM_CLS}>
+                    All Enquiry Forms ({data.responses.length} leads)
+                  </SelectItem>
+                  {data.forms.map((f) => (
+                    <SelectItem key={f.id} value={f.id} className={LEADS_DROPDOWN_ITEM_CLS}>
+                      {f.title} ({f.response_count || 0})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               {activeForm && (
                 <span
@@ -1175,35 +1219,35 @@ export function LeadsWorkspace({
               value={scopedMetrics.totalResponses}
               subtext={`${scopedMetrics.conversionRate}% converted / booked`}
               icon={Inbox}
-              accentCls="bg-sky-500/10 border-sky-500/20 text-sky-600 dark:text-sky-400"
+              accentCls="text-sky-600 dark:text-sky-400"
             />
             <KpiCard
               label="Needs Action"
               value={scopedMetrics.needsActionCount}
               subtext={`${scopedMetrics.pendingCount} new · ${scopedMetrics.unreadMessagesTotal} unread`}
               icon={MessageSquare}
-              accentCls="bg-[#FF5C33]/10 border-[#FF5C33]/20 text-[#FF5C33]"
+              accentCls="text-[#FF5C33]"
             />
             <KpiCard
               label="In Progress"
               value={scopedMetrics.underReviewCount + scopedMetrics.itineraryReadyCount}
               subtext={`${scopedMetrics.underReviewCount} review · ${scopedMetrics.itineraryReadyCount} ready`}
               icon={Clock}
-              accentCls="bg-purple-500/10 border-purple-500/20 text-purple-600 dark:text-purple-400"
+              accentCls="text-purple-600 dark:text-purple-400"
             />
             <KpiCard
               label="Booked Trips"
               value={scopedMetrics.bookedCount}
               subtext={`${scopedMetrics.convertedCount} linked to Lab`}
               icon={CheckCircle2}
-              accentCls="bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+              accentCls="text-emerald-600 dark:text-emerald-400"
             />
             <KpiCard
               label="Pipeline Budget"
               value={pipelineSummaryText}
               subtext="Reported client budgets"
               icon={TrendingUp}
-              accentCls="bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+              accentCls="text-amber-600 dark:text-amber-400"
             />
           </div>
 
@@ -1235,9 +1279,7 @@ export function LeadsWorkspace({
           {/* Empty State */}
           {scopedResponses.length === 0 ? (
             <div className="bg-white/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-12 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FF5C33]/15 to-[#EC4899]/15 flex items-center justify-center mx-auto mb-4">
-                <Send className="w-7 h-7 text-[#FF5C33]" />
-              </div>
+              <Send className="w-10 h-10 text-[#FF5C33] mx-auto mb-4" />
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {data.forms.length === 0
                   ? "Create your first client enquiry form"

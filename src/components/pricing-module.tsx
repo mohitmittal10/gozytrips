@@ -927,7 +927,7 @@ export default function PricingModule({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <h2 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white tracking-tight truncate max-w-[200px] xs:max-w-[260px] sm:max-w-xs md:max-w-md" title={itemTitle}>
+                                    <h2 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white tracking-tight truncate max-w-[180px] min-[400px]:max-w-[260px] sm:max-w-xs md:max-w-md" title={itemTitle}>
                                       {itemTitle}
                                     </h2>
                                     {durationBadge && (
@@ -951,7 +951,7 @@ export default function PricingModule({
                                         <Info className="w-3 h-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors ml-0.5 shrink-0" />
                                       </div>
                                       {/* Tooltip on Sync Status */}
-                                      <div className="invisible opacity-0 group-hover/tooltip:visible group-hover/tooltip:opacity-100 transition-opacity duration-150 absolute z-30 bottom-full left-0 mb-1.5 w-60 p-2 rounded-lg bg-slate-900 border border-slate-800 shadow-xl text-[10px] text-slate-200 pointer-events-none leading-relaxed">
+                                      <div className="invisible opacity-0 group-hover/tooltip:visible group-hover/tooltip:opacity-100 transition-opacity duration-150 absolute z-30 bottom-full left-0 mb-1.5 w-60 max-w-[calc(100vw-3rem)] p-2 rounded-lg bg-slate-900 border border-slate-800 shadow-xl text-[10px] text-slate-200 pointer-events-none leading-relaxed">
                                         <p className="font-semibold text-emerald-400 mb-0.5">Automated Inventory Feed</p>
                                         Base pricing and availability are continuously fetched in real-time from the {option.category} inventory feed.
                                       </div>
@@ -1422,9 +1422,9 @@ export default function PricingModule({
                   {milestoneAmounts.map((milestone, idx) => (
                     <div
                       key={milestone.id}
-                      className="flex items-center gap-3 p-3 rounded-xl border border-slate-300/60 dark:border-white/10 bg-slate-50 dark:bg-black/20"
+                      className="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl border border-slate-300/60 dark:border-white/10 bg-slate-50 dark:bg-black/20"
                     >
-                      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
                         <div className="space-y-1">
                           <Label className="text-[10px] uppercase tracking-wider text-gray-500">Name</Label>
                           <Input
@@ -1455,13 +1455,13 @@ export default function PricingModule({
                       </div>
 
                       {/* Milestone amount — reactive from engine */}
-                      <div className="pt-5">
-                        <div className="text-primary font-bold text-base w-32 text-right font-mono whitespace-nowrap shrink-0">
+                      <div className="pt-2 md:pt-5 flex items-center justify-between md:justify-end gap-2">
+                        <div className="text-primary font-bold text-base md:w-32 md:text-right font-mono whitespace-nowrap shrink-0">
                           {formatMoney(milestone.amount, pricing.currency)}
                         </div>
                       </div>
 
-                      <div className="pt-5">
+                      <div className="pt-0 md:pt-5 self-end md:self-auto">
                         <Button
                           variant="ghost"
                           size="icon"

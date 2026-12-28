@@ -83,13 +83,13 @@ export default function ClientsPage() {
         <div className="flex flex-col min-h-screen bg-transparent">
 
             <main className="flex-grow container mx-auto px-4 pt-24 pb-16">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 sm:mb-10 gap-4 sm:gap-6">
                     <div>
-                        <h1 className="text-4xl font-black font-headline text-white mb-2 tracking-tight">Client Management</h1>
-                        <p className="text-slate-600 dark:text-slate-400 font-medium">Manage your leads, active clients, and their custom itineraries.</p>
+                        <h1 className="text-3xl sm:text-4xl font-black font-headline text-white mb-1.5 sm:mb-2 tracking-tight">Client Management</h1>
+                        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 font-medium">Manage your leads, active clients, and their custom itineraries.</p>
                     </div>
 
-                    <Button onClick={handleOpenCreate} className="bg-primary hover:bg-primary/90 text-white font-bold gap-2 px-6 py-6 rounded-xl shadow-lg shadow-primary/20 transform hover:scale-105 transition-all">
+                    <Button onClick={handleOpenCreate} className="w-full md:w-auto bg-primary hover:bg-primary/90 text-white font-bold gap-2 px-5 py-5 sm:px-6 sm:py-6 rounded-xl shadow-lg shadow-primary/20 transform hover:scale-105 transition-all">
                         <Plus className="w-5 h-5 text-white" />
                         Add Client
                     </Button>
@@ -126,7 +126,71 @@ export default function ClientsPage() {
                     </Card>
                 ) : (
                     <div className="bg-white/[0.02] border border-white/10 rounded-xl overflow-hidden mt-6 shadow-2xl backdrop-blur-xl">
-                        <div className="overflow-x-auto">
+                        {/* Mobile Cards */}
+                        <div className="md:hidden divide-y divide-white/5">
+                            {filteredClients.map((client) => (
+                                <div
+                                    key={client.id}
+                                    className="p-4 space-y-3 hover:bg-white/[0.04] transition-colors cursor-pointer"
+                                    onClick={() => router.push(`/clients/${client.id}`)}
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className={cn("inline-flex w-10 h-10 rounded-full items-center justify-center text-sm font-bold text-white bg-gradient-to-br shrink-0 shadow-lg border border-white/10", getAvatarColor(client.name))}>
+                                                {client.name.charAt(0).toUpperCase()}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="font-bold text-white truncate">{client.name}</p>
+                                                <p className="text-xs text-slate-400 font-medium truncate">{client.email || 'No email provided'}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleOpenEdit(client);
+                                                }}
+                                            >
+                                                <Edit className="w-4 h-4" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-slate-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleDelete(client.id, client.name);
+                                                }}
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {client.tags && client.tags.length > 0 ? (
+                                                client.tags.map((tag: string, idx: number) => (
+                                                    <Badge key={idx} variant="secondary" className="bg-primary/10 text-primary border border-primary/20 font-bold px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                                                        {tag}
+                                                    </Badge>
+                                                ))
+                                            ) : (
+                                                <span className="text-xs text-slate-500 font-medium italic">No tags</span>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-slate-400">
+                                            <Clock className="w-3 h-3" />
+                                            <span>{new Date(client.updated_at || client.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left border-collapse min-w-[600px]">
                                 <thead>
                                     <tr className="border-b border-white/10 bg-white/[0.01]">
@@ -174,7 +238,7 @@ export default function ClientsPage() {
                                                 </div>
                                             </td>
                                             <td className="p-4 text-right">
-                                                <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0">
+                                                <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all transform md:translate-x-2 md:group-hover:translate-x-0">
                                                     <Button 
                                                         variant="ghost" 
                                                         size="icon" 

@@ -1,39 +1,21 @@
-import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { Database } from '@/types/supabase';
 import { BackupService } from '@/services/backup';
+import { authorizeCron } from '@/lib/security/cron-auth';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 const BACKUP_CONCURRENCY_LIMIT = Number(process.env.BACKUP_CRON_CONCURRENCY || 5);
-
-function authorizeCron(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) {
-    console.error('[BackupCron] CRON_SECRET is not configured — refusing request');
-    return false;
-  }
-
-  const headerSecret =
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
-    request.headers.get('x-cron-secret');
-  const { searchParams } = new URL(request.url);
-  const querySecret = searchParams.get('secret');
-  const provided = headerSecret || querySecret;
-
-  if (!provided || provided.length !== expected.length) {
-    return false;
-  }
-
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
+const BACKUP_CRON_BATCH_SIZE = Number(process.env.BACKUP_CRON_BATCH_SIZE || 100);
 
 export async function GET(request: Request) {
+  if (!process.env.CRON_SECRET) {
+    logger.error('backup_cron.missing_secret');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   if (!authorizeCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -47,11 +29,17 @@ export async function GET(request: Request) {
   const supabaseAdmin = createClient<Database>(supabaseUrl, serviceKey);
 
   try {
+    const batchLimit = Number.isFinite(BACKUP_CRON_BATCH_SIZE) && BACKUP_CRON_BATCH_SIZE > 0
+      ? Math.min(BACKUP_CRON_BATCH_SIZE, 500)
+      : 100;
+
     const { data: users, error: fetchError } = await supabaseAdmin
       .from('user_profiles')
       .select('id, backup_frequency, last_backup_date, google_refresh_token')
       .neq('backup_frequency', 'none')
-      .not('google_refresh_token', 'is', null);
+      .not('google_refresh_token', 'is', null)
+      .order('last_backup_date', { ascending: true, nullsFirst: true })
+      .limit(batchLimit);
 
     if (fetchError) throw fetchError;
 
@@ -74,14 +62,15 @@ export async function GET(request: Request) {
 
       if (BackupService.shouldRunBackup(user as any)) {
         try {
-          console.log(`[BackupCron] Running backup for user: ${user.id}`);
-          await BackupService.performBackup(supabaseAdmin, user.id);
+          logger.info('backup_cron.user_start', { userId: user.id });
+          await BackupService.performBackup(supabaseAdmin, user.id, {
+            googleRefreshToken: user.google_refresh_token,
+          });
           results.successful++;
         } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : String(err);
-          console.error(`[BackupCron] Backup failed for user ${user.id}:`, message);
+          logger.error('backup_cron.user_failed', { userId: user.id, error: err });
           results.failed++;
-          results.errors.push({ userId: user.id, error: message });
+          results.errors.push({ userId: user.id, error: 'Backup failed' });
         }
       } else {
         results.skipped++;
@@ -100,10 +89,15 @@ export async function GET(request: Request) {
     }).map(execWorker);
     await Promise.all(workers);
 
+    logger.info('backup_cron.completed', {
+      processed: results.processed,
+      successful: results.successful,
+      failed: results.failed,
+      skipped: results.skipped,
+    });
     return NextResponse.json(results);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[BackupCron] Critical error:', message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    logger.error('backup_cron.critical_error', { error });
+    return NextResponse.json({ error: 'Backup cron failed' }, { status: 500 });
   }
 }

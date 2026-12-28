@@ -182,9 +182,10 @@ export function ItineraryProvider({ children, initialTrip }: ItineraryProviderPr
   }, [initialTrip, agencySettings]);
 
   const [state, dispatch] = useReducer(itineraryReducer, withValidation(initial));
+  const value = useMemo(() => ({ state, dispatch }), [state]);
 
   return (
-    <ItineraryContext.Provider value={{ state, dispatch }}>
+    <ItineraryContext.Provider value={value}>
       {children}
     </ItineraryContext.Provider>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMissingColumnError, isMissingTableError } from "@/lib/supabase/errors";
 
 export interface PhotoArchiveItem {
   id: string;
@@ -20,21 +21,22 @@ export interface PhotoArchiveItem {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isMissingTableError(error: any, tableName: string): boolean {
-  if (!error) return false;
-  return (
-    error.code === "PGRST205" ||
-    error.code === "42P01" ||
-    (typeof error.message === "string" &&
-      error.message.includes(tableName) &&
-      (error.message.includes("schema cache") ||
-        error.message.includes("does not exist")))
-  );
+function isValidHttpPhotoUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
-function isMissingColumnError(error: any): boolean {
-  if (!error) return false;
-  return error.code === "42703" || error.code === "PGRST204";
+function escapePostgrestOrTerm(raw: string): string {
+  // Strip/escape PostgREST filter syntax delimiters and LIKE wildcards from user input
+  return raw
+    .slice(0, 120)
+    .replace(/[\\(),]/g, " ")
+    .replace(/[%_*]/g, "")
+    .trim();
 }
 
 function applyCommonFilters(
@@ -46,12 +48,15 @@ function applyCommonFilters(
     next = next.eq("source", filters.source);
   }
   if (filters.destination) {
-    next = next.ilike("destination", `%${filters.destination}%`);
+    next = next.ilike("destination", `%${escapePostgrestOrTerm(filters.destination)}%`);
   }
   if (filters.q) {
-    next = next.or(
-      `title.ilike.%${filters.q}%,search_term.ilike.%${filters.q}%,destination.ilike.%${filters.q}%`
-    );
+    const safeQ = escapePostgrestOrTerm(filters.q);
+    if (safeQ) {
+      next = next.or(
+        `title.ilike.%${safeQ}%,search_term.ilike.%${safeQ}%,destination.ilike.%${safeQ}%`
+      );
+    }
   }
   return next;
 }
@@ -111,7 +116,7 @@ export async function GET(request: Request) {
       console.error("[GET /api/photos] Query error:", error);
       return NextResponse.json({
         photos: [],
-        error: error.message,
+        error: "Failed to load photos",
         tableReady: false,
         schemaReady: false,
         userId: user?.id ?? null,
@@ -219,7 +224,7 @@ export async function GET(request: Request) {
     console.error("[GET /api/photos] Unexpected error:", err);
     return NextResponse.json({
       photos: [],
-      error: err.message,
+      error: "Failed to load photos",
       tableReady: false,
       schemaReady: false,
     });
@@ -252,10 +257,18 @@ export async function POST(request: Request) {
       ? body.photos
       : [body];
 
+    if (rawList.length > 200) {
+      return NextResponse.json(
+        { error: "Too many photos in a single request (max 200)." },
+        { status: 400 }
+      );
+    }
+
     const dedupedItems = new Map<string, any>();
     for (const item of rawList) {
       if (!item || typeof item.url !== "string" || !item.url.trim()) continue;
       const url = item.url.trim();
+      if (!isValidHttpPhotoUrl(url)) continue;
       if (dedupedItems.has(url)) continue;
       dedupedItems.set(url, {
         user_id: user.id,
@@ -304,7 +317,7 @@ export async function POST(request: Request) {
         );
       }
       console.error("[POST /api/photos] Upsert error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to save photos" }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -314,7 +327,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("[POST /api/photos] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to save photos" },
+      { error: "Failed to save photos" },
       { status: 500 }
     );
   }
@@ -341,9 +354,9 @@ export async function PATCH(request: Request) {
 
     const body = await request.json();
     const url = typeof body?.url === "string" ? body.url.trim() : "";
-    if (!url) {
+    if (!url || !isValidHttpPhotoUrl(url)) {
       return NextResponse.json(
-        { error: "Photo url is required." },
+        { error: "A valid http(s) photo url is required." },
         { status: 400 }
       );
     }
@@ -351,12 +364,13 @@ export async function PATCH(request: Request) {
     const admin = createAdminClient();
     let hasBookmarkColumns = true;
 
-    let { data: existing, error: fetchErr } = await (admin as any)
+    const { data: initialExisting, error: fetchErr } = await (admin as any)
       .from("photo_archive")
       .select("id, metadata, is_bookmarked, collection_id")
       .eq("user_id", user.id)
       .eq("url", url)
       .maybeSingle();
+    let existing = initialExisting;
 
     if (isMissingTableError(fetchErr, "photo_archive")) {
       return NextResponse.json(
@@ -395,14 +409,14 @@ export async function PATCH(request: Request) {
           fallbackFetch.error
         );
         return NextResponse.json(
-          { error: fallbackFetch.error.message },
+          { error: "Failed to load photo" },
           { status: 500 }
         );
       }
       existing = fallbackFetch.data;
     } else if (fetchErr) {
       console.error("[PATCH /api/photos] Fetch error:", fetchErr);
-      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to load photo" }, { status: 500 });
     }
 
     const nextBookmarked =
@@ -455,7 +469,7 @@ export async function PATCH(request: Request) {
 
       if (colErr) {
         console.error("[PATCH /api/photos] Collection lookup error:", colErr);
-        return NextResponse.json({ error: colErr.message }, { status: 500 });
+        return NextResponse.json({ error: "Failed to look up category" }, { status: 500 });
       }
 
       if (!colRow) {
@@ -590,7 +604,7 @@ export async function PATCH(request: Request) {
       }
       console.error("[PATCH /api/photos] Update error:", updateRes.error);
       return NextResponse.json(
-        { error: updateRes.error.message },
+        { error: "Failed to update photo" },
         { status: 500 }
       );
     }
@@ -603,7 +617,7 @@ export async function PATCH(request: Request) {
   } catch (err: any) {
     console.error("[PATCH /api/photos] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to update photo" },
+      { error: "Failed to update photo" },
       { status: 500 }
     );
   }

@@ -31,7 +31,7 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
 
   return (
     <>
-      <div className="lg:hidden flex items-center gap-0.5 p-1.5 mb-4 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl overflow-x-auto hide-scrollbar">
+      <div className="lg:hidden flex items-center gap-1 p-1.5 mb-3 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl overflow-x-auto hide-scrollbar">
         {[
           { id: 'new' as const, icon: Plus, label: 'New' },
           { id: 'itinerary' as const, icon: CalendarIcon, label: 'Timeline' },
@@ -48,14 +48,14 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
               else setActiveLabTab(item.id);
             }}
             className={cn(
-              "flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg transition-colors duration-200 whitespace-nowrap flex-grow shrink-0 min-h-[40px]",
+              "flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors duration-200 whitespace-nowrap flex-grow shrink-0 min-h-[36px]",
               activeLabTab === item.id
                 ? 'bg-primary text-white shadow-lg shadow-primary/25'
                 : 'text-gray-500 hover:text-primary hover:bg-white/[0.06]'
             )}
           >
             <item.icon className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <span className="text-xs font-medium">{item.label}</span>
           </button>
         ))}
       </div>
@@ -63,7 +63,7 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
       {!['history'].includes(activeLabTab) && (
         <div className="sm:hidden flex flex-col gap-2 mb-4">
           <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 w-12 flex-shrink-0">Client</label>
+            <label className="text-[10px] font-bold uppercase tracking-widest text-slate-600 dark:text-zinc-400 w-12 flex-shrink-0">Client</label>
             <Select value={selectedClientId} onValueChange={(val) => {
               if (val === '__add_new__') {
                 onOpenAddClient?.();
@@ -71,7 +71,7 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
                 setSelectedClientId(val);
               }
             }}>
-              <SelectTrigger className="border-none bg-white/5 text-zinc-300 rounded-lg text-xs font-medium focus:ring-zinc-700 h-9 flex-1">
+              <SelectTrigger className="border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-zinc-200 rounded-lg text-xs font-medium focus:ring-zinc-700 h-9 flex-1">
                 <SelectValue placeholder="No Client" />
               </SelectTrigger>
               <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300 shadow-xl">
@@ -80,7 +80,7 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
                   <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
                 ))}
                 {onOpenAddClient && (
-                  <SelectItem value="__add_new__" className="text-indigo-400 font-semibold cursor-pointer border-t border-white/10 mt-1 pt-1">
+                  <SelectItem value="__add_new__" className="text-indigo-500 dark:text-indigo-400 font-semibold cursor-pointer border-t border-slate-200 dark:border-white/10 mt-1 pt-1">
                     + Add New Client
                   </SelectItem>
                 )}
@@ -88,9 +88,9 @@ const TheLabMobileTabs = React.memo(function TheLabMobileTabs({
             </Select>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 w-12 flex-shrink-0">Status</label>
+            <label className="text-[10px] font-bold uppercase tracking-widest text-slate-600 dark:text-zinc-400 w-12 flex-shrink-0">Status</label>
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="border-none bg-white/5 text-zinc-300 rounded-lg text-xs font-medium focus:ring-zinc-700 h-9 flex-1">
+              <SelectTrigger className="border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-zinc-200 rounded-lg text-xs font-medium focus:ring-zinc-700 h-9 flex-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white dark:bg-obsidian-dark border-slate-300/60 dark:border-white/5 text-slate-900 dark:text-zinc-300 shadow-xl">

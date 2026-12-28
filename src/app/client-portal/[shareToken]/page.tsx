@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { PortalAccessResponse, PublicEnquiryFormMeta } from "@/types/enquiry";
 import { EnquiryClientForm } from "./EnquiryClientForm";
 import { ClientDashboard } from "./ClientDashboard";
+import { DashboardSkeleton } from "./components/PortalSkeleton";
 import {
   Loader2,
   MapPin,
@@ -22,11 +23,13 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 function AuthGate({
   formMeta,
+  shareToken,
   defaultAgentMode = false,
   onAuthenticated,
   onContinueAsGuest,
 }: {
   formMeta: PublicEnquiryFormMeta;
+  shareToken: string;
   defaultAgentMode?: boolean;
   onAuthenticated: () => void;
   onContinueAsGuest: () => void;
@@ -47,19 +50,33 @@ function AuthGate({
 
     try {
       if (mode === "signup") {
-        const { error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name: name, role: "client" } },
+        const res = await fetch("/api/client-portal/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shareToken, email, password, name }),
         });
-        if (signUpError) throw signUpError;
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload?.error || "Unable to create account.");
+        }
+        if (payload?.hasSession) {
+          await supabase.auth.refreshSession();
+        } else if (payload?.needsEmailConfirmation) {
+          setError("Account created! Please check your email to confirm your address before signing in.");
+          return;
+        }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
       }
       onAuthenticated();
     } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.");
+      const msg = String(err?.message || "");
+      if (msg.toLowerCase().includes("rate limit")) {
+        setError("Too many email requests in a short window. Please wait a few minutes and try again, or sign in with an existing account.");
+      } else {
+        setError(msg || "Something went wrong. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -334,20 +351,13 @@ export default function ClientPortalPage({
           await loadAccess();
         }
         setShowThankYou(false);
-      }, 2200);
+      }, 900);
     },
     [loadAccess]
   );
 
   if (loadingAccess || (!access && !loadError)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-[#FF5C33] animate-spin" />
-          <p className="text-slate-500 dark:text-gray-400 text-sm">Loading portal…</p>
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (loadError || !access) {
@@ -366,7 +376,7 @@ export default function ClientPortalPage({
     );
   }
 
-  const { form: formMeta, viewerRole, existingResponseId } = access;
+  const { form: formMeta, viewerRole, existingResponseId, existingResponse } = access;
 
   // ── 1. Travel Agent Owner Route ───────────────────────────────────────────
   if (viewerRole === "agent_owner") {
@@ -486,6 +496,7 @@ export default function ClientPortalPage({
     return (
       <AuthGate
         formMeta={formMeta}
+        shareToken={shareToken}
         defaultAgentMode={defaultAgentMode}
         onAuthenticated={loadAccess}
         onContinueAsGuest={() => setIsGuest(true)}
@@ -533,6 +544,7 @@ export default function ClientPortalPage({
         formMeta={formMeta}
         shareToken={shareToken}
         responseId={dashboardResponseId}
+        initialResponse={existingResponse ?? null}
       />
     );
   }

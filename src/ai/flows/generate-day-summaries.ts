@@ -11,6 +11,9 @@ import { PRIMARY_GEMINI_MODEL, callPromptWithResilience } from '@/ai/prompt-resi
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/security/rate-limiter';
+import { assertNoInjection } from '@/lib/security/prompt-guard';
+import { sanitizeText } from '@/lib/security/input-sanitizer';
+import { logTokenUsage } from '@/lib/token-tracker';
 
 
 const DayInputSchema = z.object({
@@ -81,10 +84,18 @@ const generateDaySummariesFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      const { output } = await callPromptWithResilience<
+      const { output, usage, modelUsed } = await callPromptWithResilience<
         GenerateDaySummariesInput,
         GenerateDaySummariesOutput
       >(daySummariesPrompt, input);
+      if (usage) {
+        await logTokenUsage(
+          'generateDaySummariesFlowV1',
+          modelUsed,
+          usage.inputTokens || 0,
+          usage.outputTokens || 0
+        );
+      }
       if (!output || !Array.isArray(output.summaries)) {
         // Return empty strings as fallback — the UI has its own fallback chain
         return { summaries: input.days.map(() => '') };
@@ -116,8 +127,36 @@ export async function generateDaySummaries(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Unauthorized: You must be logged in.');
 
+  // ── Security: Injection & sanitization checks ─────────────────────────────
+  assertNoInjection({
+    Destination: input.destination,
+    ...Object.fromEntries(
+      input.days.slice(0, 60).flatMap((d) => [
+        [`Day ${d.day} Area`, d.areaFocus],
+        [`Day ${d.day} Stay`, d.stayCity],
+        [`Day ${d.day} Meals`, d.meals],
+        ...d.timeline.slice(0, 20).map((t, idx) => [`Day ${d.day} Step ${idx + 1}`, t.details] as const),
+      ])
+    ),
+  });
+
   // ── Security: Rate limiting ────────────────────────────────────────────────
   await checkRateLimit(user.id, 'day_summaries');
 
-  return generateDaySummariesFlow(input);
+  const sanitizedInput: GenerateDaySummariesInput = {
+    destination: input.destination ? sanitizeText(input.destination, 300) : undefined,
+    days: input.days.slice(0, 60).map((d) => ({
+      ...d,
+      date: sanitizeText(d.date, 20),
+      areaFocus: sanitizeText(d.areaFocus, 200),
+      stayCity: d.stayCity ? sanitizeText(d.stayCity, 100) : undefined,
+      meals: d.meals ? sanitizeText(d.meals, 200) : undefined,
+      timeline: d.timeline.slice(0, 20).map((t) => ({
+        time: sanitizeText(t.time, 20),
+        details: sanitizeText(t.details, 2000),
+      })),
+    })),
+  };
+
+  return generateDaySummariesFlow(sanitizedInput);
 }

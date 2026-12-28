@@ -33,7 +33,7 @@ const AnimatedGlassySearchBar: React.FC<AnimatedGlassySearchBarProps> = ({
         onSubmit={handleSearch}
         className="relative p-[1px] rounded-2xl bg-white/10 group-hover:bg-indigo-500/30 transition-all duration-500"
       >
-        <div className="relative flex flex-col xs:flex-row sm:flex-row gap-2 p-2 rounded-[15px] bg-[#05050a]/90 backdrop-blur-3xl">
+        <div className="relative flex flex-col min-[420px]:flex-row gap-2 p-2 rounded-[15px] bg-[#05050a]/90 backdrop-blur-3xl">
           <div className="flex-grow flex items-center px-4 gap-3">
             <Search className="w-5 h-5 text-zinc-600 group-hover:text-indigo-400 transition-colors" />
             <input 

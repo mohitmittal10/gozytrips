@@ -1,17 +1,59 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
+const PROTECTED_PAGE_PREFIXES = [
+  '/the-lab',
+  '/profile',
+  '/clients',
+  '/crm',
+  '/bookings',
+  '/leads',
+  '/token-usage',
+];
+
+function isProtectedAgentRoute(pathname: string): boolean {
+  if (PROTECTED_PAGE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    return true;
+  }
+  return pathname.startsWith('/itinerary/') && pathname.includes('/editor');
+}
+
+const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
+
+function resolveRequestId(request: NextRequest): string {
+  const incoming = request.headers.get('x-request-id');
+  if (incoming && REQUEST_ID_RE.test(incoming)) {
+    return incoming;
+  }
+  return crypto.randomUUID();
+}
+
 /**
- * Refreshes the auth session cookie and blocks unauthenticated access
- * to admin/debug API surfaces at the edge.
+ * Refreshes the auth session cookie and enforces authenticated agent access
+ * on internal application routes and token-stats API surfaces at the edge.
  */
 export async function middleware(request: NextRequest) {
+  const requestId = resolveRequestId(request);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-request-id', requestId);
+
   let response = NextResponse.next({
-    request: { headers: request.headers },
+    request: { headers: requestHeaders },
   });
+
+  const withRequestId = (res: NextResponse): NextResponse => {
+    res.headers.set('x-request-id', requestId);
+    return res;
+  };
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  let user: {
+    id: string;
+    app_metadata?: Record<string, unknown>;
+    user_metadata?: Record<string, unknown>;
+  } | null = null;
 
   if (supabaseUrl && supabaseAnonKey) {
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -21,7 +63,7 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request: { headers: request.headers } });
+          response = NextResponse.next({ request: { headers: requestHeaders } });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -29,22 +71,39 @@ export async function middleware(request: NextRequest) {
       },
     });
 
-    await supabase.auth.getUser();
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
   }
 
   const { pathname } = request.nextUrl;
+  const isClientRole =
+    user?.app_metadata?.role === 'client' ||
+    user?.user_metadata?.role === 'client';
 
   if (pathname.startsWith('/api/token-stats')) {
-    const hasApiKey = !!request.headers.get('x-api-key');
-    const hasSession = request.cookies
-      .getAll()
-      .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'));
-    if (!hasApiKey && !hasSession) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const hasApiKeyHeader = Boolean(request.headers.get('x-api-key'));
+    if (!hasApiKeyHeader) {
+      if (!user) {
+        return withRequestId(NextResponse.json({ error: 'Unauthorized' }, { status: 401 }));
+      }
+      if (isClientRole) {
+        return withRequestId(NextResponse.json({ error: 'Forbidden' }, { status: 403 }));
+      }
     }
   }
 
-  return response;
+  if (isProtectedAgentRoute(pathname)) {
+    if (!user) {
+      const loginUrl = new URL('/auth/login', request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      return withRequestId(NextResponse.redirect(loginUrl));
+    }
+    if (isClientRole) {
+      return withRequestId(NextResponse.redirect(new URL('/', request.url)));
+    }
+  }
+
+  return withRequestId(response);
 }
 
 export const config = {

@@ -98,6 +98,7 @@ export async function GET(
         share_enabled
       `)
       .eq("id", response.converted_itinerary_id)
+      .eq("user_id", (response as any).client_enquiry_forms.user_id)
       .maybeSingle();
 
     if (itinError) {

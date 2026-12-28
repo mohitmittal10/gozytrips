@@ -1,19 +1,22 @@
 import { googleAI } from '@genkit-ai/google-genai';
 
-/** Primary model used across interactive travel flows. */
-export const PRIMARY_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+/** Primary model used across interactive travel flows (env-overridable). */
+export const PRIMARY_GEMINI_MODEL =
+  process.env.GEMINI_PRIMARY_MODEL?.trim() || 'gemini-3.5-flash-lite';
 
-/**
- * Ordered fallback models used when the primary model returns transient
- * capacity/rate errors (503/429) or availability errors.
- * Note: gemini-2.5-flash is intentionally omitted because it is deprecated and
- * routes back to gemini-3.5-flash-lite as of Dec 1, 2026.
- */
-export const FALLBACK_GEMINI_MODELS = [
+const DEFAULT_FALLBACK_GEMINI_MODELS = [
   'gemini-3.1-flash-lite',
   'gemini-3.8-flash',
   'gemini-4-hydrogen',
 ] as const;
+
+/**
+ * Ordered fallback models used when the primary model returns transient
+ * capacity/rate errors (503/429) or availability errors.
+ */
+export const FALLBACK_GEMINI_MODELS: readonly string[] = process.env.GEMINI_FALLBACK_MODELS
+  ? process.env.GEMINI_FALLBACK_MODELS.split(',').map((m) => m.trim()).filter(Boolean)
+  : DEFAULT_FALLBACK_GEMINI_MODELS;
 
 export interface PromptCallResult<O> {
   output: O | null;
@@ -27,9 +30,31 @@ export interface PromptResilienceOptions {
   maxPrimaryAttempts?: number;
   retryBaseDelayMs?: number;
   fallbackDelayMs?: number;
+  callTimeoutMs?: number;
   sleepFn?: (ms: number) => Promise<void>;
   jitterFn?: () => number;
   modelResolver?: (modelName: string) => unknown;
+}
+
+const DEFAULT_AI_CALL_TIMEOUT_MS = Number(process.env.AI_CALL_TIMEOUT_MS || 45_000);
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return promise;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -146,6 +171,7 @@ export async function callPromptWithResilience<I, O>(
     maxPrimaryAttempts = 2,
     retryBaseDelayMs = 900,
     fallbackDelayMs = 300,
+    callTimeoutMs = DEFAULT_AI_CALL_TIMEOUT_MS,
     sleepFn = defaultSleep,
     jitterFn = defaultJitter,
     modelResolver = (modelName: string) => googleAI.model(modelName),
@@ -156,7 +182,7 @@ export async function callPromptWithResilience<I, O>(
   // 1. Try primary model with brief jittered retry on transient errors
   for (let attempt = 0; attempt < maxPrimaryAttempts; attempt++) {
     try {
-      const res = await promptFn(input);
+      const res = await withTimeout(promptFn(input), callTimeoutMs, `AI model ${primaryModel}`);
       return { output: res.output, usage: res.usage, modelUsed: primaryModel };
     } catch (error) {
       lastError = error;
@@ -195,7 +221,11 @@ export async function callPromptWithResilience<I, O>(
     }
 
     try {
-      const res = await promptFn(input, { model: modelResolver(fallbackModel) });
+      const res = await withTimeout(
+        promptFn(input, { model: modelResolver(fallbackModel) }),
+        callTimeoutMs,
+        `AI fallback model ${fallbackModel}`
+      );
       return { output: res.output, usage: res.usage, modelUsed: fallbackModel };
     } catch (fallbackError) {
       lastError = fallbackError;

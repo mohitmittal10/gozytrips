@@ -232,8 +232,8 @@ export function FocusRail({
                 </motion.div>
 
                 {/* Info & Controls */}
-                <div className="mx-auto mt-12 flex w-full max-w-4xl flex-col items-center justify-between gap-6 md:flex-row pointer-events-auto">
-                    <div className="flex flex-1 flex-col items-center text-center md:items-start md:text-left min-h-[160px] justify-center">
+                <div className="mx-auto mt-8 sm:mt-12 flex w-full max-w-4xl flex-col items-center justify-between gap-6 md:flex-row pointer-events-auto">
+                    <div className="flex flex-1 flex-col items-center text-center md:items-start md:text-left min-h-[140px] sm:min-h-[160px] justify-center w-full">
                         <AnimatePresence mode="wait">
                             <motion.div
                                 key={activeItem.id}
@@ -241,18 +241,18 @@ export function FocusRail({
                                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                                 exit={{ opacity: 0, y: -10, filter: "blur(4px)" }}
                                 transition={{ duration: 0.3 }}
-                                className="space-y-3 rounded-3xl bg-white dark:bg-white/[0.03] p-6 backdrop-blur-xl md:backdrop-blur-[40px] border border-slate-200 dark:border-white/10 shadow-xl dark:shadow-[0_16px_32px_rgba(0,0,0,0.4)]"
+                                className="w-full md:w-auto space-y-2.5 sm:space-y-3 rounded-3xl bg-white dark:bg-white/[0.03] p-5 sm:p-6 backdrop-blur-xl md:backdrop-blur-[40px] border border-slate-200 dark:border-white/10 shadow-xl dark:shadow-[0_16px_32px_rgba(0,0,0,0.4)]"
                             >
                                 {activeItem.meta && (
                                     <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/10 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">
                                         {activeItem.meta}
                                     </span>
                                 )}
-                                <h2 className="text-3xl font-bold tracking-tight md:text-4xl text-slate-900 dark:text-white">
+                                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight md:text-4xl text-slate-900 dark:text-white">
                                     {activeItem.title}
                                 </h2>
                                 {activeItem.description && (
-                                    <p className="max-w-md text-slate-600 dark:text-neutral-400">
+                                    <p className="max-w-md mx-auto md:mx-0 text-sm sm:text-base text-slate-600 dark:text-neutral-400">
                                         {activeItem.description}
                                     </p>
                                 )}
@@ -260,7 +260,7 @@ export function FocusRail({
                         </AnimatePresence>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                         <div className="flex items-center gap-1 rounded-full bg-white dark:bg-white/[0.03] p-1.5 ring-1 ring-slate-200 dark:ring-white/10 backdrop-blur-xl md:backdrop-blur-[40px] shadow-md dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
                             <button
                                 onClick={handlePrev}

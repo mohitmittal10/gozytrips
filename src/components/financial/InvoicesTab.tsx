@@ -354,7 +354,7 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
 
             {/* Professional Invoice Preview Modal */}
             <Dialog open={showInvoiceModal} onOpenChange={setShowInvoiceModal}>
-                <DialogContent className="bg-white dark:bg-[#0c0c0e]/98 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-full sm:max-w-[860px] max-h-[90vh] overflow-y-auto shadow-2xl p-0 rounded-xl">
+                <DialogContent className="bg-white dark:bg-[#0c0c0e]/98 backdrop-blur-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white w-[calc(100vw-1rem)] sm:w-full sm:max-w-[860px] max-h-[90vh] overflow-y-auto shadow-2xl p-0 rounded-xl">
                     {/* Modal Header */}
                     <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-white/10 sticky top-0 bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-xl z-10">
                         <div className="min-w-0">
@@ -387,26 +387,29 @@ export function InvoicesTab({ financials, cs, fm, onRefresh }: InvoicesTabProps)
                     </div>
 
                     {/* Invoice Preview */}
-                    <div className="p-4 sm:p-5">
+                    <div className="p-2.5 sm:p-5">
                         {/* Paper shadow wrapper */}
-                        <div style={{
-                            boxShadow: "0 20px 60px rgba(0,0,0,0.15), 0 4px 16px rgba(0,0,0,0.1)",
-                            borderRadius: "4px",
-                            overflow: "hidden",
-                        }}>
-                            {selectedInvoiceFin && (
-                                <ProfessionalInvoice
-                                    ref={invoiceRef}
-                                    fin={selectedInvoiceFin}
-                                    lineItems={selectedInvoiceFin.lineItems}
-                                    fm={fm}
-                                    cs={cs}
-                                    companyName={companyName}
-                                    agentName={agentName}
-                                    agentEmail={agentEmail}
-                                    gstNumber={(agencySettings as any)?.gst_number || ""}
-                                />
-                            )}
+                        <div
+                            className="overflow-x-auto rounded"
+                            style={{
+                                boxShadow: "0 20px 60px rgba(0,0,0,0.15), 0 4px 16px rgba(0,0,0,0.1)",
+                            }}
+                        >
+                            <div className="min-w-[660px]">
+                                {selectedInvoiceFin && (
+                                    <ProfessionalInvoice
+                                        ref={invoiceRef}
+                                        fin={selectedInvoiceFin}
+                                        lineItems={selectedInvoiceFin.lineItems}
+                                        fm={fm}
+                                        cs={cs}
+                                        companyName={companyName}
+                                        agentName={agentName}
+                                        agentEmail={agentEmail}
+                                        gstNumber={(agencySettings as any)?.gst_number || ""}
+                                    />
+                                )}
+                            </div>
                         </div>
                     </div>
                 </DialogContent>

@@ -39,6 +39,7 @@ export type Database = {
           email_subject_limit: number | null
           gst_number: string | null
           id: string
+          logo_url: string | null
           terms_conditions: string | null
           updated_at: string
           user_id: string
@@ -67,6 +68,7 @@ export type Database = {
           email_subject_limit?: number | null
           gst_number?: string | null
           id?: string
+          logo_url?: string | null
           terms_conditions?: string | null
           updated_at?: string
           user_id: string
@@ -95,6 +97,7 @@ export type Database = {
           email_subject_limit?: number | null
           gst_number?: string | null
           id?: string
+          logo_url?: string | null
           terms_conditions?: string | null
           updated_at?: string
           user_id?: string
@@ -422,6 +425,8 @@ export type Database = {
           markup_percentage: number | null
           net_cost: number | null
           service_type: Database["public"]["Enums"]["booking_service_type"]
+          share_enabled: boolean | null
+          share_token: string | null
           status: Database["public"]["Enums"]["booking_status"] | null
           title: string
           updated_at: string | null
@@ -436,6 +441,8 @@ export type Database = {
           markup_percentage?: number | null
           net_cost?: number | null
           service_type: Database["public"]["Enums"]["booking_service_type"]
+          share_enabled?: boolean | null
+          share_token?: string | null
           status?: Database["public"]["Enums"]["booking_status"] | null
           title: string
           updated_at?: string | null
@@ -450,6 +457,8 @@ export type Database = {
           markup_percentage?: number | null
           net_cost?: number | null
           service_type?: Database["public"]["Enums"]["booking_service_type"]
+          share_enabled?: boolean | null
+          share_token?: string | null
           status?: Database["public"]["Enums"]["booking_status"] | null
           title?: string
           updated_at?: string | null
@@ -627,6 +636,7 @@ export type Database = {
       user_preferences: {
         Row: {
           backup_prompt_dismissed: boolean | null
+          crm_deadline_range: string | null
           crm_filter_presets: Json | null
           crm_filters: Json | null
           crm_last_viewed_activity_at: string | null
@@ -641,6 +651,7 @@ export type Database = {
         }
         Insert: {
           backup_prompt_dismissed?: boolean | null
+          crm_deadline_range?: string | null
           crm_filter_presets?: Json | null
           crm_filters?: Json | null
           crm_last_viewed_activity_at?: string | null
@@ -655,6 +666,7 @@ export type Database = {
         }
         Update: {
           backup_prompt_dismissed?: boolean | null
+          crm_deadline_range?: string | null
           crm_filter_presets?: Json | null
           crm_filters?: Json | null
           crm_last_viewed_activity_at?: string | null
@@ -671,6 +683,7 @@ export type Database = {
       }
       user_profiles: {
         Row: {
+          account_role: string
           avatar_url: string | null
           backup_frequency: string | null
           bio: string | null
@@ -685,11 +698,13 @@ export type Database = {
           google_refresh_token: string | null
           id: string
           last_backup_date: string | null
+          logo_url: string | null
           plan_type: Database["public"]["Enums"]["plan_tier"] | null
           updated_at: string | null
           website: string | null
         }
         Insert: {
+          account_role?: string
           avatar_url?: string | null
           backup_frequency?: string | null
           bio?: string | null
@@ -704,11 +719,13 @@ export type Database = {
           google_refresh_token?: string | null
           id: string
           last_backup_date?: string | null
+          logo_url?: string | null
           plan_type?: Database["public"]["Enums"]["plan_tier"] | null
           updated_at?: string | null
           website?: string | null
         }
         Update: {
+          account_role?: string
           avatar_url?: string | null
           backup_frequency?: string | null
           bio?: string | null
@@ -723,6 +740,7 @@ export type Database = {
           google_refresh_token?: string | null
           id?: string
           last_backup_date?: string | null
+          logo_url?: string | null
           plan_type?: Database["public"]["Enums"]["plan_tier"] | null
           updated_at?: string | null
           website?: string | null
@@ -858,12 +876,629 @@ export type Database = {
           },
         ]
       }
+      client_enquiry_forms: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          description: string | null
+          expires_at: string | null
+          id: string
+          share_token: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          share_token?: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          share_token?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      client_enquiry_responses: {
+        Row: {
+          adult_pax: number
+          agent_note: string | null
+          agent_note_updated_at: string | null
+          avoid: string | null
+          budget: number | null
+          child_pax: number
+          client_email: string
+          client_id: string | null
+          client_name: string | null
+          client_user_id: string | null
+          converted_itinerary_id: string | null
+          currency: string
+          destinations: string
+          end_date: string
+          ending_location: string | null
+          form_id: string
+          id: string
+          infant_pax: number
+          itinerary_last_pushed_at: string | null
+          itinerary_share_url: string | null
+          itinerary_visible_to_client: boolean
+          leisure_day: number | null
+          leisure_time: boolean
+          meal_plan: string | null
+          must_include: string | null
+          raw_payload: Json
+          special_requests: string | null
+          start_date: string
+          starting_location: string
+          status: string
+          submitted_at: string
+          travel_methods: string[]
+          travel_time_preference: string
+          trip_type: string | null
+          viewed_at: string | null
+          workflow_status: string
+        }
+        Insert: {
+          adult_pax?: number
+          agent_note?: string | null
+          agent_note_updated_at?: string | null
+          avoid?: string | null
+          budget?: number | null
+          child_pax?: number
+          client_email: string
+          client_id?: string | null
+          client_name?: string | null
+          client_user_id?: string | null
+          converted_itinerary_id?: string | null
+          currency?: string
+          destinations: string
+          end_date: string
+          ending_location?: string | null
+          form_id: string
+          id?: string
+          infant_pax?: number
+          itinerary_last_pushed_at?: string | null
+          itinerary_share_url?: string | null
+          itinerary_visible_to_client?: boolean
+          leisure_day?: number | null
+          leisure_time?: boolean
+          meal_plan?: string | null
+          must_include?: string | null
+          raw_payload?: Json
+          special_requests?: string | null
+          start_date: string
+          starting_location: string
+          status?: string
+          submitted_at?: string
+          travel_methods?: string[]
+          travel_time_preference?: string
+          trip_type?: string | null
+          viewed_at?: string | null
+          workflow_status?: string
+        }
+        Update: {
+          adult_pax?: number
+          agent_note?: string | null
+          agent_note_updated_at?: string | null
+          avoid?: string | null
+          budget?: number | null
+          child_pax?: number
+          client_email?: string
+          client_id?: string | null
+          client_name?: string | null
+          client_user_id?: string | null
+          converted_itinerary_id?: string | null
+          currency?: string
+          destinations?: string
+          end_date?: string
+          ending_location?: string | null
+          form_id?: string
+          id?: string
+          infant_pax?: number
+          itinerary_last_pushed_at?: string | null
+          itinerary_share_url?: string | null
+          itinerary_visible_to_client?: boolean
+          leisure_day?: number | null
+          leisure_time?: boolean
+          meal_plan?: string | null
+          must_include?: string | null
+          raw_payload?: Json
+          special_requests?: string | null
+          start_date?: string
+          starting_location?: string
+          status?: string
+          submitted_at?: string
+          travel_methods?: string[]
+          travel_time_preference?: string
+          trip_type?: string | null
+          viewed_at?: string | null
+          workflow_status?: string
+        }
+        Relationships: []
+      }
+      client_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_read: boolean
+          response_id: string
+          sender_id: string
+          sender_role: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          response_id: string
+          sender_id: string
+          sender_role: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          response_id?: string
+          sender_id?: string
+          sender_role?: string
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          action: string
+          call_count: number
+          id: string
+          updated_at: string
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          action: string
+          call_count?: number
+          id?: string
+          updated_at?: string
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          action?: string
+          call_count?: number
+          id?: string
+          updated_at?: string
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      razorpay_webhook_events: {
+        Row: {
+          event_id: string
+          event_type: string
+          payload_created_at: number | null
+          processed_at: string
+          subscription_id: string | null
+        }
+        Insert: {
+          event_id: string
+          event_type: string
+          payload_created_at?: number | null
+          processed_at?: string
+          subscription_id?: string | null
+        }
+        Update: {
+          event_id?: string
+          event_type?: string
+          payload_created_at?: number | null
+          processed_at?: string
+          subscription_id?: string | null
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean | null
+          created_at: string | null
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          last_event_created_at: number | null
+          plan_type: Database["public"]["Enums"]["plan_tier"]
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          cancel_at_period_end?: boolean | null
+          created_at?: string | null
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_event_created_at?: number | null
+          plan_type?: Database["public"]["Enums"]["plan_tier"]
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean | null
+          created_at?: string | null
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_event_created_at?: number | null
+          plan_type?: Database["public"]["Enums"]["plan_tier"]
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wikimedia_image_candidates: {
+        Row: {
+          attribution_text: string | null
+          candidate_id: string
+          categories: string[]
+          commons_file_title: string
+          commons_page_id: number
+          commons_page_url: string
+          created_at: string
+          creator: string | null
+          description: string | null
+          distance_metres: number | null
+          duplicate_group_id: string | null
+          file_size: number | null
+          height: number
+          last_checked_at: string
+          latitude: number | null
+          licence_family: string | null
+          licence_name: string | null
+          licence_url: string | null
+          longitude: number | null
+          mime_type: string
+          object_name: string | null
+          perceptual_hash: string | null
+          quality_metrics: Json | null
+          revision_timestamp: string | null
+          sha1: string | null
+          source_url: string
+          thumbnail_url: string | null
+          updated_at: string
+          url_verified: boolean
+          width: number
+        }
+        Insert: {
+          attribution_text?: string | null
+          candidate_id?: string
+          categories?: string[]
+          commons_file_title: string
+          commons_page_id: number
+          commons_page_url: string
+          created_at?: string
+          creator?: string | null
+          description?: string | null
+          distance_metres?: number | null
+          duplicate_group_id?: string | null
+          file_size?: number | null
+          height?: number
+          last_checked_at?: string
+          latitude?: number | null
+          licence_family?: string | null
+          licence_name?: string | null
+          licence_url?: string | null
+          longitude?: number | null
+          mime_type?: string
+          object_name?: string | null
+          perceptual_hash?: string | null
+          quality_metrics?: Json | null
+          revision_timestamp?: string | null
+          sha1?: string | null
+          source_url: string
+          thumbnail_url?: string | null
+          updated_at?: string
+          url_verified?: boolean
+          width?: number
+        }
+        Update: {
+          attribution_text?: string | null
+          candidate_id?: string
+          categories?: string[]
+          commons_file_title?: string
+          commons_page_id?: number
+          commons_page_url?: string
+          created_at?: string
+          creator?: string | null
+          description?: string | null
+          distance_metres?: number | null
+          duplicate_group_id?: string | null
+          file_size?: number | null
+          height?: number
+          last_checked_at?: string
+          latitude?: number | null
+          licence_family?: string | null
+          licence_name?: string | null
+          licence_url?: string | null
+          longitude?: number | null
+          mime_type?: string
+          object_name?: string | null
+          perceptual_hash?: string | null
+          quality_metrics?: Json | null
+          revision_timestamp?: string | null
+          sha1?: string | null
+          source_url?: string
+          thumbnail_url?: string | null
+          updated_at?: string
+          url_verified?: boolean
+          width?: number
+        }
+        Relationships: []
+      }
+      wikimedia_image_jobs: {
+        Row: {
+          attempts: number
+          completed_at: string | null
+          created_at: string
+          job_id: string
+          last_error: string | null
+          locked_at: string | null
+          max_attempts: number
+          request_payload: Json
+          result_payload: Json | null
+          scheduled_for: string
+          status: string
+          stop_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          completed_at?: string | null
+          created_at?: string
+          job_id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          request_payload: Json
+          result_payload?: Json | null
+          scheduled_for?: string
+          status?: string
+          stop_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          completed_at?: string | null
+          created_at?: string
+          job_id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          request_payload?: Json
+          result_payload?: Json | null
+          scheduled_for?: string
+          status?: string
+          stop_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      wikimedia_image_rankings: {
+        Row: {
+          aspect_ratio_score: number
+          candidate_id: string
+          category_score: number
+          confidence_level: string
+          context_score: number
+          entity_score: number
+          geographic_score: number
+          metadata_score: number
+          ranking_algorithm_version: string
+          ranking_id: string
+          ranking_reasons: string[]
+          ranking_timestamp: string
+          search_id: string
+          technical_quality_score: number
+          total_score: number
+          warnings: string[]
+        }
+        Insert: {
+          aspect_ratio_score?: number
+          candidate_id: string
+          category_score?: number
+          confidence_level: string
+          context_score?: number
+          entity_score?: number
+          geographic_score?: number
+          metadata_score?: number
+          ranking_algorithm_version?: string
+          ranking_id?: string
+          ranking_reasons?: string[]
+          ranking_timestamp?: string
+          search_id: string
+          technical_quality_score?: number
+          total_score?: number
+          warnings?: string[]
+        }
+        Update: {
+          aspect_ratio_score?: number
+          candidate_id?: string
+          category_score?: number
+          confidence_level?: string
+          context_score?: number
+          entity_score?: number
+          geographic_score?: number
+          metadata_score?: number
+          ranking_algorithm_version?: string
+          ranking_id?: string
+          ranking_reasons?: string[]
+          ranking_timestamp?: string
+          search_id?: string
+          technical_quality_score?: number
+          total_score?: number
+          warnings?: string[]
+        }
+        Relationships: []
+      }
+      wikimedia_image_searches: {
+        Row: {
+          canonical_entity: string
+          created_at: string
+          expires_at: string
+          location: string
+          query_version: string
+          ranking_algorithm_version: string
+          result_payload: Json
+          search_id: string
+          search_status: string
+          search_timestamp: string
+          stop_id: string
+        }
+        Insert: {
+          canonical_entity: string
+          created_at?: string
+          expires_at: string
+          location?: string
+          query_version?: string
+          ranking_algorithm_version?: string
+          result_payload?: Json
+          search_id?: string
+          search_status?: string
+          search_timestamp?: string
+          stop_id: string
+        }
+        Update: {
+          canonical_entity?: string
+          created_at?: string
+          expires_at?: string
+          location?: string
+          query_version?: string
+          ranking_algorithm_version?: string
+          result_payload?: Json
+          search_id?: string
+          search_status?: string
+          search_timestamp?: string
+          stop_id?: string
+        }
+        Relationships: []
+      }
+      selected_destination_images: {
+        Row: {
+          candidate_id: string | null
+          canonical_entity: string
+          created_at: string
+          destination_or_stop_id: string
+          expires_at: string
+          last_verified_at: string
+          location: string
+          ranking_version: string
+          response_payload: Json
+          search_id: string | null
+          selection_status: string
+          updated_at: string
+        }
+        Insert: {
+          candidate_id?: string | null
+          canonical_entity: string
+          created_at?: string
+          destination_or_stop_id: string
+          expires_at: string
+          last_verified_at?: string
+          location?: string
+          ranking_version?: string
+          response_payload?: Json
+          search_id?: string | null
+          selection_status: string
+          updated_at?: string
+        }
+        Update: {
+          candidate_id?: string | null
+          canonical_entity?: string
+          created_at?: string
+          destination_or_stop_id?: string
+          expires_at?: string
+          last_verified_at?: string
+          location?: string
+          ranking_version?: string
+          response_payload?: Json
+          search_id?: string | null
+          selection_status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      check_and_increment_rate_limit: {
+        Args: {
+          p_user_id: string
+          p_action: string
+          p_window_start: string
+          p_max_calls: number
+        }
+        Returns: {
+          allowed: boolean
+          current_count: number
+        }[]
+      }
+      delete_photo_collection_atomic: {
+        Args: {
+          target_collection_id: string
+          target_user_id: string
+        }
+        Returns: undefined
+      }
       generate_trip_id: { Args: never; Returns: string }
+      get_user_bootstrap_data: {
+        Args: { target_user_id: string }
+        Returns: Json
+      }
+      replace_trip_line_items: {
+        Args: {
+          target_itinerary_id: string
+          items: Json
+        }
+        Returns: undefined
+      }
+      update_itinerary_status_atomic: {
+        Args: {
+          target_trip_id: string
+          target_user_id: string
+          next_status: string
+          next_workflow_status?: string | null
+          old_status_fallback?: string
+          event_notes?: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       booking_service_type: "flight" | "cab" | "bus" | "train" | "hotel"
@@ -999,6 +1634,16 @@ export const Constants = {
     Enums: {
       booking_service_type: ["flight", "cab", "bus", "train", "hotel"],
       booking_status: ["draft", "quoted", "confirmed", "cancelled"],
+      plan_tier: ["starter", "pro", "agency"],
+      subscription_status: [
+        "active",
+        "past_due",
+        "cancelled",
+        "created",
+        "authenticated",
+        "halted",
+        "pending",
+      ],
     },
   },
 } as const

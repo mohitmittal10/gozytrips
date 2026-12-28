@@ -9,26 +9,43 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
-const protectedRoutes = ['/the-lab', '/profile', '/clients', '/crm', '/leads', '/token-usage'];
+const protectedRoutes = [
+  '/the-lab',
+  '/profile',
+  '/clients',
+  '/crm',
+  '/bookings',
+  '/leads',
+  '/token-usage',
+];
+
+function isProtectedAgentPath(pathname: string): boolean {
+  if (protectedRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+    return true;
+  }
+  return pathname.startsWith('/itinerary/') && pathname.includes('/editor');
+}
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, loading } = useAuth();
+  const { user, userProfile, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
-  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
-  const isClientRole = user?.user_metadata?.role === 'client';
+  const isProtectedRoute = isProtectedAgentPath(pathname);
+  const isClientRole =
+    user?.app_metadata?.role === 'client' ||
+    user?.user_metadata?.role === 'client' ||
+    userProfile?.account_role === 'client';
 
   useEffect(() => {
     if (!loading && !user && isProtectedRoute) {
-      router.push(`/auth/login?redirect=${pathname}`);
+      router.push(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
     } else if (!loading && user && isClientRole && isProtectedRoute) {
       // Clients are restricted from internal agency tools and CRM surfaces
       router.push('/');
     }
   }, [user, loading, router, pathname, isProtectedRoute, isClientRole]);
 
-  // Only show the loading state if we are trying to access a protected route
   if (loading && isProtectedRoute) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#050505]">
@@ -40,13 +57,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
-  // If user is not authenticated and trying to access a protected route,
-  // return null to prevent flash of content before redirect
-  if (!user && isProtectedRoute) {
+  // Prevent flash of protected agency content for unauthenticated visitors or client accounts
+  if (isProtectedRoute && (!user || isClientRole)) {
     return null;
   }
 
-  // On public routes, or when user is authenticated on protected routes, show children
   return <>{children}</>;
 }
-

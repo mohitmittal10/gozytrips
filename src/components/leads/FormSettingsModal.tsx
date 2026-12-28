@@ -7,6 +7,18 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { GlassDatePicker } from "@/components/ui/glass-date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  LEADS_DROPDOWN_TRIGGER_CLS,
+  LEADS_DROPDOWN_CONTENT_CLS,
+  LEADS_DROPDOWN_ITEM_CLS,
+} from "./constants";
 import type { ClientEnquiryForm, EnquiryFormStatus } from "@/types/enquiry";
 
 interface FormSettingsModalProps {
@@ -34,7 +46,12 @@ export function FormSettingsModal({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        const hasOpenPopup = Boolean(
+          document.querySelector('[data-radix-popper-content-wrapper]')
+        );
+        if (!hasOpenPopup) onClose();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -208,15 +225,28 @@ export function FormSettingsModal({
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5">
                 <Globe className="inline w-3.5 h-3.5 mr-1 text-[#FF5C33]" /> Availability
               </label>
-              <select
+              <Select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as EnquiryFormStatus)}
-                className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF5C33]"
+                onValueChange={(value) => setStatus(value as EnquiryFormStatus)}
               >
-                <option value="active">Active (Accepting responses)</option>
-                <option value="draft">Paused / Draft (Clients blocked)</option>
-                <option value="archived">Archived</option>
-              </select>
+                <SelectTrigger
+                  aria-label="Availability"
+                  className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "w-full h-10 px-3 text-sm")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={cn(LEADS_DROPDOWN_CONTENT_CLS, "z-[70]")}>
+                  <SelectItem value="active" className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>
+                    Active (Accepting responses)
+                  </SelectItem>
+                  <SelectItem value="draft" className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>
+                    Paused / Draft (Clients blocked)
+                  </SelectItem>
+                  <SelectItem value="archived" className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>
+                    Archived
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div>
@@ -228,7 +258,7 @@ export function FormSettingsModal({
                 onChange={setExpiresAt}
                 clearable
                 placeholder="No expiry date"
-                className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-sm text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "w-full h-10 px-3 text-sm")}
               />
             </div>
           </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import type { Database } from '@/types/supabase';
@@ -20,7 +20,9 @@ interface UserProfile {
   website: string | null;
   brand_color: string | null;
   logo_url?: string | null;
-  google_refresh_token: string | null;
+  has_google_backup?: boolean;
+  account_role?: 'agent' | 'client';
+  plan_type?: string | null;
   google_drive_folder_id: string | null;
   backup_frequency: string | null;
   last_backup_date: string | null;
@@ -170,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase
         .from('user_profiles')
-        .select('*')
+        .select('id, email, full_name, avatar_url, bio, company_name, business_email, business_phone, website, brand_color, logo_url, google_drive_folder_id, backup_frequency, last_backup_date, plan_type, account_role, created_at, updated_at')
         .eq('id', userId)
         .maybeSingle();
 
@@ -231,25 +233,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     if (user) {
       await fetchUserProfile(user.id);
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
-  const refreshSettings = async () => {
+  const refreshSettings = useCallback(async () => {
     if (user) {
       await fetchAgencySettings(user.id);
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
-  const refreshPreferences = async () => {
+  const refreshPreferences = useCallback(async () => {
     if (user) {
       await fetchUserPreferences(user.id);
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
-  const updatePreferences = async (updates: Partial<UserPreferences>) => {
+  const updatePreferences = useCallback(async (updates: Partial<UserPreferences>) => {
     if (!user) return;
 
     try {
@@ -273,9 +278,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Error updating user preferences:', error);
       throw error;
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, supabase]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     try {
       // Log logout before clearing the session
       if (user) {
@@ -291,21 +297,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Error signing out:', error);
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, supabase, router]);
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      userProfile,
+      agencySettings,
+      userPreferences,
+      loading,
+      signOut,
+      refreshProfile,
+      refreshSettings,
+      refreshPreferences,
+      updatePreferences,
+    }),
+    [
+      user,
+      userProfile,
+      agencySettings,
+      userPreferences,
+      loading,
+      signOut,
+      refreshProfile,
+      refreshSettings,
+      refreshPreferences,
+      updatePreferences,
+    ]
+  );
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      userProfile, 
-      agencySettings, 
-      userPreferences, 
-      loading, 
-      signOut, 
-      refreshProfile, 
-      refreshSettings, 
-      refreshPreferences,
-      updatePreferences
-    }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

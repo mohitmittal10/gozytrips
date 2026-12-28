@@ -156,37 +156,37 @@ export const CRM_PAGINATION_CONFIG = {
     maxVisiblePages: 5,
 } as const;
 
-/** Shared compact enterprise UI token map across all CRM views. */
+/** Shared balanced UI token map across all CRM views (aligned with The Lab). */
 export const CRM_UI = {
     pageTitle:
-        "text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 min-w-0",
+        "text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5 min-w-0",
     pageSubtitle:
-        "text-xs text-slate-600 dark:text-zinc-400 mt-0.5 font-medium truncate",
+        "text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5 font-medium truncate",
     primaryCtaBtn:
-        "h-8 px-3 aurora-gradient text-slate-900 dark:text-white border-none rounded-lg text-xs font-bold transition-all hover:brightness-110 active:scale-[0.98] inline-flex items-center gap-1.5 shrink-0 cursor-pointer",
+        "h-9 px-3.5 aurora-gradient text-slate-900 dark:text-white border-none rounded-lg text-[13px] font-bold transition-all hover:brightness-110 active:scale-[0.98] inline-flex items-center gap-1.5 shrink-0 cursor-pointer",
     surfaceCard:
-        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-xl shadow-sm dark:shadow-lg",
+        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl shadow-sm dark:shadow-lg",
     surfaceInteractive:
-        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-xl shadow-sm dark:shadow-lg hover:border-primary/40 transition-all cursor-pointer group",
+        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl shadow-sm dark:shadow-lg hover:border-primary/40 transition-all cursor-pointer group",
     toolbarCard:
-        "bg-white/75 dark:bg-white/[0.035] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-xl p-2 shadow-sm dark:shadow-lg relative overflow-hidden",
-    controlHeight: "h-8",
-    controlIconBtn: "h-8 w-8 p-0 rounded-lg",
-    controlBtn: "h-8 px-2.5 text-xs font-semibold rounded-lg",
+        "bg-white/75 dark:bg-white/[0.035] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl p-2.5 shadow-sm dark:shadow-lg relative overflow-hidden",
+    controlHeight: "h-9",
+    controlIconBtn: "h-9 w-9 p-0 rounded-lg",
+    controlBtn: "h-9 px-3 text-[13px] font-semibold rounded-lg",
     controlInput:
-        "h-8 pl-8 pr-7 rounded-lg text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/20",
+        "h-9 pl-9 pr-8 rounded-lg text-[13px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/20",
     tableCard:
-        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm dark:shadow-lg rounded-xl overflow-hidden",
+        "bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm dark:shadow-lg rounded-2xl overflow-hidden",
     tableHeadRow:
-        "border-b border-slate-200/90 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400 font-semibold bg-slate-100/70 dark:bg-white/[0.02]",
-    tableHeadCell: "px-3 py-2 font-semibold whitespace-nowrap",
+        "border-b border-slate-200/90 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-zinc-400 font-semibold bg-slate-100/70 dark:bg-white/[0.02]",
+    tableHeadCell: "px-3.5 py-2.5 font-semibold whitespace-nowrap",
     tableRow:
         "border-b border-slate-200/70 dark:border-white/5 hover:bg-slate-100/80 dark:hover:bg-white/5 transition-colors cursor-pointer group",
-    tableCell: "px-3 py-2 text-xs align-middle",
+    tableCell: "px-3.5 py-2.5 text-[13px] align-middle",
     sectionTitle:
-        "text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200 flex items-center gap-1.5",
-    compactBadge: "text-[10px] font-semibold px-1.5 py-0 rounded-full leading-4",
+        "text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200 flex items-center gap-1.5",
+    compactBadge: "text-[11px] font-semibold px-2 py-0 rounded-full leading-5",
     sheetSection:
-        "p-3 sm:p-3.5 bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-xl space-y-2.5 shadow-sm",
+        "p-3.5 sm:p-4 bg-white/65 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl space-y-3 shadow-sm",
     iconPlaque: "rounded-lg bg-primary/10 flex items-center justify-center shrink-0",
 } as const;

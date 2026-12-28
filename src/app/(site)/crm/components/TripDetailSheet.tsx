@@ -351,29 +351,52 @@ export const TripDetailSheet = ({
             }));
         }
 
-        // 2. Pricing config manualOptions
+        // 2. Pricing config manualOptions (skip incomplete linked logistics entities)
         const manualOptions = (pricingConfig?.manualOptions || []) as any[];
         if (manualOptions.length > 0) {
-            const totalPaxCount = (pricingConfig?.adultPax || trip?.adult_pax || 2) +
-                (pricingConfig?.childPax || trip?.child_pax || 0) +
-                (pricingConfig?.infantPax || trip?.infant_pax || 0);
-
-            return manualOptions.map((opt: any) => {
-                const qty = opt.type === "per-person" ? (totalPaxCount || 1) : 1;
-                const net = (Number(opt.amount) || 0) * qty;
-                const markupVal = typeof opt.markupValue === "number" ? opt.markupValue : (pricingConfig.markupValue || 0);
-                const markupPct = opt.markupType === "flat" ? (net > 0 ? (markupVal / net) * 100 : 0) : markupVal;
-                const gross = opt.markupType === "flat" ? net + markupVal : net * (1 + markupVal / 100);
-                return {
-                    id: opt.id || Math.random().toString(),
-                    title: opt.name || "Custom Line Item",
-                    category: (opt.category || "Other").toLowerCase(),
-                    netCost: net,
-                    markupPct: Math.round(markupPct),
-                    grossCost: gross,
-                    currency: tripCurrency,
-                };
+            const completeManualOptions = manualOptions.filter((opt: any) => {
+                if (!opt?.linkedItemId) return true;
+                const data = trip?.itinerary_data;
+                if (opt.category === "Hotel") {
+                    const h = (data?.hotels || []).find((x: any) => x.id === opt.linkedItemId);
+                    return !!(h && isLogisticsComplete(h, "hotel"));
+                }
+                if (opt.category === "Flight") {
+                    const f = (data?.flights || []).find((x: any) => x.id === opt.linkedItemId);
+                    return !!(f && isLogisticsComplete(f, "flight"));
+                }
+                if (opt.category === "Transport") {
+                    const c = (data?.cabs || []).find((x: any) => x.id === opt.linkedItemId);
+                    if (c) return isLogisticsComplete(c, "cab");
+                    const b = (data?.buses || []).find((x: any) => x.id === opt.linkedItemId);
+                    if (b) return isLogisticsComplete(b, "bus");
+                    return false;
+                }
+                return true;
             });
+
+            if (completeManualOptions.length > 0) {
+                const totalPaxCount = (pricingConfig?.adultPax || trip?.adult_pax || 2) +
+                    (pricingConfig?.childPax || trip?.child_pax || 0) +
+                    (pricingConfig?.infantPax || trip?.infant_pax || 0);
+
+                return completeManualOptions.map((opt: any) => {
+                    const qty = opt.type === "per-person" ? (totalPaxCount || 1) : 1;
+                    const net = (Number(opt.amount) || 0) * qty;
+                    const markupVal = typeof opt.markupValue === "number" ? opt.markupValue : (pricingConfig.markupValue || 0);
+                    const markupPct = opt.markupType === "flat" ? (net > 0 ? (markupVal / net) * 100 : 0) : markupVal;
+                    const gross = opt.markupType === "flat" ? net + markupVal : net * (1 + markupVal / 100);
+                    return {
+                        id: opt.id || Math.random().toString(),
+                        title: opt.name || "Custom Line Item",
+                        category: (opt.category || "Other").toLowerCase(),
+                        netCost: net,
+                        markupPct: Math.round(markupPct),
+                        grossCost: gross,
+                        currency: tripCurrency,
+                    };
+                });
+            }
         }
 
         // 3. Auto-derived line items from hotels, flights, cabs, buses, and day activities
@@ -442,12 +465,12 @@ export const TripDetailSheet = ({
 
                 {trip && (
                     <Tabs defaultValue="overview" className="w-full">
-                        <TabsList className="grid w-full grid-cols-5 h-8 bg-white/60 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl p-0.5 mb-3.5">
-                            <TabsTrigger value="overview" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Overview</TabsTrigger>
-                            <TabsTrigger value="itinerary" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Days</TabsTrigger>
-                            <TabsTrigger value="logistics" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Logistics</TabsTrigger>
-                            <TabsTrigger value="finances" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Finances</TabsTrigger>
-                            <TabsTrigger value="inclusions" className="text-[11px] h-7 px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Policies</TabsTrigger>
+                        <TabsList className="flex sm:grid w-full sm:grid-cols-5 h-auto sm:h-8 overflow-x-auto no-scrollbar bg-white/60 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl p-0.5 mb-3.5 gap-0.5">
+                            <TabsTrigger value="overview" className="flex-1 min-w-fit whitespace-nowrap text-[11px] h-7 px-2.5 sm:px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Overview</TabsTrigger>
+                            <TabsTrigger value="itinerary" className="flex-1 min-w-fit whitespace-nowrap text-[11px] h-7 px-2.5 sm:px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Days</TabsTrigger>
+                            <TabsTrigger value="logistics" className="flex-1 min-w-fit whitespace-nowrap text-[11px] h-7 px-2.5 sm:px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Logistics</TabsTrigger>
+                            <TabsTrigger value="finances" className="flex-1 min-w-fit whitespace-nowrap text-[11px] h-7 px-2.5 sm:px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Finances</TabsTrigger>
+                            <TabsTrigger value="inclusions" className="flex-1 min-w-fit whitespace-nowrap text-[11px] h-7 px-2.5 sm:px-1 data-[state=active]:bg-primary/10 dark:data-[state=active]:bg-primary/20 data-[state=active]:text-primary dark:data-[state=active]:text-white text-slate-600 dark:text-zinc-400 font-semibold rounded-lg truncate">Policies</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-3 focus-visible:outline-none">
@@ -958,7 +981,7 @@ export const TripDetailSheet = ({
                                             )}
                                         </div>
 
-                                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-white/5 text-center">
+                                        <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-white/5 text-center">
                                             <div className="p-2 rounded-lg bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/5">
                                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Net Cost</p>
                                                 <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 mt-0.5 tabular-nums">

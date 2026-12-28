@@ -28,6 +28,11 @@ import { FormField } from "@/components/ui/form-field";
 import { EnquiryHistory } from "@/components/vendor/EnquiryHistory";
 import { validateEmail } from "@/lib/security/input-sanitizer";
 import { cn } from "@/lib/utils";
+import {
+  LEADS_DROPDOWN_TRIGGER_CLS,
+  LEADS_DROPDOWN_CONTENT_CLS,
+  LEADS_DROPDOWN_ITEM_CLS,
+} from "@/components/leads/constants";
 
 
 const ICON_MAP: Record<string, any> = {
@@ -443,9 +448,7 @@ export default function VendorEnquiry() {
         <Card className="bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-xl rounded-2xl">
           <CardHeader className="pb-4 border-b border-slate-200 dark:border-white/5">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
-                {React.createElement(activeType.icon, { className: "w-5 h-5 text-primary" })}
-              </div>
+              {React.createElement(activeType.icon, { className: "w-5 h-5 text-primary shrink-0" })}
               <CardTitle className="text-lg font-bold text-slate-900 dark:text-white">{activeType.label} Enquiry</CardTitle>
             </div>
             <CardDescription className="text-slate-600 dark:text-zinc-400 text-xs">
@@ -459,13 +462,13 @@ export default function VendorEnquiry() {
                 <div className="space-y-1.5">
                   <Label className="text-xs text-slate-700 dark:text-zinc-300 uppercase tracking-wider font-semibold">Link to Client</Label>
                   <Select value={clientId || "none"} onValueChange={(v) => setClientId(v === "none" ? null : v)}>
-                    <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-10 text-sm rounded-xl">
+                    <SelectTrigger className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "h-10 text-sm")}>
                       <SelectValue placeholder="Select client..." />
                     </SelectTrigger>
-                    <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
-                      <SelectItem value="none">No Client</SelectItem>
+                    <SelectContent className={LEADS_DROPDOWN_CONTENT_CLS}>
+                      <SelectItem value="none" className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>No Client</SelectItem>
                       {clients.map(c => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        <SelectItem key={c.id} value={c.id} className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>{c.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -473,13 +476,13 @@ export default function VendorEnquiry() {
                 <div className="space-y-1.5">
                   <Label className="text-xs text-slate-700 dark:text-zinc-300 uppercase tracking-wider font-semibold">Link to Itinerary</Label>
                   <Select value={itineraryId || "none"} onValueChange={(v) => setItineraryId(v === "none" ? null : v)}>
-                    <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-10 text-sm rounded-xl">
+                    <SelectTrigger className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "h-10 text-sm")}>
                       <SelectValue placeholder="Select itinerary..." />
                     </SelectTrigger>
-                    <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
-                      <SelectItem value="none">No Itinerary</SelectItem>
+                    <SelectContent className={LEADS_DROPDOWN_CONTENT_CLS}>
+                      <SelectItem value="none" className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>No Itinerary</SelectItem>
                       {userItineraries.map(i => (
-                        <SelectItem key={i.id} value={i.id}>{i.title}</SelectItem>
+                        <SelectItem key={i.id} value={i.id} className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>{i.title}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -494,7 +497,7 @@ export default function VendorEnquiry() {
                 <FormField label="Destination" value={destination} onChange={setDestination} placeholder="e.g. Manali, Himachal Pradesh" required />
                 <FormField label="Travel Dates" value={travelDates} onChange={setTravelDates} placeholder="e.g. 15 Apr - 22 Apr 2026" required />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
                 <FormField label="Adults" value={adults} onChange={setAdults} type="number" />
                 <FormField label="Children" value={children} onChange={setChildren} type="number" />
                 <FormField label="Infants" value={infants} onChange={setInfants} type="number" />
@@ -513,12 +516,12 @@ export default function VendorEnquiry() {
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label className="text-xs text-slate-700 dark:text-zinc-300 uppercase tracking-wider font-semibold">Meal Plan</Label>
                     <Select value={mealPlan} onValueChange={setMealPlan}>
-                      <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-10 text-sm rounded-xl">
+                      <SelectTrigger className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "h-10 text-sm")}>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
+                      <SelectContent className={LEADS_DROPDOWN_CONTENT_CLS}>
                         {mealPlans.map(mp => (
-                          <SelectItem key={mp.value} value={mp.value}>{mp.label}</SelectItem>
+                          <SelectItem key={mp.value} value={mp.value} className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>{mp.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -531,12 +534,12 @@ export default function VendorEnquiry() {
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label className="text-xs text-slate-700 dark:text-zinc-300 uppercase tracking-wider font-semibold">Vehicle Type</Label>
                     <Select value={vehicleType} onValueChange={setVehicleType}>
-                      <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-10 text-sm rounded-xl">
+                      <SelectTrigger className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "h-10 text-sm")}>
                         <SelectValue placeholder="Select vehicle..." />
                       </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
+                      <SelectContent className={LEADS_DROPDOWN_CONTENT_CLS}>
                         {vehicleTypes.map(vt => (
-                          <SelectItem key={vt.value} value={vt.value}>{vt.label}</SelectItem>
+                          <SelectItem key={vt.value} value={vt.value} className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>{vt.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -561,12 +564,12 @@ export default function VendorEnquiry() {
                 <div className="space-y-1.5">
                   <Label className="text-xs text-slate-700 dark:text-zinc-300 uppercase tracking-wider font-semibold">Coverage Type</Label>
                   <Select value={coverageType} onValueChange={setCoverageType}>
-                    <SelectTrigger className="bg-white/60 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white h-10 text-sm rounded-xl">
+                    <SelectTrigger className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "h-10 text-sm")}>
                       <SelectValue placeholder="Select coverage..." />
                     </SelectTrigger>
-                    <SelectContent className="bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-2xl border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
+                    <SelectContent className={LEADS_DROPDOWN_CONTENT_CLS}>
                       {coverageTypes.map(ct => (
-                        <SelectItem key={ct.value} value={ct.value}>{ct.label}</SelectItem>
+                        <SelectItem key={ct.value} value={ct.value} className={cn(LEADS_DROPDOWN_ITEM_CLS, "text-sm")}>{ct.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -626,9 +629,7 @@ export default function VendorEnquiry() {
         <div className="space-y-4">
           {!hasGenerated && !isGenerating ? (
             <div className="flex flex-col items-center justify-center h-full min-h-[420px] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8 shadow-xl">
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary shadow-inner">
-                <Sparkles className="w-7 h-7 text-primary" />
-              </div>
+              <Sparkles className="w-10 h-10 text-primary mb-4" />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">AI Email Preview</h3>
               <p className="text-sm text-slate-600 dark:text-zinc-400 text-center max-w-xs leading-relaxed">
                 Fill in the enquiry details and click "Generate with AI" to construct a polished vendor outreach email.

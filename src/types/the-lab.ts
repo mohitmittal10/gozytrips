@@ -5,8 +5,8 @@ import type { TravelItineraryOutput } from "@/ai/flows/generate-travel-itinerary
 import { type HotelInfo, type FlightInfo, type CabInfo, type BusInfo } from "@/components/hotel-flight-editor";
 import { type PricingConfig } from "@/types/pricing";
 
-// Regex: location names — letters, numbers, spaces, commas, hyphens, apostrophes, dots, parentheses, ampersands, slashes
-const LOCATION_REGEX = /^[a-zA-Z0-9\s,\.\-'\u00C0-\u024F\(\)\&\/\+]+$/;
+// Regex: location names — letters, numbers, spaces, commas, hyphens, dashes, apostrophes, dots, parentheses, ampersands, slashes
+const LOCATION_REGEX = /^[a-zA-Z0-9\s,\.\-'\u2013\u2014\u2019\u00C0-\u024F\(\)\&\/\+]+$/;
 
 export const formSchema = z.object({
   startingLocation: z
@@ -17,8 +17,9 @@ export const formSchema = z.object({
   endingLocation: z
     .string()
     .max(100, "Ending location is too long (max 100 characters).")
-    .optional()
-    .refine((v) => !v || LOCATION_REGEX.test(v.trim()), "Location names should only contain letters, spaces, and punctuation."),
+    .nullish()
+    .transform((v) => (v ?? "").trim())
+    .refine((v) => !v || LOCATION_REGEX.test(v), "Location names should only contain letters, spaces, and punctuation."),
   startDate: z.preprocess(
     (val) => (typeof val === "string" && val.trim() ? new Date(val) : val),
     z.date({ required_error: "Start date is required.", invalid_type_error: "Please enter a valid start date." })
@@ -51,12 +52,12 @@ export const formSchema = z.object({
   mustInclude: z
     .string()
     .max(500, "Must-include list is too long (max 500 characters).")
-    .optional()
+    .nullish()
     .transform((v) => sanitizeText(v, 500)),
   avoid: z
     .string()
     .max(500, "Avoid list is too long (max 500 characters).")
-    .optional()
+    .nullish()
     .transform((v) => sanitizeText(v, 500)),
   leisureTime: z.boolean().default(false),
   leisureDay: z.preprocess(
@@ -73,7 +74,7 @@ export const formSchema = z.object({
   daywiseDestinations: z
     .string()
     .max(10000, "Day-wise plan is too long (max 10,000 characters).")
-    .optional()
+    .nullish()
     .transform((v) => sanitizeText(v, 10000)),
   hotels: z.array(z.object({
     id: z.string().default(() => `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),

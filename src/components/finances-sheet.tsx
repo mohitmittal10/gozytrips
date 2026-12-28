@@ -110,23 +110,23 @@ export function FinancesSheet({ trip, isOpen, onOpenChange }: FinancesSheetProps
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-4 mt-6">
-          <div className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 rounded-xl flex flex-col items-center justify-center">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5 sm:gap-4 mt-5 sm:mt-6">
+          <div className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-3 sm:p-4 rounded-xl flex flex-col items-center justify-center">
             <span className="text-xs text-slate-600 dark:text-zinc-400 font-semibold uppercase tracking-wider">Total Net</span>
-            <span className="text-xl font-bold text-slate-900 dark:text-white">{currencySymbol}{metrics.totalNet.toFixed(2)}</span>
+            <span className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">{currencySymbol}{metrics.totalNet.toFixed(2)}</span>
           </div>
-          <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl flex flex-col items-center justify-center">
+          <div className="bg-emerald-500/10 border border-emerald-500/20 p-3 sm:p-4 rounded-xl flex flex-col items-center justify-center">
             <span className="text-xs text-emerald-700 dark:text-green-400 font-semibold uppercase tracking-wider">Est. Profit</span>
-            <span className="text-xl font-bold text-emerald-700 dark:text-green-400">{currencySymbol}{metrics.totalMarkupAmount.toFixed(2)}</span>
+            <span className="text-lg sm:text-xl font-bold text-emerald-700 dark:text-green-400">{currencySymbol}{metrics.totalMarkupAmount.toFixed(2)}</span>
           </div>
-          <div className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 rounded-xl flex flex-col items-center justify-center">
+          <div className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-3 sm:p-4 rounded-xl flex flex-col items-center justify-center">
             <span className="text-xs text-slate-600 dark:text-zinc-400 font-semibold uppercase tracking-wider">Client Gross</span>
-            <span className="text-xl font-bold text-slate-900 dark:text-white">{currencySymbol}{metrics.totalGross.toFixed(2)}</span>
+            <span className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">{currencySymbol}{metrics.totalGross.toFixed(2)}</span>
           </div>
         </div>
 
-        <div className="mt-8 space-y-4">
-          <div className="flex justify-between items-center">
+        <div className="mt-6 sm:mt-8 space-y-4">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h3 className="font-bold text-lg text-slate-900 dark:text-white">Line Items</h3>
             <Button variant="outline" size="sm" onClick={copyInvoiceLink} className="h-8 text-xs border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-white/10 gap-2 cursor-pointer font-semibold rounded-xl">
               <ExternalLink className="w-3.5 h-3.5" />

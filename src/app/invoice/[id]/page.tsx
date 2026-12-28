@@ -8,26 +8,52 @@ import { DEFAULT_CURRENCY } from "@/types/pricing";
 
 export const revalidate = 0; // Dynamic rendering
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabaseAdmin = createAdminClient();
-
-  // 1. Fetch itinerary securely (narrow columns — never select refresh tokens)
-  const { data: itinData, error: itinError } = await supabaseAdmin
-    .from("itineraries")
-    .select("id, user_id, title, starting_location, ending_location, start_date, end_date, currency, client_price, tax_percentage, share_token, share_enabled, itinerary_data")
-    .or(`share_token.eq.${id},id.eq.${id}`)
-    .single();
-
-  if (itinError || !itinData) {
+  if (!id || (!UUID_RE.test(id) && !SHARE_TOKEN_RE.test(id))) {
     return notFound();
   }
 
-  // If accessed via internal UUID instead of share_token, verify caller is the authenticated owner
-  if (itinData.share_token !== id) {
+  const supabaseAdmin = createAdminClient();
+  const selectColumns =
+    "id, user_id, title, starting_location, ending_location, start_date, end_date, currency, client_price, tax_percentage, share_token, share_enabled, itinerary_data";
+
+  // 1. Fetch itinerary securely without PostgREST filter string interpolation
+  let itinData: any = null;
+  let matchedByShareToken = false;
+
+  const { data: byTokenData } = await supabaseAdmin
+    .from("itineraries")
+    .select(selectColumns)
+    .eq("share_token", id)
+    .maybeSingle();
+
+  if (byTokenData) {
+    itinData = byTokenData;
+    matchedByShareToken = true;
+  } else if (UUID_RE.test(id)) {
+    const { data: byIdData } = await supabaseAdmin
+      .from("itineraries")
+      .select(selectColumns)
+      .eq("id", id)
+      .maybeSingle();
+    itinData = byIdData;
+  }
+
+  if (!itinData) {
+    return notFound();
+  }
+
+  if (matchedByShareToken) {
+    // Public share-token access requires sharing to be explicitly enabled
     if (!itinData.share_enabled) {
       return notFound();
     }
+  } else {
+    // Internal UUID access is restricted to the authenticated owner (even if unshared)
     const { createServerComponentClient } = await import("@/lib/supabase/server");
     const userClient = await createServerComponentClient();
     const { data: { user } } = await userClient.auth.getUser();
@@ -130,24 +156,24 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
 
         <Card className="shadow-lg border-zinc-200 dark:border-zinc-800 overflow-hidden">
-          <CardHeader className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 pb-8">
-            <div className="flex justify-between items-start">
-              <div>
-                <CardTitle className="text-2xl font-semibold mb-2">{itinerary.title}</CardTitle>
-                <CardDescription className="text-base text-zinc-600 dark:text-zinc-400">
+          <CardHeader className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 p-4 sm:p-6 pb-6 sm:pb-8">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+              <div className="min-w-0">
+                <CardTitle className="text-xl sm:text-2xl font-semibold mb-1.5 sm:mb-2">{itinerary.title}</CardTitle>
+                <CardDescription className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
                   Detailed Invoice
                 </CardDescription>
               </div>
-              <div className="text-right flex flex-col items-end gap-2">
+              <div className="sm:text-right flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start w-full sm:w-auto gap-2 shrink-0">
                 <PrintButton />
                 <div>
-                  <p className="text-sm font-medium text-zinc-500">Invoice Reference</p>
+                  <p className="text-xs sm:text-sm font-medium text-zinc-500">Invoice Reference</p>
                   <p className="text-xs text-slate-600 dark:text-zinc-400 uppercase font-mono">{itinerary.id.split('-')[0]}</p>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-6 mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex flex-wrap gap-3 sm:gap-6 mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
                 <MapPin className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium">{itinerary.starting_location} {itinerary.ending_location ? `to ${itinerary.ending_location}` : ''}</span>
@@ -159,19 +185,19 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </div>
           </CardHeader>
 
-          <CardContent className="bg-white dark:bg-zinc-900 pt-8 pb-8">
+          <CardContent className="bg-white dark:bg-zinc-900 p-4 sm:p-6 pt-6 sm:pt-8 pb-6 sm:pb-8">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 rounded-lg">
                   <tr>
-                    <th scope="col" className="px-6 py-4 font-semibold rounded-l-lg">Description</th>
-                    <th scope="col" className="px-6 py-4 font-semibold text-right rounded-r-lg">Amount</th>
+                    <th scope="col" className="px-3 sm:px-6 py-3 sm:py-4 font-semibold rounded-l-lg">Description</th>
+                    <th scope="col" className="px-3 sm:px-6 py-3 sm:py-4 font-semibold text-right rounded-r-lg">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={2} className="px-6 py-8 text-center text-zinc-500">
+                      <td colSpan={2} className="px-3 sm:px-6 py-8 text-center text-zinc-500">
                         No line items found for this invoice.
                       </td>
                     </tr>
@@ -180,11 +206,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                       const itemGross = Number(item.net_cost) * (1 + Number(item.markup_percentage) / 100);
                       return (
                         <tr key={item.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
-                          <td className="px-6 py-4">
+                          <td className="px-3 sm:px-6 py-3 sm:py-4">
                             <div className="font-medium text-zinc-900 dark:text-zinc-100">{item.title}</div>
                             <div className="text-xs text-zinc-500 capitalize mt-1">{item.category}</div>
                           </td>
-                          <td className="px-6 py-4 text-right font-medium text-zinc-900 dark:text-zinc-100">
+                          <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                             {currency}{itemGross.toFixed(2)}
                           </td>
                         </tr>
@@ -194,44 +220,44 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-zinc-200 dark:border-zinc-700">
-                    <td className="px-6 py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
                       Subtotal
                     </td>
-                    <td className="px-6 py-4 text-right font-medium text-zinc-900 dark:text-zinc-100">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                       {currency}{subtotal.toFixed(2)}
                     </td>
                   </tr>
                   {taxRate > 0 && (
                     <tr>
-                      <td className="px-6 py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
+                      <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
                         GST / Tax ({taxRate}%)
                       </td>
-                      <td className="px-6 py-4 text-right font-medium text-zinc-900 dark:text-zinc-100">
+                      <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                         +{currency}{taxAmount.toFixed(2)}
                       </td>
                     </tr>
                   )}
                   <tr className="border-t border-zinc-200 dark:border-zinc-700">
-                    <td className="px-6 py-4 text-right font-semibold text-zinc-900 dark:text-zinc-100">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-semibold text-zinc-900 dark:text-zinc-100">
                       Total Invoice Amount
                     </td>
-                    <td className="px-6 py-4 text-right font-bold text-zinc-900 dark:text-zinc-100">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                       {currency}{totalGross.toFixed(2)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-6 py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-zinc-600 dark:text-zinc-400">
                       Amount Paid
                     </td>
-                    <td className="px-6 py-4 text-right font-medium text-green-600 dark:text-green-500">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right font-medium text-green-600 dark:text-green-500 whitespace-nowrap">
                       -{currency}{amountPaid.toFixed(2)}
                     </td>
                   </tr>
                   <tr className="border-t-2 border-zinc-200 dark:border-zinc-700">
-                    <td className="px-6 py-6 text-right font-bold text-lg text-zinc-900 dark:text-zinc-100">
+                    <td className="px-3 sm:px-6 py-4 sm:py-6 text-right font-bold text-base sm:text-lg text-zinc-900 dark:text-zinc-100">
                       Balance Due
                     </td>
-                    <td className="px-6 py-6 text-right font-bold text-2xl text-primary">
+                    <td className="px-3 sm:px-6 py-4 sm:py-6 text-right font-bold text-xl sm:text-2xl text-primary whitespace-nowrap">
                       {currency}{balanceDue.toFixed(2)}
                     </td>
                   </tr>
@@ -277,7 +303,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             )}
 
             {/* Payment / Footer Note */}
-            <div className="mt-12 p-8 bg-zinc-50 dark:bg-zinc-800/30 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-sm">
+            <div className="mt-8 sm:mt-12 p-4 sm:p-8 bg-zinc-50 dark:bg-zinc-800/30 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-sm">
               <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 mb-4">Payment & Bank Details</h3>
               {agencySettings?.bank_details ? (
                 <div className="text-sm text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap leading-relaxed">

@@ -24,19 +24,23 @@ export async function GET() {
 
     if (error) throw error;
 
-    // Attach response counts
-    const formIds = (data || []).map((f: any) => f.id);
-    let countMap: Record<string, number> = {};
+    // Attach response counts via head-only count queries (avoids fetching response rows)
+    const formIds: string[] = (data || []).map((f: any) => f.id);
+    const countMap: Record<string, number> = {};
 
     if (formIds.length > 0) {
-      const { data: counts } = await (supabase as any)
-        .from("client_enquiry_responses")
-        .select("form_id")
-        .in("form_id", formIds)
-        .neq("status", "archived");
-
-      for (const row of counts || []) {
-        countMap[row.form_id] = (countMap[row.form_id] || 0) + 1;
+      const countResults = await Promise.all(
+        formIds.map(async (formId) => {
+          const { count } = await (supabase as any)
+            .from("client_enquiry_responses")
+            .select("id", { count: "exact", head: true })
+            .eq("form_id", formId)
+            .neq("status", "archived");
+          return { formId, count: count || 0 };
+        })
+      );
+      for (const item of countResults) {
+        countMap[item.formId] = item.count;
       }
     }
 

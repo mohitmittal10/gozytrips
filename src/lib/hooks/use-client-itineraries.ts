@@ -47,10 +47,11 @@ export function useClientItineraries(clientId: string) {
     try {
       const { data, error } = await supabase
         .from('itineraries')
-        .select('*')
+        .select('id, user_id, title, description, starting_location, ending_location, start_date, end_date, budget, client_id, status, selected_theme, show_timestamps, itinerary_data, created_at, updated_at')
         .eq('user_id', user.id)
         .eq('client_id', clientId)
-        .order('updated_at', { ascending: false });
+        .order('updated_at', { ascending: false })
+        .limit(200);
 
       if (error) throw error;
       

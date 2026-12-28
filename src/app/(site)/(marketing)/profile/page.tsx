@@ -25,7 +25,7 @@ export default function ProfilePage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-[#050505] text-slate-900 dark:text-white transition-colors">
-      <main className="flex-grow container mx-auto px-4 py-12 sm:py-20 max-w-5xl">
+      <main className="flex-grow container mx-auto px-4 pt-20 pb-12 sm:py-20 max-w-5xl">
         <Link href="/the-lab">
           <Button variant="ghost" className="mb-6 gap-2 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10">
             <ArrowLeft className="w-4 h-4" />

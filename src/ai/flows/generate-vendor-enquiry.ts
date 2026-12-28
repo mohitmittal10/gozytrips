@@ -93,12 +93,26 @@ export async function generateVendorEnquiry(input: VendorEnquiryInput): Promise<
     // ── Security: Injection guard on freetext fields ──────────────────────────
     assertNoInjection({
       'Destination': input.destination,
+      'Agent Name': input.agentName,
+      'Hotel Name': input.hotelName,
+      'Pickup Location': input.pickupLocation,
       'Special Requests': input.specialRequests,
       'Route': input.route,
       'Activity Name': input.activityName,
     });
 
-    // ── Security: Rate limiting ────────────────────────────────────────────────
+    // ── Security: Subscription limit & Rate limiting ──────────────────────────
+    const { checkSubscriptionAccess } = await import('@/lib/subscription-check');
+    const subAccess = await checkSubscriptionAccess(user.id);
+    const allowedByPlan = await subAccess.canGenerateVendorEnquiry();
+    if (!allowedByPlan) {
+      return {
+        success: false,
+        error: `Monthly vendor enquiry limit (${subAccess.limits.maxVendorEnquiriesPerMonth}) reached on your current plan. Upgrade to Pro for unlimited enquiries.`,
+        code: 'QUOTA_EXCEEDED',
+      };
+    }
+
     await checkRateLimit(user.id, 'vendor_enquiry');
 
     // ── Security: Sanitize freetext fields ────────────────────────────────────
@@ -213,8 +227,12 @@ const generateVendorEnquiryFlow = ai.defineFlow(
         );
       }
 
+      if (!output) {
+        throw new Error('AI returned an empty vendor enquiry response.');
+      }
+
       // Enforce character limits
-      let result = output!;
+      let result = output;
       if (result.subject.length > 100) {
         result = { ...result, subject: result.subject.substring(0, 97) + '...' };
       }

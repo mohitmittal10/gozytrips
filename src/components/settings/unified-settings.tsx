@@ -518,7 +518,7 @@ export function UnifiedSettings() {
                 {/* Agency Logo Uploader */}
                 <div className="space-y-3">
                   <Label className="text-xs text-slate-600 dark:text-gray-400 uppercase tracking-wider font-semibold">Agency Logo</Label>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
                     {/* Preview */}
                     <div className="relative w-20 h-20 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {logoPreview ? (

@@ -1,6 +1,8 @@
 // Pure helper function for seeding trip line items into database or memory
 // Reusable across TheLab and CRM
 
+import { filterCompleteEntriesForExport } from "@/lib/validation/logistics-validation";
+
 export function buildLineItems({
   activeTripId,
   itinerary,
@@ -45,9 +47,10 @@ export function buildLineItems({
     });
   }
 
-  // Hotels
-  if (hotels && hotels.length > 0) {
-    hotels.forEach((h: any) => {
+  // Hotels (only complete)
+  const completeHotels = filterCompleteEntriesForExport(hotels, "hotel");
+  if (completeHotels.length > 0) {
+    completeHotels.forEach((h: any) => {
       const cost =
         (h.costAdult || 0) * paxInfo.adult +
         (h.costChild || 0) * paxInfo.child +
@@ -65,9 +68,10 @@ export function buildLineItems({
     });
   }
 
-  // Flights
-  if (flights && flights.length > 0) {
-    flights.forEach((f: any) => {
+  // Flights (only complete)
+  const completeFlights = filterCompleteEntriesForExport(flights, "flight");
+  if (completeFlights.length > 0) {
+    completeFlights.forEach((f: any) => {
       const cost =
         (f.costAdult || 0) * paxInfo.adult +
         (f.costChild || 0) * paxInfo.child +
@@ -85,9 +89,10 @@ export function buildLineItems({
     });
   }
 
-  // Cabs
-  if (cabs && cabs.length > 0) {
-    cabs.forEach((c: any) => {
+  // Cabs (only complete)
+  const completeCabs = filterCompleteEntriesForExport(cabs, "cab");
+  if (completeCabs.length > 0) {
+    completeCabs.forEach((c: any) => {
       if (c.totalCost && c.totalCost > 0) {
         lineItems.push({
           itinerary_id: activeTripId,
@@ -101,9 +106,10 @@ export function buildLineItems({
     });
   }
 
-  // Tourist Bus
-  if (buses && buses.length > 0) {
-    buses.forEach((b: any) => {
+  // Tourist Bus (only complete)
+  const completeBuses = filterCompleteEntriesForExport(buses, "bus");
+  if (completeBuses.length > 0) {
+    completeBuses.forEach((b: any) => {
       const cost =
         (b.costAdult || 0) * paxInfo.adult +
         (b.costChild || 0) * paxInfo.child +

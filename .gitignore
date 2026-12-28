@@ -63,3 +63,9 @@ scripts/archive/
 /replace-colors.js
 /update_pdf.js
 /test-index.ts
+
+# generated build/typecheck/lint scratch outputs
+/ts-errors.txt
+/ts_errors.txt
+/tsc_output.txt
+/test_write.txt

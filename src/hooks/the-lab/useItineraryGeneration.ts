@@ -387,11 +387,20 @@ export function useItineraryGeneration() {
           travelTimePreference: effectiveValues.travelTimePreference,
           feedback: typeof feedback === "string" ? feedback : "",
           daywiseDestinations: effectiveValues.daywiseDestinations || "",
-          hotels: (effectiveValues.hotels || []).map((h, i) => ({
-            ...h,
-            id: h.id || `h-${Date.now()}-${i}`,
-            dayIndex: typeof h.dayIndex === "number" ? h.dayIndex : i,
-            name: h.name || "",
+          hotels: (effectiveValues.hotels || []).map((h: any, i: number) => ({
+            id: typeof h?.id === "string" && h.id ? h.id : `h-${Date.now()}-${i}`,
+            dayIndex: typeof h?.dayIndex === "number" ? h.dayIndex : Number(h?.dayIndex ?? i) || 0,
+            name: typeof h?.name === "string" ? h.name : "",
+            address: typeof h?.address === "string" ? h.address : undefined,
+            starRating: typeof h?.starRating === "number" ? h.starRating : undefined,
+            checkIn: typeof h?.checkIn === "string" ? h.checkIn : undefined,
+            checkOut: typeof h?.checkOut === "string" ? h.checkOut : undefined,
+            bookingRef: typeof h?.bookingRef === "string" ? h.bookingRef : undefined,
+            nights: typeof h?.nights === "number" ? h.nights : undefined,
+            costAdult: typeof h?.costAdult === "number" ? h.costAdult : undefined,
+            costChild: typeof h?.costChild === "number" ? h.costChild : undefined,
+            costInfant: typeof h?.costInfant === "number" ? h.costInfant : undefined,
+            imageUrls: Array.isArray(h?.imageUrls) ? h.imageUrls : undefined,
           })),
           hotelsText: "",
         };
@@ -426,6 +435,15 @@ export function useItineraryGeneration() {
         }
 
         const result = res.data;
+        if (!result || !Array.isArray(result.itinerary) || result.itinerary.length === 0) {
+          console.error("[useItineraryGeneration] Received empty itinerary payload:", result);
+          toast({
+            variant: "destructive",
+            title: "Generation Failed",
+            description: "The AI returned an incomplete itinerary. Please try generating again.",
+          });
+          return null;
+        }
 
         // ── Set Itinerary at a Glance (daySummaries) ──────────────────────────
         const aiSummaries =

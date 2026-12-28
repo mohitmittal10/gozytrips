@@ -182,10 +182,10 @@ export const PricingCard = ({
   planName, description, price, features, buttonText, isPopular = false, buttonVariant = 'primary', onClick, isLoading, isCurrent
 }: PricingCardProps) => {
   const cardClasses = cn(
-    "backdrop-blur-[14px] bg-gradient-to-br rounded-2xl shadow-xl flex-1 max-w-xs px-7 py-8 flex flex-col transition-all duration-300",
+    "backdrop-blur-[14px] bg-gradient-to-br rounded-2xl shadow-xl w-full md:flex-1 max-w-sm md:max-w-xs mx-auto md:mx-0 px-5 sm:px-7 py-6 sm:py-8 flex flex-col transition-all duration-300",
     "from-black/5 to-black/0 border border-black/10",
     "dark:from-white/10 dark:to-white/5 dark:border-white/10 dark:backdrop-brightness-[0.91]",
-    isPopular ? 'scale-105 relative ring-2 ring-cyan-400/20 dark:from-white/20 dark:to-white/10 dark:border-cyan-400/30 shadow-2xl' : ''
+    isPopular ? 'md:scale-105 relative ring-2 ring-cyan-400/20 dark:from-white/20 dark:to-white/10 dark:border-cyan-400/30 shadow-2xl' : ''
   );
   
   const buttonClasses = cn(
@@ -211,11 +211,11 @@ export const PricingCard = ({
         </div>
       )}
       <div className="mb-3">
-        <h2 className="text-[32px] font-bold tracking-tight text-foreground">{planName}</h2>
-        <p className="text-[14px] text-foreground/70 mt-1 font-sans h-10">{description}</p>
+        <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-foreground">{planName}</h2>
+        <p className="text-[14px] text-foreground/70 mt-1 font-sans min-h-[2.5rem]">{description}</p>
       </div>
-      <div className="my-6 flex items-baseline gap-2">
-        <span className="text-[42px] font-bold text-foreground font-display">{price}</span>
+      <div className="my-5 sm:my-6 flex items-baseline gap-2">
+        <span className="text-3xl sm:text-[42px] font-bold text-foreground font-display">{price}</span>
         {price !== 'Free' && <span className="text-[14px] text-foreground/70 font-sans">/mo</span>}
       </div>
       <div className="card-divider w-full mb-5 h-px bg-[linear-gradient(90deg,transparent,rgba(0,0,0,0.1)_50%,transparent)] dark:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.09)_20%,rgba(255,255,255,0.22)_50%,rgba(255,255,255,0.09)_80%,transparent)]"></div>
@@ -284,7 +284,7 @@ export const ModernPricingPage = ({
               hidden: { opacity: 0, y: -20 },
               visible: { opacity: 1, y: 0 }
             }}
-            className="text-[48px] md:text-[64px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white"
+            className="text-3xl sm:text-[48px] md:text-[64px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white"
           >
             {title}
           </motion.h1>
@@ -293,7 +293,7 @@ export const ModernPricingPage = ({
               hidden: { opacity: 0, y: -20 },
               visible: { opacity: 1, y: 0 }
             }}
-            className="mt-3 text-[16px] md:text-[18px] text-foreground/80 max-w-2xl mx-auto font-sans"
+            className="mt-3 text-[15px] sm:text-[16px] md:text-[18px] text-foreground/80 max-w-2xl mx-auto font-sans"
           >
             {subtitle}
           </motion.p>
@@ -312,7 +312,7 @@ export const ModernPricingPage = ({
               }
             }
           }}
-          className="flex flex-col md:flex-row gap-8 md:gap-6 justify-center items-stretch w-full max-w-6xl mb-20"
+          className="flex flex-col md:flex-row gap-6 sm:gap-8 md:gap-6 justify-center items-center md:items-stretch w-full max-w-6xl mb-16 sm:mb-20"
         >
           {plans.map((plan) => <PricingCard key={plan.planName} {...plan} />)}
         </motion.div>

@@ -75,19 +75,19 @@ export default function ClientDetailsPage(props: { params: Promise<{ id: string 
                         <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" /> Back to Clients
                     </Button>
 
-                    <div className="relative bg-white/[0.02] border border-white/10 rounded-3xl p-8 shadow-2xl backdrop-blur-xl overflow-hidden">
+                    <div className="relative bg-white/[0.02] border border-white/10 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl backdrop-blur-xl overflow-hidden">
                         {/* Decorative background elements */}
-                        <div className="absolute top-0 right-0 p-8 opacity-5">
-                            <UserCircle className="w-64 h-64 text-primary -rotate-12 translate-x-16 -translate-y-16" />
+                        <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
+                            <UserCircle className="w-48 h-48 sm:w-64 sm:h-64 text-primary -rotate-12 translate-x-16 -translate-y-16" />
                         </div>
 
-                        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
-                            <div className="flex items-center gap-6">
-                                <div className={cn("w-24 h-24 rounded-2xl flex flex-col items-center justify-center shadow-lg border border-white/10", getAvatarColor(client.name))}>
-                                    <span className="text-4xl font-black text-white">{client.name.charAt(0).toUpperCase()}</span>
+                        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 sm:gap-8">
+                            <div className="flex items-center gap-4 sm:gap-6 min-w-0 w-full lg:w-auto">
+                                <div className={cn("w-16 h-16 sm:w-24 sm:h-24 rounded-2xl flex flex-col items-center justify-center shadow-lg border border-white/10 shrink-0", getAvatarColor(client.name))}>
+                                    <span className="text-2xl sm:text-4xl font-black text-white">{client.name.charAt(0).toUpperCase()}</span>
                                 </div>
-                                <div>
-                                    <h1 className="text-4xl font-black font-headline text-white mb-3 tracking-tight">{client.name}</h1>
+                                <div className="min-w-0 flex-1">
+                                    <h1 className="text-2xl sm:text-4xl font-black font-headline text-white mb-2 sm:mb-3 tracking-tight break-words">{client.name}</h1>
                                     <div className="flex flex-wrap gap-2">
                                         {client.tags && client.tags.length > 0 ? client.tags.map(tag => (
                                             <Badge key={tag} variant="secondary" className="bg-primary/10 text-primary border border-primary/20 font-bold px-3 py-1 text-xs uppercase tracking-wider">
@@ -130,10 +130,10 @@ export default function ClientDetailsPage(props: { params: Promise<{ id: string 
 
                 {/* Itinerary Section */}
                 <div>
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
-                        <h2 className="text-3xl font-black font-headline text-white flex items-center gap-3 tracking-tight">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 sm:mb-8">
+                        <h2 className="text-2xl sm:text-3xl font-black font-headline text-white flex flex-wrap items-center gap-2 sm:gap-3 tracking-tight">
                             Attached Proposals 
-                            <Badge variant="outline" className="ml-2 font-bold text-primary border-primary/30 bg-primary/10 px-3 py-1 text-sm">{itineraries.length}</Badge>
+                            <Badge variant="outline" className="ml-1 sm:ml-2 font-bold text-primary border-primary/30 bg-primary/10 px-2.5 sm:px-3 py-0.5 sm:py-1 text-xs sm:text-sm">{itineraries.length}</Badge>
                         </h2>
                         {itineraries.length > 0 && (
                             <Button onClick={() => router.push('/the-lab')} className="bg-primary hover:bg-primary/90 text-white font-bold gap-2 shadow-lg shadow-primary/20 transition-all">
@@ -159,7 +159,65 @@ export default function ClientDetailsPage(props: { params: Promise<{ id: string 
                         </Card>
                     ) : (
                         <div className="bg-white/[0.02] border border-white/10 rounded-xl overflow-hidden shadow-2xl backdrop-blur-xl">
-                            <div className="overflow-x-auto">
+                            {/* Mobile Proposal Cards */}
+                            <div className="md:hidden divide-y divide-white/5">
+                                {itineraries.map((trip) => (
+                                    <div
+                                        key={trip.id}
+                                        className="p-4 space-y-3 hover:bg-white/[0.04] transition-colors cursor-pointer"
+                                        onClick={() => {
+                                            setSelectedItinerary(trip);
+                                            setIsEditorOpen(true);
+                                        }}
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-bold text-white text-base line-clamp-1">{trip.title}</p>
+                                                <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">{trip.description || 'No description provided'}</p>
+                                            </div>
+                                            {trip.status ? (
+                                                <Badge variant="secondary" className="bg-white/10 text-white border-white/20 font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider shrink-0">
+                                                    {getUnifiedStatusLabel(trip.status)}
+                                                </Badge>
+                                            ) : (
+                                                <span className="text-[11px] text-slate-500 font-medium italic shrink-0">New Enquiry</span>
+                                            )}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <MapPin className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                                <span className="truncate max-w-[160px]">{trip.starting_location || 'TBD'}</span>
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                                                <span>
+                                                    {trip.start_date ? formatDate(trip.start_date) : 'TBD'}
+                                                    {trip.end_date && trip.start_date !== trip.end_date ? ` - ${formatDate(trip.end_date)}` : ''}
+                                                </span>
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                                            {trip.budget ? (
+                                                <span className="text-sm font-bold text-emerald-400">
+                                                    {getCurrencySymbol(agencySettings?.default_currency || DEFAULT_CURRENCY)}{trip.budget.toLocaleString()}
+                                                </span>
+                                            ) : (
+                                                <span className="text-xs text-slate-500 italic">Budget not set</span>
+                                            )}
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="gap-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg h-8 px-2.5"
+                                            >
+                                                <Edit className="w-3.5 h-3.5" />
+                                                Review
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left border-collapse min-w-[800px]">
                                     <thead>
                                         <tr className="border-b border-white/10 bg-white/[0.01]">
@@ -224,7 +282,7 @@ export default function ClientDetailsPage(props: { params: Promise<{ id: string 
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        className="gap-2 text-slate-600 dark:text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-all transform group-hover:translate-x-0 translate-x-2 opacity-0 group-hover:opacity-100"
+                                                        className="gap-2 text-slate-600 dark:text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-all transform md:group-hover:translate-x-0 md:translate-x-2 opacity-100 md:opacity-0 md:group-hover:opacity-100"
                                                     >
                                                         <Edit className="w-4 h-4" />
                                                         Review

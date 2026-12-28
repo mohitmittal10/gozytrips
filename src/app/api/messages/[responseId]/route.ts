@@ -36,6 +36,7 @@ export async function GET(
     const url = new URL(_req.url);
     const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "200", 10) || 200, 1), 500);
     const offset = Math.max(parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+    const shouldMarkRead = url.searchParams.get("markRead") !== "0";
 
     const { data: messages, error } = await (supabase as any)
       .from("client_messages")
@@ -46,18 +47,20 @@ export async function GET(
 
     if (error) throw error;
 
-    // Mark unread messages as read (messages sent by the OTHER party)
-    const senderRole = isAgent ? "client" : "agent";
-    const unreadIds = (messages || [])
-      .filter((m: any) => !m.is_read && m.sender_role === senderRole)
-      .map((m: any) => m.id);
+    // Mark unread messages as read (messages sent by the OTHER party) unless caller deferred it
+    if (shouldMarkRead) {
+      const senderRole = isAgent ? "client" : "agent";
+      const unreadIds = (messages || [])
+        .filter((m: any) => !m.is_read && m.sender_role === senderRole)
+        .map((m: any) => m.id);
 
-    if (unreadIds.length > 0) {
-      const admin = createAdminClient();
-      await (admin as any)
-        .from("client_messages")
-        .update({ is_read: true })
-        .in("id", unreadIds);
+      if (unreadIds.length > 0) {
+        const admin = createAdminClient();
+        await (admin as any)
+          .from("client_messages")
+          .update({ is_read: true })
+          .in("id", unreadIds);
+      }
     }
 
     return NextResponse.json({ messages: messages || [] });

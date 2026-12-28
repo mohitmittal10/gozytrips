@@ -19,6 +19,7 @@ import {
 import {
   validateLogisticsEntry,
   isEntryCompleteForExport,
+  filterCompleteEntriesForExport,
   LOGISTICS_REQUIRED_FIELDS,
 } from "@/lib/validation/logistics-validation";
 import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
@@ -755,12 +756,12 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
         onClaimDay={onClaimDay}
       />
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Hotel Name" required value={hotel.name} onChange={(v) => update("name", v)} onBlur={handleBlur} error={errors.name} placeholder="e.g. The Taj Palace" className="col-span-2" />
-        <Field label="Address / Location" required value={hotel.address} onChange={(v) => update("address", v)} onBlur={handleBlur} error={errors.address} placeholder="123 Main Street, City" className="col-span-2" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label="Hotel Name" required value={hotel.name} onChange={(v) => update("name", v)} onBlur={handleBlur} error={errors.name} placeholder="e.g. The Taj Palace" className="sm:col-span-2" />
+        <Field label="Address / Location" required value={hotel.address} onChange={(v) => update("address", v)} onBlur={handleBlur} error={errors.address} placeholder="123 Main Street, City" className="sm:col-span-2" />
         <Field label="Check In Time" required value={hotel.checkIn} onChange={(v) => update("checkIn", v)} onBlur={handleBlur} error={errors.checkIn} placeholder="2:00 PM" />
         <Field label="Check Out Time" required value={hotel.checkOut} onChange={(v) => update("checkOut", v)} onBlur={handleBlur} error={errors.checkOut} placeholder="11:00 AM" />
-        <Field label="Booking Ref (Optional)" value={hotel.bookingRef} onChange={(v) => update("bookingRef", v)} placeholder="CONF-12345" className="col-span-2" />
+        <Field label="Booking Ref (Optional)" value={hotel.bookingRef} onChange={(v) => update("bookingRef", v)} placeholder="CONF-12345" className="sm:col-span-2" />
       </div>
 
       <div className="pt-2 border-t border-slate-300/60 dark:border-white/5 space-y-2 mt-2!">
@@ -787,7 +788,7 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
             <Field label="Cost to Agent (Flat)" required type="number" value={hotel.flatCost} onChange={(v) => update("flatCost", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.flatCost} placeholder="0" />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Cost to Agent (Adult)" required type="number" value={hotel.costAdult} onChange={(v) => update("costAdult", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.costAdult} placeholder="0" />
             <Field label="Cost to Agent (Child)" type="number" value={hotel.costChild} onChange={(v) => update("costChild", v ? Number(v) : undefined)} placeholder="0" />
             <Field label="Cost to Agent (Infant)" type="number" value={hotel.costInfant} onChange={(v) => update("costInfant", v ? Number(v) : undefined)} placeholder="0" />
@@ -811,7 +812,7 @@ function HotelCard({ hotel, totalDays, onChange, onDelete, isCollapsed, allHotel
                 <button
                   type="button"
                   onClick={() => removeImage(idx)}
-                  className="absolute top-1 right-1 bg-black/60 p-1 rounded-full text-white opacity-0 group-hover/img:opacity-100 transition-opacity hover:bg-red-500"
+                  className="absolute top-1 right-1 bg-black/60 p-1 rounded-full text-white opacity-100 md:opacity-0 md:group-hover/img:opacity-100 transition-opacity hover:bg-red-500"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -918,7 +919,7 @@ function FlightCard({ flight, totalDays, onChange, onDelete, isCollapsed, allFli
 
       <DayMultiPicker selectedDays={selectedDays} onChange={(days) => onChange({ ...flight, dayIndices: days, dayIndex: days[0] ?? 0 })} totalDays={totalDays} label="Select Flight Day(s)" />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Airline" required value={flight.airline} onChange={(v) => update("airline", v)} onBlur={handleBlur} error={errors.airline} placeholder="Air India" />
         <Field label="Flight No." required value={flight.flightNumber} onChange={(v) => update("flightNumber", v)} onBlur={handleBlur} error={errors.flightNumber} placeholder="AI 302" />
         <Field label="From (Airport)" required value={flight.departureAirport} onChange={(v) => update("departureAirport", v)} onBlur={handleBlur} error={errors.departureAirport} placeholder="DEL — Delhi" />
@@ -939,12 +940,12 @@ function FlightCard({ flight, totalDays, onChange, onDelete, isCollapsed, allFli
           </Select>
         </div>
         <Field label="Terminal (Optional)" value={flight.terminal} onChange={(v) => update("terminal", v)} placeholder="T3" />
-        <Field label="PNR / Booking Ref (Optional)" value={flight.pnr} onChange={(v) => update("pnr", v)} placeholder="PNR-1234" className="col-span-2" />
+        <Field label="PNR / Booking Ref (Optional)" value={flight.pnr} onChange={(v) => update("pnr", v)} placeholder="PNR-1234" className="sm:col-span-2" />
 
         {flight.flightType === 'connecting' && (
-          <div className="col-span-2 space-y-3 pt-2 border-t border-slate-300/60 dark:border-white/5 mt-2!">
+          <div className="sm:col-span-2 space-y-3 pt-2 border-t border-slate-300/60 dark:border-white/5 mt-2!">
             <label className="text-xs font-semibold text-primary">Connecting Flight Leg Details</label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Connecting Airline" required value={flight.connectingAirline} onChange={(v) => update("connectingAirline", v)} onBlur={handleBlur} error={errors.connectingAirline} placeholder="e.g. Emirates" />
               <Field label="Connecting Flight No." required value={flight.connectingFlightNumber} onChange={(v) => update("connectingFlightNumber", v)} onBlur={handleBlur} error={errors.connectingFlightNumber} placeholder="e.g. EK 501" />
               <Field label="Connecting From" required value={flight.connectingDepartureAirport} onChange={(v) => update("connectingDepartureAirport", v)} onBlur={handleBlur} error={errors.connectingDepartureAirport} placeholder="e.g. DXB" />
@@ -980,7 +981,7 @@ function FlightCard({ flight, totalDays, onChange, onDelete, isCollapsed, allFli
             <Field label="Cost to Agent (Flat)" required type="number" value={flight.flatCost} onChange={(v) => update("flatCost", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.flatCost} placeholder="0" />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Cost to Agent (Adult)" required type="number" value={flight.costAdult} onChange={(v) => update("costAdult", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.costAdult} placeholder="0" />
             <Field label="Cost to Agent (Child)" type="number" value={flight.costChild} onChange={(v) => update("costChild", v ? Number(v) : undefined)} placeholder="0" />
             <Field label="Cost to Agent (Infant)" type="number" value={flight.costInfant} onChange={(v) => update("costInfant", v ? Number(v) : undefined)} placeholder="0" />
@@ -1058,12 +1059,12 @@ function CabCard({ cab, totalDays, onChange, onDelete, isCollapsed, allCabs = []
 
       <DayMultiPicker selectedDays={selectedDays} onChange={(days) => onChange({ ...cab, dayIndices: days, dayIndex: days[0] ?? 0 })} totalDays={totalDays} label="Select Transfer Day(s)" />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Vehicle Type" required value={cab.vehicleType} onChange={(v) => update("vehicleType", v)} onBlur={handleBlur} error={errors.vehicleType} placeholder="Sedan / SUV" />
         <Field label="Route" required value={cab.route} onChange={(v) => update("route", v)} onBlur={handleBlur} error={errors.route} placeholder="Delhi — Agra" />
         <Field label="Pickup Time" required value={cab.pickupTime} onChange={(v) => update("pickupTime", v)} onBlur={handleBlur} error={errors.pickupTime} placeholder="09:00 AM" />
         <Field label="Driver Name" required value={cab.driverName} onChange={(v) => update("driverName", v)} onBlur={handleBlur} error={errors.driverName} placeholder="Rajesh Kumar" />
-        <Field label="Driver Contact" required value={cab.driverContact} onChange={(v) => update("driverContact", v)} onBlur={handleBlur} error={errors.driverContact} placeholder="+91 98765 43210" className="col-span-2" />
+        <Field label="Driver Contact" required value={cab.driverContact} onChange={(v) => update("driverContact", v)} onBlur={handleBlur} error={errors.driverContact} placeholder="+91 98765 43210" className="sm:col-span-2" />
       </div>
 
       <div className="pt-2 border-t border-slate-300/60 dark:border-white/5 space-y-2 mt-2!">
@@ -1090,7 +1091,7 @@ function CabCard({ cab, totalDays, onChange, onDelete, isCollapsed, allCabs = []
             <Field label="Cost to Agent (Flat)" required type="number" value={cab.totalCost ?? cab.flatCost} onChange={(v) => { const num = v ? Number(v) : undefined; update("totalCost", num); update("flatCost", num); }} onBlur={handleBlur} error={errors.totalCost || errors.flatCost} placeholder="0" />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Cost to Agent (Adult)" required type="number" value={cab.costAdult} onChange={(v) => update("costAdult", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.costAdult} placeholder="0" />
             <Field label="Cost to Agent (Child)" type="number" value={cab.costChild} onChange={(v) => update("costChild", v ? Number(v) : undefined)} placeholder="0" />
             <Field label="Cost to Agent (Infant)" type="number" value={cab.costInfant} onChange={(v) => update("costInfant", v ? Number(v) : undefined)} placeholder="0" />
@@ -1168,12 +1169,12 @@ function BusCard({ bus, totalDays, onChange, onDelete, isCollapsed, allBuses = [
 
       <DayMultiPicker selectedDays={selectedDays} onChange={(days) => onChange({ ...bus, dayIndices: days, dayIndex: days[0] ?? 0 })} totalDays={totalDays} label="Select Journey Day(s)" />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Bus Type / Name" required value={bus.busType} onChange={(v) => update("busType", v)} onBlur={handleBlur} error={errors.busType} placeholder="Volvo Multi-Axle AC" />
         <Field label="Route / Destination" required value={bus.route} onChange={(v) => update("route", v)} onBlur={handleBlur} error={errors.route} placeholder="Manali — Chandigarh" />
         <Field label="Reporting Time" required value={bus.reportingTime} onChange={(v) => update("reportingTime", v)} onBlur={handleBlur} error={errors.reportingTime} placeholder="08:30 PM" />
         <Field label="Departure Time" required value={bus.departureTime} onChange={(v) => update("departureTime", v)} onBlur={handleBlur} error={errors.departureTime} placeholder="09:00 PM" />
-        <Field label="PNR / Ticket No." required value={bus.pnr} onChange={(v) => update("pnr", v)} onBlur={handleBlur} error={errors.pnr} placeholder="BUS-PNR-123" className="col-span-2" />
+        <Field label="PNR / Ticket No." required value={bus.pnr} onChange={(v) => update("pnr", v)} onBlur={handleBlur} error={errors.pnr} placeholder="BUS-PNR-123" className="sm:col-span-2" />
       </div>
 
       <div className="pt-2 border-t border-white/5 space-y-2 mt-2!">
@@ -1200,7 +1201,7 @@ function BusCard({ bus, totalDays, onChange, onDelete, isCollapsed, allBuses = [
             <Field label="Cost to Agent (Flat)" required type="number" value={bus.flatCost} onChange={(v) => update("flatCost", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.flatCost} placeholder="0" />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Cost to Agent (Adult)" required type="number" value={bus.costAdult} onChange={(v) => update("costAdult", v ? Number(v) : undefined)} onBlur={handleBlur} error={errors.costAdult} placeholder="0" />
             <Field label="Cost to Agent (Child)" type="number" value={bus.costChild} onChange={(v) => update("costChild", v ? Number(v) : undefined)} placeholder="0" />
             <Field label="Cost to Agent (Infant)" type="number" value={bus.costInfant} onChange={(v) => update("costInfant", v ? Number(v) : undefined)} placeholder="0" />
@@ -1255,13 +1256,18 @@ export default function HotelFlightEditor({
   const firstRender = useRef(true);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
+  const completeHotels = useMemo(() => filterCompleteEntriesForExport(hotels, "hotel"), [hotels]);
+  const completeFlights = useMemo(() => filterCompleteEntriesForExport(flights, "flight"), [flights]);
+  const completeCabs = useMemo(() => filterCompleteEntriesForExport(cabs, "cab"), [cabs]);
+  const completeBuses = useMemo(() => filterCompleteEntriesForExport(buses, "bus"), [buses]);
+
   const TAB_CONFIG = useMemo(() => [
     { value: "hotels", label: "Hotels", icon: Hotel, description: "Manage accommodation for each day", count: hotels.length },
     { value: "flights", label: "Flights", icon: Plane, description: "Manage flight transfers", count: flights.length },
     { value: "cabs", label: "Cabs", icon: Car, description: "Manage private transfers", count: cabs.length },
     { value: "buses", label: "Buses", icon: Bus, description: "Manage bus tickets", count: buses.length },
-    { value: "costing", label: "Cost to Agent", icon: Calculator, description: "Logistics cost to agent overview referred in Financials", count: hotels.length + flights.length + cabs.length + buses.length },
-  ], [hotels.length, flights.length, cabs.length, buses.length]);
+    { value: "costing", label: "Cost to Agent", icon: Calculator, description: "Logistics cost to agent overview referred in Financials", count: completeHotels.length + completeFlights.length + completeCabs.length + completeBuses.length },
+  ], [hotels.length, flights.length, cabs.length, buses.length, completeHotels.length, completeFlights.length, completeCabs.length, completeBuses.length]);
 
   useEffect(() => {
     const idx = TAB_CONFIG.findIndex(t => t.value === selectedEditorTab);
@@ -1336,34 +1342,34 @@ export default function HotelFlightEditor({
     onHotelsChange(updatedHotels);
   };
 
-  // Costing calculations for the Costing Module overview
-  const hotelsTotal = useMemo(() => hotels.reduce((sum, h) => {
+  // Costing calculations for the Costing Module overview (only complete entities)
+  const hotelsTotal = useMemo(() => completeHotels.reduce((sum, h) => {
     const isFlat = h.costType === 'flat';
     const nightsCount = typeof h.nights === 'number' && h.nights > 0
       ? h.nights
       : (getHotelDays(h).length || 1);
     return sum + (isFlat ? (h.flatCost || 0) : (h.costAdult || 0) * nightsCount);
-  }, 0), [hotels]);
+  }, 0), [completeHotels]);
 
-  const flightsTotal = useMemo(() => flights.reduce((sum, f) => {
+  const flightsTotal = useMemo(() => completeFlights.reduce((sum, f) => {
     const isFlat = f.costType === 'flat';
     return sum + (isFlat ? (f.flatCost || 0) : (f.costAdult || 0));
-  }, 0), [flights]);
+  }, 0), [completeFlights]);
 
-  const cabsTotal = useMemo(() => cabs.reduce((sum, c) => {
+  const cabsTotal = useMemo(() => completeCabs.reduce((sum, c) => {
     const isFlat = (c.costType || 'flat') === 'flat';
     return sum + (isFlat ? (c.totalCost ?? c.flatCost ?? 0) : (c.costAdult || 0));
-  }, 0), [cabs]);
+  }, 0), [completeCabs]);
 
-  const busesTotal = useMemo(() => buses.reduce((sum, b) => {
+  const busesTotal = useMemo(() => completeBuses.reduce((sum, b) => {
     const isFlat = b.costType === 'flat';
     return sum + (isFlat ? (b.flatCost || 0) : (b.costAdult || 0));
-  }, 0), [buses]);
+  }, 0), [completeBuses]);
 
   const grandLogisticsTotal = hotelsTotal + flightsTotal + cabsTotal + busesTotal;
 
   const allLogisticsItems = useMemo(() => [
-    ...hotels.map((h) => {
+    ...completeHotels.map((h) => {
       const days = getHotelDays(h);
       const nightsCount = typeof h.nights === 'number' && h.nights > 0
         ? h.nights
@@ -1379,7 +1385,7 @@ export default function HotelFlightEditor({
         calculatedTotal: h.costType === 'flat' ? (h.flatCost || 0) : (h.costAdult || 0) * nightsCount,
       };
     }),
-    ...flights.map((f) => ({
+    ...completeFlights.map((f) => ({
       id: f.id,
       category: 'Flight',
       icon: <Plane className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />,
@@ -1389,7 +1395,7 @@ export default function HotelFlightEditor({
       unitRate: f.costType === 'flat' ? (f.flatCost || 0) : (f.costAdult || 0),
       calculatedTotal: f.costType === 'flat' ? (f.flatCost || 0) : (f.costAdult || 0),
     })),
-    ...cabs.map((c) => ({
+    ...completeCabs.map((c) => ({
       id: c.id,
       category: 'Cab',
       icon: <Car className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />,
@@ -1399,7 +1405,7 @@ export default function HotelFlightEditor({
       unitRate: (c.costType || 'flat') === 'flat' ? (c.totalCost ?? c.flatCost ?? 0) : (c.costAdult || 0),
       calculatedTotal: (c.costType || 'flat') === 'flat' ? (c.totalCost ?? c.flatCost ?? 0) : (c.costAdult || 0),
     })),
-    ...buses.map((b) => ({
+    ...completeBuses.map((b) => ({
       id: b.id,
       category: 'Bus',
       icon: <Bus className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400" />,
@@ -1409,7 +1415,7 @@ export default function HotelFlightEditor({
       unitRate: b.costType === 'flat' ? (b.flatCost || 0) : (b.costAdult || 0),
       calculatedTotal: b.costType === 'flat' ? (b.flatCost || 0) : (b.costAdult || 0),
     })),
-  ], [hotels, flights, cabs, buses]);
+  ], [completeHotels, completeFlights, completeCabs, completeBuses]);
 
   const active = TAB_CONFIG.find(t => t.value === selectedEditorTab)!;
   const Icon = active.icon;
@@ -1431,9 +1437,9 @@ export default function HotelFlightEditor({
       </div>
 
       {/* Tab bar */}
-      <div className="bg-[#EFECE5]/95 dark:bg-obsidian-dark/95 backdrop-blur-xl border border-primary/20 rounded-2xl p-4 mb-6 shadow-[0_0_25px_rgba(255,92,51,0.12)]">
+      <div className="bg-[#EFECE5]/95 dark:bg-obsidian-dark/95 backdrop-blur-xl border border-primary/20 rounded-2xl p-3 sm:p-4 mb-6 shadow-[0_0_25px_rgba(255,92,51,0.12)]">
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="relative flex gap-1 pb-[1px] border-b border-primary/15 dark:border-white/[0.08]">
+          <div className="relative flex gap-1 pb-[1px] max-w-full overflow-x-auto no-scrollbar border-b border-primary/15 dark:border-white/[0.08]">
             {TAB_CONFIG.map((tab, i) => {
               const isSelected = selectedEditorTab === tab.value;
               const TabIcon = tab.icon;
@@ -1443,7 +1449,7 @@ export default function HotelFlightEditor({
                   ref={el => { tabRefs.current[i] = el; }}
                   onClick={() => handleTabSelect(tab.value)}
                   type="button"
-                  className={`flex items-center gap-1.5 px-3 pb-[8px] pt-1 cursor-pointer font-sans text-sm font-semibold transition-colors duration-200 select-none rounded-t-sm ${
+                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 pb-[8px] pt-1 cursor-pointer font-sans text-xs sm:text-sm font-semibold transition-colors duration-200 select-none rounded-t-sm whitespace-nowrap shrink-0 ${
                     isSelected
                       ? "text-primary"
                       : "text-slate-600 dark:text-zinc-400 hover:text-primary"
@@ -1599,25 +1605,25 @@ export default function HotelFlightEditor({
                 {/* Summary stat cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div className="p-3 rounded-xl border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 shadow-xs space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Hotels ({hotels.length})</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Hotels ({completeHotels.length})</span>
                     <p className="text-sm font-bold text-amber-600 dark:text-amber-400 font-mono">
                       {getCurrencySymbol(currency || DEFAULT_CURRENCY)}{hotelsTotal.toLocaleString()}
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 shadow-xs space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Flights ({flights.length})</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Flights ({completeFlights.length})</span>
                     <p className="text-sm font-bold text-sky-600 dark:text-sky-400 font-mono">
                       {getCurrencySymbol(currency || DEFAULT_CURRENCY)}{flightsTotal.toLocaleString()}
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 shadow-xs space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Cabs ({cabs.length})</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Cabs ({completeCabs.length})</span>
                     <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400 font-mono">
                       {getCurrencySymbol(currency || DEFAULT_CURRENCY)}{cabsTotal.toLocaleString()}
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-slate-300/70 dark:border-white/10 bg-white/80 dark:bg-white/5 shadow-xs space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Buses ({buses.length})</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-gray-400">Buses ({completeBuses.length})</span>
                     <p className="text-sm font-bold text-purple-600 dark:text-purple-400 font-mono">
                       {getCurrencySymbol(currency || DEFAULT_CURRENCY)}{busesTotal.toLocaleString()}
                     </p>
@@ -1631,8 +1637,8 @@ export default function HotelFlightEditor({
                 </div>
 
                 {/* Items costing table */}
-                <div className="rounded-xl border border-slate-300/70 dark:border-white/10 overflow-hidden bg-white/80 dark:bg-black/20 shadow-xs">
-                  <table className="w-full text-left text-xs text-slate-700 dark:text-zinc-300">
+                <div className="rounded-xl border border-slate-300/70 dark:border-white/10 overflow-x-auto bg-white/80 dark:bg-black/20 shadow-xs">
+                  <table className="w-full min-w-[540px] text-left text-xs text-slate-700 dark:text-zinc-300">
                     <thead className="bg-slate-100/90 dark:bg-white/5 text-[10px] uppercase text-slate-600 dark:text-zinc-400 border-b border-slate-300/70 dark:border-white/10 font-bold">
                       <tr>
                         <th className="p-3">Category</th>
@@ -1646,7 +1652,9 @@ export default function HotelFlightEditor({
                       {allLogisticsItems.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="p-6 text-center text-slate-500 dark:text-zinc-500 italic">
-                            No logistics items added yet. Add hotels, flights, cabs, or buses to see cost to agent breakdown.
+                            {hotels.length + flights.length + cabs.length + buses.length > 0
+                              ? "No complete logistics items yet. Complete all required fields on hotels, flights, cabs, or buses to include them in cost to agent."
+                              : "No logistics items added yet. Add hotels, flights, cabs, or buses to see cost to agent breakdown."}
                           </td>
                         </tr>
                       ) : (

@@ -95,8 +95,7 @@ export function Testimonial() {
     return (
         <div
             ref={containerRef}
-            className="relative w-full max-w-xl mx-auto py-20 px-8"
-            style={{ cursor: "none" }}
+            className="relative w-full max-w-xl mx-auto py-14 sm:py-20 px-4 sm:px-8 cursor-pointer md:cursor-none"
             onMouseMove={handleMouseMove}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -133,13 +132,13 @@ export function Testimonial() {
 
             {/* Floating index indicator */}
             <motion.div
-                className="absolute top-8 right-8 flex items-baseline gap-1 font-mono text-xs"
+                className="absolute top-5 right-4 sm:top-8 sm:right-8 flex items-baseline gap-1 font-mono text-xs"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.5 }}
             >
                 <motion.span
-                    className="text-2xl font-light text-foreground"
+                    className="text-xl sm:text-2xl font-light text-foreground"
                     key={activeIndex}
                     initial={{ y: 10, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
@@ -153,7 +152,7 @@ export function Testimonial() {
 
             {/* Stacked avatar previews for other testimonials */}
             <motion.div
-                className="absolute top-8 left-8 flex -space-x-2"
+                className="absolute top-6 left-4 sm:top-8 sm:left-8 flex -space-x-2"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 0.6 }}
                 transition={{ delay: 0.6 }}

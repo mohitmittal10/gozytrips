@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Link, Loader, AlertCircle, Check, Calendar, MapPin, Compass, Users, Plane, DollarSign, MessageSquare, Heart } from "@/components/icons";
+import { X, Link, Loader, AlertCircle, CheckCircle2, Calendar, MapPin, Compass, Users, Plane, DollarSign, MessageSquare, Heart } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { GlassDatePicker } from "@/components/ui/glass-date-picker";
+import { LEADS_DROPDOWN_TRIGGER_CLS } from "./constants";
 import type { CreateEnquiryFormPayload } from "@/types/enquiry";
 
 interface CreateFormModalProps {
@@ -116,7 +117,7 @@ export function CreateFormModal({ onClose, onCreated, createForm }: CreateFormMo
                   minDate={new Date()}
                   clearable
                   placeholder="Optional expiry date"
-                  className="w-full h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 text-sm transition-all"
+                  className={cn(LEADS_DROPDOWN_TRIGGER_CLS, "w-full h-10 px-3.5 text-sm")}
                 />
               </div>
 
@@ -158,9 +159,7 @@ export function CreateFormModal({ onClose, onCreated, createForm }: CreateFormMo
           ) : (
             /* Success state — show the shareable link */
             <div className="space-y-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500/20 mx-auto">
-                <Check className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
-              </div>
+              <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
               <p className="text-center text-slate-900 dark:text-white font-bold text-base">Form created!</p>
               <p className="text-center text-slate-600 dark:text-zinc-400 text-xs">Share this link with your client:</p>
 
