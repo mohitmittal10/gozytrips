@@ -71,7 +71,7 @@ export const BookingDetailSheet = ({
     const [invoiceUrl, setInvoiceUrl] = useState<string | null>(
         // Pre-populate if already generated
         booking?.share_token && booking?.share_enabled
-            ? `${window?.location?.origin || ""}/invoice/booking/${booking.share_token}`
+            ? `${typeof window !== "undefined" ? window.location.origin : ""}/invoice/booking/${booking.share_token}`
             : null
     );
     const [copied, setCopied] = useState(false);
@@ -163,19 +163,14 @@ export const BookingDetailSheet = ({
         }
     }, [invoiceUrl, toast]);
 
-    const handleViewInvoice = useCallback(() => {
-        if (!invoiceUrl) return;
-        window.open(invoiceUrl, "_blank", "noopener,noreferrer");
-    }, [invoiceUrl]);
-
-    // Sync invoice URL when booking prop changes (e.g. after refresh)
+    // Sync invoice URL when booking prop changes (e.g. after switching bookings or refresh)
     React.useEffect(() => {
         if (booking?.share_token && booking?.share_enabled) {
             setInvoiceUrl(`${window.location.origin}/invoice/booking/${booking.share_token}`);
         } else {
             setInvoiceUrl(null);
         }
-    }, [booking?.share_token, booking?.share_enabled]);
+    }, [booking?.id, booking?.share_token, booking?.share_enabled]);
 
     return (
         <Sheet open={!!booking} onOpenChange={(open) => !open && onClose()}>
@@ -318,13 +313,15 @@ export const BookingDetailSheet = ({
                                     {/* Invoice Actions */}
                                     <div className="grid grid-cols-2 gap-2">
                                         <Button
+                                            asChild
                                             variant="outline"
                                             size="sm"
                                             className="border-purple-500/30 bg-purple-500/5 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 h-8 text-xs rounded-lg cursor-pointer"
-                                            onClick={handleViewInvoice}
                                         >
-                                            <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                                            View Invoice
+                                            <a href={invoiceUrl} target="_blank" rel="noopener noreferrer">
+                                                <ExternalLink className="w-3.5 h-3.5 mr-1" />
+                                                View Invoice
+                                            </a>
                                         </Button>
                                         <Button
                                             variant="outline"

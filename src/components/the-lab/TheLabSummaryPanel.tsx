@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { MorphingSquare } from "@/components/ui/morphing-square";
 import { useReferenceOptions } from '@/hooks/use-reference-options';
 import { 
-  Sliders, MapPin, Calendar, Compass, Sparkles, ChevronDown, Plus, 
+  Sliders, MapPin, Calendar, Compass, RefreshCw, ListChecks, ChevronDown, Plus, 
   Edit3, Save, X, RotateCcw, Check, MessageSquare, PersonOff
 } from "@/components/icons";
 import { format } from "date-fns";
@@ -624,7 +624,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                 <div className="p-2.5 rounded-xl bg-gradient-to-r from-purple-100/60 to-indigo-100/60 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-400/40 dark:border-purple-500/30 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-[9px] text-purple-600 dark:text-purple-300 font-black uppercase tracking-widest flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-amber-500 dark:text-amber-300" /> AI Regeneration Instructions
+                      <Sliders className="w-3 h-3 text-amber-500 dark:text-amber-300" /> AI Regeneration Instructions
                     </label>
                     <span className={cn(
                       "text-[10px] font-semibold",
@@ -685,7 +685,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                           </>
                         ) : (
                           <>
-                            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                            <RefreshCw className="w-3.5 h-3.5 text-amber-300" />
                             <span>Save & Regenerate</span>
                           </>
                         )}
@@ -811,7 +811,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                 {/* Constraints */}
                 {(tripMetadata.mustInclude || tripMetadata.avoid) && (
                   <div className="flex gap-2 border-t border-white/[0.03] pt-2">
-                    <Sparkles className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                    <ListChecks className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
                     <div className="space-y-2 w-full">
                       <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-widest block">Constraints</span>
                       {tripMetadata.mustInclude && (
@@ -880,7 +880,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
                           </>
                         ) : (
                           <>
-                            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                            <RefreshCw className="w-3.5 h-3.5 text-amber-300" />
                             <span>Regenerate Itinerary</span>
                           </>
                         )}

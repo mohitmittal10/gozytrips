@@ -4,7 +4,7 @@ import type { TravelItineraryOutput } from "@/ai/flows/generate-travel-itinerary
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Trash2, Plus, Minus, Sparkles, Camera, Users, Building2, Utensils, Clock, GripVertical, Pencil, Check, X, ChevronDown, ChevronsUpDown } from "@/components/icons";
+import { Trash2, Plus, Minus, RefreshCw, Camera, Users, Building2, Utensils, Clock, GripVertical, Pencil, Check, X, ChevronDown, ChevronsUpDown } from "@/components/icons";
 import { uploadItineraryPhoto } from "@/lib/upload-itinerary-photo";
 import React, { useState, useCallback, useContext, useEffect, useRef, useMemo } from "react";
 import { CustomTabs } from "@/components/ui/custom-tabs";
@@ -1461,9 +1461,9 @@ const ItineraryTimeline = ({
                           </div>
                         </div>
 
-                        {/* Actions (Sparkles & Delete) */}
+                        {/* Actions (Regenerate & Delete) */}
                         <div className="flex items-center gap-2 self-end sm:self-center">
-                          {/* Sparkles button */}
+                          {/* Regenerate day button */}
                           {editable && (
                             <button
                               onClick={() => {
@@ -1473,7 +1473,7 @@ const ItineraryTimeline = ({
                               className="p-1.5 rounded-lg text-purple-400 hover:text-purple-300 hover:bg-purple-500/10 transition-colors"
                               title="Regenerate this day with AI"
                             >
-                              <Sparkles className="w-5 h-5 animate-pulse" />
+                              <RefreshCw className="w-5 h-5" />
                             </button>
                           )}
 
@@ -1556,7 +1556,7 @@ const ItineraryTimeline = ({
         <DialogContent className="max-w-md w-full bg-white/95 dark:bg-[#0a0a0b]/95 border border-slate-300/60 dark:border-white/10 text-slate-900 dark:text-white p-6 rounded-2xl shadow-2xl backdrop-blur-xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center gap-2 text-purple-400">
-              <Sparkles className="w-5 h-5 animate-pulse" />
+              <RefreshCw className="w-5 h-5" />
               Regenerate Day {regeneratingDayIndex !== null ? regeneratingDayIndex + 1 : ""}
             </DialogTitle>
             <DialogDescription className="text-slate-600 dark:text-zinc-400 text-xs mt-1">
@@ -1607,7 +1607,7 @@ const ItineraryTimeline = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" />
                   Regenerate Day
                 </>
               )}

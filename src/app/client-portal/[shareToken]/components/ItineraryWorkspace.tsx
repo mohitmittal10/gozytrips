@@ -21,7 +21,7 @@ import {
   RefreshCw,
   ScrollText,
   ShieldAlert,
-  Sparkles,
+  Clock,
   Users,
   X,
   XCircle,
@@ -163,9 +163,7 @@ export const ItineraryWorkspace = React.memo(function ItineraryWorkspace({
   if (!loading && !error && itineraryData && !itineraryData.available) {
     return (
       <div className={cn(PORTAL_UI.card, "py-16 px-6 flex flex-col items-center justify-center text-center gap-4")}>
-        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#FF5C33]/15 to-[#EC4899]/15 border border-[#FF5C33]/20 flex items-center justify-center">
-          <Sparkles className="w-7 h-7 text-[#FF5C33]" />
-        </div>
+        <Clock className="w-9 h-9 text-[#FF5C33]" />
         <div className="max-w-md space-y-1.5">
           <p className="text-lg font-bold text-slate-900 dark:text-white">
             Your custom trip plan is on the way

@@ -165,7 +165,6 @@ export const FolderPlus = createIcon("create_new_folder", "FolderPlus");
 export const Archive = createIcon("archive", "Archive");
 
 // Misc UI, AI & System
-export const Sparkles = createIcon("auto_awesome", "Sparkles");
 export const Zap = createIcon("bolt", "Zap");
 export const Rocket = createIcon("rocket_launch", "Rocket");
 export const BrainCircuit = createIcon("psychology", "BrainCircuit");

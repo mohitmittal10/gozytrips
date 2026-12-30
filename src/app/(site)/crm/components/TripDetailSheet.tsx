@@ -191,7 +191,7 @@ export const TripDetailSheet = ({
     const [isGenerating, setIsGenerating] = React.useState(false);
     const [invoiceUrl, setInvoiceUrl] = React.useState<string | null>(
         trip?.share_token && trip?.share_enabled
-            ? `${window?.location?.origin || ""}/invoice/${trip.share_token}`
+            ? `${typeof window !== "undefined" ? window.location.origin : ""}/invoice/${trip.share_token}`
             : null
     );
     const [copied, setCopied] = React.useState(false);
@@ -261,10 +261,6 @@ export const TripDetailSheet = ({
         }
     }, [invoiceUrl, toast]);
 
-    const handleViewInvoice = React.useCallback(() => {
-        if (!invoiceUrl) return;
-        window.open(invoiceUrl, "_blank", "noopener,noreferrer");
-    }, [invoiceUrl]);
     const currencySymbol = getCurrencySymbol(
         trip?.currency || agencySettings?.default_currency || DEFAULT_CURRENCY
     );
@@ -623,13 +619,15 @@ export const TripDetailSheet = ({
                                         {/* Invoice Actions */}
                                         <div className="grid grid-cols-2 gap-2">
                                             <Button
+                                                asChild
                                                 variant="outline"
                                                 size="sm"
                                                 className="border-purple-500/30 bg-purple-500/5 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 h-8 text-xs rounded-lg cursor-pointer"
-                                                onClick={handleViewInvoice}
                                             >
-                                                <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                                                View Invoice
+                                                <a href={invoiceUrl} target="_blank" rel="noopener noreferrer">
+                                                    <ExternalLink className="w-3.5 h-3.5 mr-1" />
+                                                    View Invoice
+                                                </a>
                                             </Button>
                                             <Button
                                                 variant="outline"

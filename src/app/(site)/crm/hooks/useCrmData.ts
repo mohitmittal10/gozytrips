@@ -68,7 +68,7 @@ export function useCrmData() {
 
             const { data: standaloneData, error: standaloneError } = await supabase
                 .from('standalone_bookings')
-                .select('id, client_id, title, service_type, status, created_at, updated_at, currency, net_cost, markup_percentage, booking_details')
+                .select('id, client_id, title, service_type, status, created_at, updated_at, currency, net_cost, markup_percentage, booking_details, share_token, share_enabled')
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false })
                 .limit(1000);

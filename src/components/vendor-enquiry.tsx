@@ -9,7 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Building2, Car, Compass, FileCheck, Shield, Sparkles, Send,
+  Building2, Car, Compass, FileCheck, Shield, Mail, Zap, Send,
   Check, AlertCircle, Pencil, RotateCcw,
   Save, Copy
 } from "@/components/icons";
@@ -36,7 +36,7 @@ import {
 
 
 const ICON_MAP: Record<string, any> = {
-  Building2, Car, Compass, FileCheck, Shield, Sparkles
+  Building2, Car, Compass, FileCheck, Shield
 };
 
 const DEFAULT_ENQUIRY_TYPES: EnquiryTypeOption[] = [
@@ -68,7 +68,7 @@ export default function VendorEnquiry() {
     return opts.map(opt => ({
       value: opt.value as EnquiryType,
       label: opt.label,
-      icon: ICON_MAP[opt.metadata?.icon] || Sparkles,
+      icon: ICON_MAP[opt.metadata?.icon] || Compass,
       color: opt.metadata?.color || "text-zinc-300",
       bg: opt.metadata?.bg || "bg-zinc-800",
       border: opt.metadata?.border || "border-zinc-700"
@@ -616,7 +616,7 @@ export default function VendorEnquiry() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
+                    <Zap className="w-4 h-4" />
                     {hasGenerated ? "Regenerate" : "Generate with AI"}
                   </>
                 )}
@@ -629,7 +629,7 @@ export default function VendorEnquiry() {
         <div className="space-y-4">
           {!hasGenerated && !isGenerating ? (
             <div className="flex flex-col items-center justify-center h-full min-h-[420px] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8 shadow-xl">
-              <Sparkles className="w-10 h-10 text-primary mb-4" />
+              <Mail className="w-10 h-10 text-primary mb-4" />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">AI Email Preview</h3>
               <p className="text-sm text-slate-600 dark:text-zinc-400 text-center max-w-xs leading-relaxed">
                 Fill in the enquiry details and click "Generate with AI" to construct a polished vendor outreach email.

@@ -4,6 +4,7 @@ import { generateTravelItinerary, type TravelItineraryOutput } from "@/ai/flows/
 import {
   planItineraryImageStops,
   resolveSingleItineraryStopImage,
+  searchSiteCandidatePhotos,
 } from "@/ai/flows/fetch-itinerary-images";
 import { generateDaySummaries } from "@/ai/flows/generate-day-summaries";
 import { useLabStore } from "@/store/the-lab/labStore";
@@ -175,17 +176,120 @@ export function useItineraryGeneration() {
       tripId?: string | null,
       previousImageUrls?: Array<string | undefined>
     ) => {
+      const resolvedByDay = new Map<number, string>();
+      const usedUrls = new Set<string>();
+
+      const pickFirstUniqueUrl = (
+        candidates: Array<string | undefined | null>,
+        avoidUrl?: string
+      ): string | undefined => {
+        const clean = candidates.filter(
+          (u): u is string => typeof u === "string" && u.trim().length > 0
+        );
+        return (
+          clean.find((u) => u !== avoidUrl && !usedUrls.has(u)) ||
+          clean.find((u) => !usedUrls.has(u)) ||
+          clean.find((u) => u !== avoidUrl) ||
+          clean[0]
+        );
+      };
+
+      const fetchFallbackPhotoForDay = async (
+        dayIdx: number,
+        avoidUrl?: string
+      ): Promise<string | undefined> => {
+        const stop = dayStops[dayIdx];
+        const queries = Array.from(
+          new Set(
+            [
+              daySearchTerms[dayIdx],
+              dayAreaNames[dayIdx],
+              stop?.city || undefined,
+              stop?.destination_name,
+            ]
+              .map((q) => (q || "").trim())
+              .filter((q) => q.length >= 2)
+          )
+        );
+
+        for (const query of queries) {
+          try {
+            const results = await searchSiteCandidatePhotos(
+              query,
+              dayAreaNames[dayIdx] || stop?.destination_name,
+              8
+            );
+            const picked = pickFirstUniqueUrl(results, avoidUrl);
+            if (picked) return picked;
+          } catch {
+            // Try next broader query
+          }
+        }
+        return undefined;
+      };
+
+      const applyFallbackForMissingDays = async () => {
+        const missingIndices = dayStops
+          .map((_, idx) => idx)
+          .filter((idx) => !resolvedByDay.has(idx));
+        if (missingIndices.length === 0) return;
+
+        // First try a direct fast search for each missing day in parallel
+        await Promise.allSettled(
+          missingIndices.map(async (dayIdx) => {
+            const url = await fetchFallbackPhotoForDay(
+              dayIdx,
+              previousImageUrls?.[dayIdx]
+            );
+            if (url) {
+              resolvedByDay.set(dayIdx, url);
+              usedUrls.add(url);
+              await preloadBrowserImage(url);
+              patchDays([
+                {
+                  dayIndex: dayIdx,
+                  fields: { imageUrl: url, imageLoading: false },
+                },
+              ]);
+            }
+          })
+        );
+
+        // Final guarantee: if any day is still missing a photo, reuse the nearest resolved day photo
+        const stillMissing = dayStops
+          .map((_, idx) => idx)
+          .filter((idx) => !resolvedByDay.has(idx));
+        if (stillMissing.length === 0) return;
+
+        const resolvedEntries = Array.from(resolvedByDay.entries());
+        const finalPatches: Array<{ dayIndex: number; fields: Record<string, unknown> }> = [];
+
+        for (const dayIdx of stillMissing) {
+          let fallbackUrl: string | undefined;
+          if (resolvedEntries.length > 0) {
+            const nearest = resolvedEntries.reduce((best, curr) =>
+              Math.abs(curr[0] - dayIdx) < Math.abs(best[0] - dayIdx) ? curr : best
+            );
+            fallbackUrl = nearest[1];
+          }
+          finalPatches.push({
+            dayIndex: dayIdx,
+            fields: {
+              ...(fallbackUrl ? { imageUrl: fallbackUrl } : {}),
+              imageLoading: false,
+            },
+          });
+        }
+
+        patchDays(finalPatches);
+      };
+
       try {
         // 1. Single batched query-planning call across all itinerary days
         const plannedStops = await planItineraryImageStops(dayStops);
 
         if (!plannedStops || plannedStops.length === 0) {
-          patchDays(
-            dayStops.map((_, dayIdx) => ({
-              dayIndex: dayIdx,
-              fields: { imageLoading: false },
-            }))
-          );
+          await applyFallbackForMissingDays();
           return;
         }
 
@@ -198,17 +302,41 @@ export function useItineraryGeneration() {
                 res,
                 previousImageUrls?.[dayIdx]
               );
-              const verifiedUrl = picked.url;
+              let finalUrl = picked.url;
 
-              if (verifiedUrl) {
-                await preloadBrowserImage(verifiedUrl);
+              // If strict verification rejected the result (e.g. 'ambiguous'), still pick the best candidate
+              if (!finalUrl && res) {
+                const candidateUrls = [
+                  res.selected_image?.thumbnail_url || res.selected_image?.image_url,
+                  ...(res.alternatives || []).map(
+                    (alt) => alt.thumbnail_url || alt.image_url
+                  ),
+                ];
+                finalUrl = pickFirstUniqueUrl(
+                  candidateUrls,
+                  previousImageUrls?.[dayIdx]
+                );
+              }
+
+              // If the engine returned no candidates at all, fall back to direct site photo search
+              if (!finalUrl) {
+                finalUrl = await fetchFallbackPhotoForDay(
+                  dayIdx,
+                  previousImageUrls?.[dayIdx]
+                );
+              }
+
+              if (finalUrl) {
+                resolvedByDay.set(dayIdx, finalUrl);
+                usedUrls.add(finalUrl);
+                await preloadBrowserImage(finalUrl);
               }
 
               patchDays([
                 {
                   dayIndex: dayIdx,
                   fields: {
-                    imageUrl: verifiedUrl || undefined,
+                    imageUrl: finalUrl || undefined,
                     imageLoading: false,
                     ...(res
                       ? {
@@ -267,23 +395,14 @@ export function useItineraryGeneration() {
                 `[useItineraryGeneration] Image fetch failed for day ${dayIdx + 1}:`,
                 dayErr
               );
-              patchDays([
-                {
-                  dayIndex: dayIdx,
-                  fields: { imageLoading: false },
-                },
-              ]);
             }
           })
         );
+
+        await applyFallbackForMissingDays();
       } catch (planErr) {
         console.warn("[useItineraryGeneration] Image query planning failed:", planErr);
-        patchDays(
-          dayStops.map((_, dayIdx) => ({
-            dayIndex: dayIdx,
-            fields: { imageLoading: false },
-          }))
-        );
+        await applyFallbackForMissingDays();
       }
     },
     [patchDays, archiveCandidates]

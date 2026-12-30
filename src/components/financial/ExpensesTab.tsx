@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-    Plus, Trash2, Sparkles, Check, ArrowDownToLine, Hotel,
+    Plus, Trash2, Check, ArrowDownToLine, Hotel,
     Plane, Car, TrendingUp, AlertTriangle, CheckCircle2
 } from "@/components/icons";
 import { cn } from "@/lib/utils";

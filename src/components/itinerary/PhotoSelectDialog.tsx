@@ -28,7 +28,7 @@ import {
   Check,
   Loader2,
   Image as ImageIcon,
-  Sparkles,
+  Info,
   CloudUpload,
   RefreshCw,
   X,
@@ -940,7 +940,7 @@ export function PhotoSelectDialog({
               </label>
 
               <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center gap-2.5 text-[11px] text-amber-800 dark:text-amber-300">
-                <Sparkles className="w-4 h-4 flex-shrink-0" />
+                <Info className="w-4 h-4 flex-shrink-0" />
                 <span>
                   Photos uploaded from your device are securely saved to your permanent Photo Archive for this and future trips.
                 </span>

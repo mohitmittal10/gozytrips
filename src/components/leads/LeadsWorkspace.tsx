@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import {
   Inbox, Columns3, FileText, Mail, Plus, RefreshCw, Search, X,
   Copy, Check, Eye, Settings, Users, Calendar, MessageSquare,
-  Sparkles, CheckCircle2, Clock, AlertTriangle, Loader2, MapPin,
+  Globe, CheckCircle2, Clock, AlertTriangle, Loader2, MapPin,
   DollarSign, TrendingUp, ArrowRight, SlidersHorizontal, Send,
   Trash2, Edit3, ChevronDown, Heart, Plane, Compass
 } from "@/components/icons";
@@ -1409,7 +1409,7 @@ export function LeadsWorkspace({
                             </span>
                             {r.itinerary_visible_to_client && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                                <Sparkles className="w-2.5 h-2.5" /> Live
+                                <Globe className="w-2.5 h-2.5" /> Live
                               </span>
                             )}
                           </div>

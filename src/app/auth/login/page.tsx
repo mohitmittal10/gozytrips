@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "@/components/icons";
 import { useForm } from 'react-hook-form';
@@ -20,21 +20,37 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/contexts/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import {
   getSuggestedEmail,
   loginFormSchema,
   type LoginFormValues,
 } from '@/lib/security/form-validation';
+import { getSafeRedirectPath } from '@/lib/security/redirect';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
-export default function Login() {
+function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [hasFailedSubmit, setHasFailedSubmit] = useState(false);
-  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const supabase = createClient();
+
+  const rawRedirect = searchParams.get('redirect');
+  const redirectPath = getSafeRedirectPath(rawRedirect);
+  const signupHref = rawRedirect
+    ? `/auth/signup?redirect=${encodeURIComponent(redirectPath)}`
+    : '/auth/signup';
+
+  // If already signed in, automatically navigate to the requested page (or /the-lab).
+  useEffect(() => {
+    if (!authLoading && user) {
+      window.location.assign(redirectPath);
+    }
+  }, [authLoading, user, redirectPath]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -79,7 +95,8 @@ export default function Login() {
         description: 'You have been logged in successfully.',
       });
 
-      router.push('/the-lab');
+      // Full navigation ensures fresh @supabase/ssr session cookies are sent to middleware.
+      window.location.assign(redirectPath);
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : 'An error occurred';
       const isNetworkErr = errMsg.includes('Failed to fetch');
@@ -218,12 +235,20 @@ export default function Login() {
           </div>
         </div>
 
-        <Link href="/auth/signup">
+        <Link href={signupHref}>
           <Button variant="outline" className="w-full glass-button border-white/20">
             Create Account
           </Button>
         </Link>
       </div>
     </AuthLayout>
+  );
+}
+
+export default function Login() {
+  return (
+    <Suspense fallback={<AuthLayout title="Welcome Back" description="Sign in to your Wander Labs account">{null}</AuthLayout>}>
+      <LoginContent />
+    </Suspense>
   );
 }

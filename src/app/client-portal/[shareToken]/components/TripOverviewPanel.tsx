@@ -19,7 +19,7 @@ import {
   Plane,
   Send,
   Ship,
-  Sparkles,
+  Map,
   Star,
   Train,
   Users,
@@ -266,7 +266,7 @@ export const TripOverviewPanel = React.memo(function TripOverviewPanel({
                     onClick={() => onNavigateTab("itinerary")}
                     className="h-11 px-5 rounded-full bg-gradient-to-r from-[#FF5C33] to-[#EC4899] text-white text-sm font-bold shadow-lg shadow-[#FF5C33]/25 hover:brightness-110 active:scale-[0.98] transition-all inline-flex items-center gap-2 cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <Map className="w-4 h-4" />
                     See Your Trip Plan
                     <ArrowRight className="w-4 h-4" />
                   </button>

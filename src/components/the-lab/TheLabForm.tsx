@@ -5,7 +5,7 @@ import { format, addDays } from "date-fns";
 import {
   Calendar as CalendarIcon, Check, ArrowRight, ArrowLeft, Star, Eye, ChevronDown,
   MapPin, ClipboardList, Sliders, Hotel, CheckCircle2, AlertCircle, Edit3,
-  Sparkles, Users, DollarSign, MessageSquare, Zap
+  Users, DollarSign, MessageSquare, Zap
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -640,7 +640,7 @@ const TopSectionNavigation = ({
     <div className="space-y-3">
       <nav
         aria-label="Itinerary form sections"
-        className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]"
+        className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-1"
       >
         {theLabSteps.map((step, index) => {
           const Icon = STEP_ICONS[step.key] || CheckCircle2;
@@ -652,6 +652,8 @@ const TopSectionNavigation = ({
             <button
               key={step.id}
               type="button"
+              aria-label={step.label}
+              title={step.label}
               aria-current={isActive ? "step" : undefined}
               data-step-key={step.key}
               disabled={!isEnabled}
@@ -659,34 +661,37 @@ const TopSectionNavigation = ({
                 if (isEnabled) setCurrentStep(index);
               }}
               className={cn(
-                "group relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
+                "group relative flex items-center px-2.5 sm:px-3 py-2 rounded-full border-0 text-xs sm:text-[13px] font-semibold transition-all duration-300 ease-out cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 isActive
-                  ? "bg-primary text-white shadow-md shadow-primary/25"
-                  : "bg-white/80 dark:bg-white/[0.03] text-slate-700 dark:text-zinc-300 border border-slate-200/80 dark:border-white/[0.06] hover:border-primary/40 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-primary/10 dark:bg-primary/15 text-primary"
+                  : stepStatus === "complete"
+                    ? "text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/50 dark:hover:bg-white/[0.06]"
+                    : stepStatus === "incomplete" && allowAllSteps
+                      ? "text-amber-600 dark:text-amber-400 hover:bg-slate-200/50 dark:hover:bg-white/[0.06]"
+                      : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.06]"
               )}
             >
+              <Icon
+                className={cn(
+                  "h-[18px] w-[18px] shrink-0 transition-transform duration-300 ease-out",
+                  isActive ? "scale-105" : "group-hover:scale-110"
+                )}
+              />
               <span
                 className={cn(
-                  "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                  "grid transition-[grid-template-columns,opacity,margin] duration-300 ease-out",
                   isActive
-                    ? "bg-white/20 text-white"
-                    : stepStatus === "complete"
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : stepStatus === "incomplete"
-                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                        : "bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-zinc-400"
+                    ? "grid-cols-[1fr] opacity-100 ml-2"
+                    : "grid-cols-[0fr] opacity-0 ml-0"
                 )}
               >
-                {!isActive && stepStatus === "complete" ? (
-                  <Check className="h-3 w-3" strokeWidth={2.5} />
-                ) : (
-                  <Icon className="h-3 w-3" />
-                )}
+                <span className="overflow-hidden whitespace-nowrap">
+                  {step.label}
+                </span>
               </span>
-              <span className="whitespace-nowrap">{step.label}</span>
               {!isActive && stepStatus === "incomplete" && allowAllSteps && (
                 <span
-                  className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+                  className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
                   title="Required fields incomplete"
                 />
               )}
@@ -784,7 +789,7 @@ const StepReviewConfirm = ({
         <div className="p-4 rounded-2xl bg-purple-500/5 dark:bg-purple-500/10 border border-purple-500/20 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Lead Enquiry Context
+              <ClipboardList className="w-3.5 h-3.5" /> Lead Enquiry Context
             </span>
             <span className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
               {enquiryContext.clientName}

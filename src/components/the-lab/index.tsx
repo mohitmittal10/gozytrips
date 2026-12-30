@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
-import { Sparkles, X, MapPin, Calendar, Users, DollarSign, CheckCircle2, ArrowLeft } from "@/components/icons";
+import { ClipboardList, X, MapPin, Calendar, Users, DollarSign, CheckCircle2, ArrowLeft } from "@/components/icons";
 import UniqueLoading from "@/components/ui/morph-loading";
 import { ShiningText } from "@/components/ui/shining-text";
 import { cn } from "@/lib/utils";
@@ -431,8 +431,8 @@ export default function TheLab() {
           useLabStore.getState().setSelectedClientId(response.client_id);
         }
 
-        // Open on section 0 (Destinations) with top navigation enabled across all sections
-        setCurrentStep(0);
+        // Open directly on the Review & Confirm section with top navigation enabled across all sections
+        setCurrentStep(REVIEW_STEP_INDEX);
       } catch (err: any) {
         if (!cancelled) {
           console.error("[TheLab] Failed to pre-fill from enquiry:", err);
@@ -1094,17 +1094,15 @@ export default function TheLab() {
     <section id="the-lab" className="w-full mx-auto pt-0 pb-10 bg-[#EFECE5] dark:bg-black min-h-screen">
       {/* Enquiry pre-fill banner */}
       {enquiryContext && !itinerary && (
-        <div className="w-full bg-white/85 dark:bg-gradient-to-r dark:from-purple-950/80 dark:via-indigo-950/80 dark:to-zinc-950 border-b border-purple-500/20 dark:border-purple-500/30 px-4 py-3 shadow-sm dark:shadow-lg backdrop-blur-xl">
-          <div className="max-w-[1500px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/15 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                  Pre-filled from <span className="text-purple-600 dark:text-purple-300 font-bold">{enquiryContext.clientName}</span>&apos;s lead enquiry
+        <div className="mt-3 w-full bg-white/85 dark:bg-gradient-to-r dark:from-purple-950/80 dark:via-indigo-950/80 dark:to-zinc-950 border-b border-purple-500/20 dark:border-purple-500/30 px-3 sm:px-4 py-3 shadow-sm dark:shadow-lg backdrop-blur-xl">
+          <div className="max-w-[1500px] mx-auto relative flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 w-full md:w-auto pr-8 md:pr-0">
+              <ClipboardList className="w-5 h-5 text-purple-600 dark:text-purple-300 shrink-0" />
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100 break-words">
+                  Pre-filled from <span className="text-purple-600 dark:text-purple-300 font-bold break-all">{enquiryContext.clientName}</span>&apos;s lead enquiry
                 </p>
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-zinc-400">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-zinc-400">
                   {enquiryContext.rawResponse?.destinations && (
                     <span className="flex items-center gap-1 text-slate-700 dark:text-zinc-300">
                       <MapPin className="w-3 h-3 text-purple-500 dark:text-purple-400 shrink-0" />
@@ -1132,12 +1130,12 @@ export default function TheLab() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
                 asChild
-                className="h-8 text-xs border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
+                className="flex-1 sm:flex-initial h-8 text-xs border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <a href="/leads">
                   <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
@@ -1149,7 +1147,7 @@ export default function TheLab() {
                 <Button
                   size="sm"
                   onClick={handleJumpToReview}
-                  className="h-8 text-xs bg-primary text-white font-bold rounded-lg cursor-pointer shadow-sm hover:brightness-110"
+                  className="flex-1 sm:flex-initial h-8 text-xs bg-primary text-white font-bold rounded-lg cursor-pointer shadow-sm hover:brightness-110"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
                   <span>Review &amp; Confirm</span>
@@ -1159,7 +1157,7 @@ export default function TheLab() {
               <button
                 type="button"
                 onClick={handleDismissEnquiry}
-                className="text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 shrink-0 cursor-pointer ml-1"
+                className="absolute top-0 right-0 md:static text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 shrink-0 cursor-pointer md:ml-1"
                 title="Detach Lead Enquiry"
                 aria-label="Detach Lead Enquiry"
               >

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Button } from "../ui/button";
-import { Star, AlertCircle, CheckCircle2, MessageSquare, ArrowRight, LifeBuoy, Sparkles } from "@/components/icons";
+import { Star, AlertCircle, CheckCircle2, MessageSquare, ArrowRight, LifeBuoy } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Contact = () => {
@@ -73,7 +73,7 @@ const Contact = () => {
                                 <div className={`p-3 rounded-xl ${
                                     activeTab === "review" ? "bg-purple-500/10 text-purple-600 dark:text-purple-400" : "bg-slate-200 dark:bg-white/5 text-slate-600 dark:text-zinc-400"
                                 }`}>
-                                    <Sparkles className="w-5 h-5" />
+                                    <Star className="w-5 h-5" />
                                 </div>
                                 <div>
                                     <h4 className="font-bold text-slate-900 dark:text-white text-base">Share a Review</h4>

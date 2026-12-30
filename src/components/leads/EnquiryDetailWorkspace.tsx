@@ -7,7 +7,7 @@ import {
   DollarSign, MessageSquare, Plane, Train, Bus, Car, Ship, Send,
   AlertCircle, CheckCircle2, Edit3, Save, Search, Upload, EyeOff,
   Check, Copy, ChevronDown, Sun, CheckCircle, XCircle, Archive,
-  Sparkles, FileText, ArrowLeft, Hotel
+  Globe, FileText, ArrowLeft, Hotel
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -431,7 +431,7 @@ export function EnquiryDetailWorkspace({
                 )}
                 {response.itinerary_visible_to_client && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1">
-                    <Sparkles className="w-2.5 h-2.5" /> Portal Live
+                    <Globe className="w-2.5 h-2.5" /> Portal Live
                   </span>
                 )}
               </div>

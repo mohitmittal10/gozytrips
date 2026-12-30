@@ -95,7 +95,8 @@ export async function middleware(request: NextRequest) {
   if (isProtectedAgentRoute(pathname)) {
     if (!user) {
       const loginUrl = new URL('/auth/login', request.url);
-      loginUrl.searchParams.set('redirect', pathname);
+      const redirectTarget = `${pathname}${request.nextUrl.search}`;
+      loginUrl.searchParams.set('redirect', redirectTarget);
       return withRequestId(NextResponse.redirect(loginUrl));
     }
     if (isClientRole) {

@@ -14,7 +14,7 @@ import {
   Star,
   ChevronRight,
   Plane,
-  Sparkles,
+  FileText,
   Timer,
   Layers,
   FileSpreadsheet,
@@ -189,7 +189,7 @@ const WITHOUT_ITEMS = [
 const WITH_ITEMS = [
   {
     text: "Type cities & dates — full route appears in 1 click",
-    icon: <Sparkles className="size-3.5 text-slate-600 dark:text-zinc-400" />,
+    icon: <Zap className="size-3.5 text-slate-600 dark:text-zinc-400" />,
   },
   {
     text: "Live drag-and-drop: swap any day or hotel in 5 seconds",
@@ -513,7 +513,7 @@ function BoardingPassCalculatorSection({
               <div>
                 <span className="text-[11px] text-slate-500 dark:text-[#6C7693] uppercase tracking-wider block">Destination</span>
                 <span className="text-xs font-semibold text-slate-900 dark:text-[#F0EFE9] flex items-center gap-1.5 mt-0.5">
-                  <Sparkles className="size-3.5 text-amber-500 dark:text-zinc-400 shrink-0" />
+                  <FileText className="size-3.5 text-amber-500 dark:text-zinc-400 shrink-0" />
                   Smart Proposals
                 </span>
               </div>
@@ -841,7 +841,7 @@ export default function HomePage() {
                 <div className="p-5 sm:p-8 pt-0 border-t border-slate-200 dark:border-zinc-800 flex flex-col items-start bg-slate-50/80 dark:bg-zinc-900/20">
                   <div className="pt-4 w-full">
                     <p className="text-slate-800 dark:text-zinc-300 text-sm font-semibold flex items-center gap-2">
-                      <Sparkles className="size-4 text-slate-600 dark:text-zinc-400 shrink-0" />
+                      <Clock className="size-4 text-slate-600 dark:text-zinc-400 shrink-0" />
                       Time saved: 18 hours per week
                     </p>
                     <p className="text-slate-600 dark:text-zinc-400 text-xs mt-1">

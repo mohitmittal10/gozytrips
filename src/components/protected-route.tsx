@@ -39,7 +39,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   useEffect(() => {
     if (!loading && !user && isProtectedRoute) {
-      router.push(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const redirectTarget = `${pathname}${search}`;
+      router.push(`/auth/login?redirect=${encodeURIComponent(redirectTarget)}`);
     } else if (!loading && user && isClientRole && isProtectedRoute) {
       // Clients are restricted from internal agency tools and CRM surfaces
       router.push('/');

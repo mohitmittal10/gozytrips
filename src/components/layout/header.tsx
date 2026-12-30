@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LogOut, User, MapPin, Users, Home, Info, Sparkles, CreditCard, ChevronRight, Inbox } from "@/components/icons";
+import { Menu, LogOut, User, MapPin, Users, Home, Info, Compass, UserPlus, CreditCard, ChevronRight, Inbox } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import Logo from "./logo";
 import { usePathname } from "next/navigation";
@@ -37,7 +37,7 @@ const Header = () => {
 
   const navItems = [
     { name: "Home", url: "/", icon: Home },
-    { name: "The Lab", url: "/the-lab", icon: Sparkles },
+    { name: "The Lab", url: "/the-lab", icon: Compass },
     { name: "Leads", url: "/leads", icon: Inbox },
     { name: "CRM", url: "/crm", icon: Users },
     { name: "Pricing", url: "/pricing", icon: CreditCard },
@@ -249,7 +249,7 @@ const Header = () => {
                             </Link>
                             <Link href="/auth/signup" className="block w-full">
                               <button className="w-full py-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black glow-button transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary),0.3)]">
-                                <Sparkles className="w-4 h-4 text-white" /> Sign Up
+                                <UserPlus className="w-4 h-4 text-white" /> Sign Up
                               </button>
                             </Link>
                           </div>

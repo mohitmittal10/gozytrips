@@ -695,7 +695,7 @@ export const DesertTheme = ({
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
                                 {(resolvedAbout.highlights || []).map((hl: string, i: number) => (
                                     <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: "16px" }}>
-                                        <div style={{ flexShrink: 0, width: "32px", height: "32px", borderRadius: "50%", background: "#f3e8d8", display: "flex", alignItems: "center", justifyContent: "center", color: "#b48b63", fontSize: "12px", marginTop: "4px" }}><StitchIcon name="auto_awesome" size={15} color="#b48b63" /></div>
+                                        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#b48b63", marginTop: "4px" }}><StitchIcon name="star_border" size={16} color="#b48b63" /></div>
                                         <span data-field={`aboutPlace.highlights[${i}]`} style={{ fontSize: "15px", color: "#1f2937", fontWeight: 500, lineHeight: "1.6", fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif" }}>{renderFormattedText(hl)}</span>
                                     </div>
                                 ))}

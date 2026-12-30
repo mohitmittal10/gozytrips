@@ -4,7 +4,7 @@ import React, { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Sparkles, Send, MessageCirclePlus, CheckCircle2,
+  Mail, Send, MessageCirclePlus, CheckCircle2,
   Clock, Wallet, Pencil, RefreshCw, ChevronDown, ChevronUp,
   Copy, Check
 } from "@/components/icons";
@@ -39,11 +39,11 @@ interface ClientUpdateSuggestionsProps {
 // ── Category styling ──────────────────────────────────────────────────────────
 
 const categoryStyles: Record<string, { icon: typeof Send; color: string; bg: string; border: string }> = {
-  booking: { icon: CheckCircle2, color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/20" },
-  reminder: { icon: Clock, color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
-  update: { icon: Send, color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
-  payment: { icon: Wallet, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
-  custom: { icon: Pencil, color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
+  booking: { icon: CheckCircle2, color: "text-green-600 dark:text-green-400", bg: "bg-green-500/10", border: "border-green-500/25 dark:border-green-500/20" },
+  reminder: { icon: Clock, color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/25 dark:border-amber-500/20" },
+  update: { icon: Send, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/25 dark:border-blue-500/20" },
+  payment: { icon: Wallet, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/25 dark:border-emerald-500/20" },
+  custom: { icon: Pencil, color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/25 dark:border-purple-500/20" },
 };
 
 // ── Session cache (avoids regenerating for the same trip context) ─────────────
@@ -276,17 +276,17 @@ export default function ClientUpdateSuggestions({
   };
 
   return (
-    <div className="p-5 glass-main border border-white/10 rounded-xl">
+    <div className="p-5 bg-white/75 dark:bg-white/[0.03] backdrop-blur-xl border border-slate-200/90 dark:border-white/10 rounded-xl shadow-sm dark:shadow-lg">
       <div className="flex items-center justify-between mb-1">
-        <h3 className="text-sm font-semibold text-gray-300 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-purple-400" />
+        <h3 className="text-sm font-semibold text-slate-800 dark:text-gray-300 flex items-center gap-2">
+          <Mail className="w-4 h-4 text-purple-600 dark:text-purple-400" />
           Smart Email Drafts
         </h3>
         <div className="flex items-center gap-1">
           {hasFetched && (
             <Button
               variant="ghost" size="icon"
-              className="h-7 w-7 text-slate-600 dark:text-gray-400 hover:text-white"
+              className="h-7 w-7 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10"
               onClick={() => fetchSuggestions(true)}
               disabled={isLoading}
               title="Refresh suggestions"
@@ -296,7 +296,7 @@ export default function ClientUpdateSuggestions({
           )}
           <Button
             variant="ghost" size="icon"
-            className="h-7 w-7 text-slate-600 dark:text-gray-400 hover:text-white"
+            className="h-7 w-7 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10"
             onClick={() => {
               if (!isExpanded) { handleExpand(); } else { setIsExpanded(false); }
             }}
@@ -305,7 +305,7 @@ export default function ClientUpdateSuggestions({
           </Button>
         </div>
       </div>
-      <p className="text-[11px] text-gray-500 mb-3">
+      <p className="text-[11px] text-slate-600 dark:text-gray-500 mb-3">
         Ready-to-send emails tailored to your client's current trip.
       </p>
 
@@ -313,7 +313,7 @@ export default function ClientUpdateSuggestions({
         <Button
           variant="outline"
           size="sm"
-          className="w-full h-9 border-purple-500/20 bg-purple-500/5 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300 text-xs gap-2"
+          className="w-full h-9 border-purple-500/30 dark:border-purple-500/20 bg-purple-500/10 dark:bg-purple-500/5 text-purple-700 dark:text-purple-400 hover:bg-purple-500/15 dark:hover:bg-purple-500/10 hover:text-purple-800 dark:hover:text-purple-300 text-xs gap-2"
           onClick={handleExpand}
         >
           <MessageCirclePlus className="w-3.5 h-3.5" />
@@ -344,7 +344,7 @@ export default function ClientUpdateSuggestions({
                     <Icon className={`w-3.5 h-3.5 ${style.color}`} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white">{suggestion.title}</p>
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{suggestion.title}</p>
                     <p className="text-[11px] text-slate-600 dark:text-gray-400 mt-0.5 line-clamp-1">{suggestion.preview}</p>
 
                     {/* Custom message input */}
@@ -354,21 +354,21 @@ export default function ClientUpdateSuggestions({
                           value={customMessage}
                           onChange={(e) => setCustomMessage(e.target.value)}
                           placeholder="Type your custom message..."
-                          className="h-8 text-xs bg-white/5 border-white/10 text-white placeholder:text-gray-600"
+                          className="h-8 text-xs bg-white/80 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-600"
                         />
                       </div>
                     )}
 
                     {/* Email preview / Editor */}
                     {isEditing ? (
-                      <div className="mt-3 p-3 rounded-lg bg-black/40 border border-white/10 space-y-3">
+                      <div className="mt-3 p-3 rounded-lg bg-white/90 dark:bg-black/40 border border-slate-200 dark:border-white/10 space-y-3">
                         <div>
                           <label className="text-[9px] text-slate-600 dark:text-gray-400 uppercase tracking-wider font-bold block mb-1">Subject</label>
                           <input
                             type="text"
                             value={email.subject}
                             onChange={(e) => handleEmailChange(suggestion.id, "subject", e.target.value)}
-                            className="w-full text-xs text-white bg-white/5 border border-white/10 rounded px-2.5 py-1.5 focus:outline-none focus:border-purple-500/50"
+                            className="w-full text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded px-2.5 py-1.5 focus:outline-none focus:border-purple-500/50"
                           />
                         </div>
                         <div>
@@ -377,14 +377,14 @@ export default function ClientUpdateSuggestions({
                             rows={6}
                             value={email.body}
                             onChange={(e) => handleEmailChange(suggestion.id, "body", e.target.value)}
-                            className="w-full text-xs text-gray-300 bg-white/5 border border-white/10 rounded px-2.5 py-1.5 focus:outline-none focus:border-purple-500/50 resize-y whitespace-pre-wrap font-sans"
+                            className="w-full text-xs text-slate-800 dark:text-gray-300 bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded px-2.5 py-1.5 focus:outline-none focus:border-purple-500/50 resize-y whitespace-pre-wrap font-sans"
                           />
                         </div>
                         <div className="flex justify-end gap-2 pt-1">
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2.5 text-[10px] text-slate-600 dark:text-gray-400 hover:text-white hover:bg-white/5"
+                            className="h-7 px-2.5 text-[10px] text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5"
                             onClick={() => setEditingId(null)}
                           >
                             Close Editor
@@ -394,16 +394,16 @@ export default function ClientUpdateSuggestions({
                     ) : (
                       <div
                         onClick={() => setEditingId(suggestion.id)}
-                        className="mt-2 p-2 rounded-md bg-black/20 border border-white/5 hover:border-white/10 cursor-pointer space-y-1 group relative transition-colors duration-150"
+                        className="mt-2 p-2 rounded-md bg-white/70 dark:bg-black/20 border border-slate-200/80 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10 cursor-pointer space-y-1 group relative transition-colors duration-150"
                         title="Click to edit draft"
                       >
                         <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex gap-1">
-                          <span className="text-[9px] bg-white/10 px-1.5 py-0.5 rounded text-gray-300">Click to Edit</span>
+                          <span className="text-[9px] bg-slate-200/90 dark:bg-white/10 px-1.5 py-0.5 rounded text-slate-700 dark:text-gray-300">Click to Edit</span>
                         </div>
-                        <p className="text-[10px] text-gray-500 uppercase tracking-wider font-bold">Subject:</p>
-                        <p className="text-xs text-zinc-200 font-medium line-clamp-1">{email.subject}</p>
-                        <p className="text-[10px] text-gray-500 uppercase tracking-wider font-bold mt-1.5">Preview:</p>
-                        <p className="text-[11px] text-gray-300 line-clamp-2 whitespace-pre-wrap">{email.body}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-500 uppercase tracking-wider font-bold">Subject:</p>
+                        <p className="text-xs text-slate-900 dark:text-zinc-200 font-medium line-clamp-1">{email.subject}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-500 uppercase tracking-wider font-bold mt-1.5">Preview:</p>
+                        <p className="text-[11px] text-slate-700 dark:text-gray-300 line-clamp-2 whitespace-pre-wrap">{email.body}</p>
                       </div>
                     )}
                   </div>
@@ -413,7 +413,7 @@ export default function ClientUpdateSuggestions({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-xs text-blue-400 hover:bg-blue-500/10 gap-1"
+                      className="h-7 px-2 text-xs text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 gap-1"
                       onClick={() => handleSend(suggestion)}
                       disabled={!clientEmail || isRedo || (isCustom && !customMessage.trim())}
                     >
@@ -423,7 +423,7 @@ export default function ClientUpdateSuggestions({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-xs text-slate-600 dark:text-gray-400 hover:bg-white/10 gap-1"
+                      className="h-7 px-2 text-xs text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 gap-1"
                       onClick={() => handleRedo(suggestion)}
                       disabled={isRedo}
                     >
@@ -437,7 +437,7 @@ export default function ClientUpdateSuggestions({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className={`h-7 px-2 text-xs gap-1 ${isEditing ? "text-purple-400 bg-purple-500/10" : "text-slate-600 dark:text-gray-400 hover:bg-white/10"}`}
+                      className={`h-7 px-2 text-xs gap-1 ${isEditing ? "text-purple-700 dark:text-purple-400 bg-purple-500/10" : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10"}`}
                       onClick={() => setEditingId(isEditing ? null : suggestion.id)}
                     >
                       <Pencil className="w-3 h-3" />
@@ -468,7 +468,7 @@ export default function ClientUpdateSuggestions({
           })}
 
           {!clientEmail && (
-            <p className="text-[11px] text-amber-400 mt-2 flex items-center gap-1.5">
+            <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-2 flex items-center gap-1.5">
               <Clock className="w-3 h-3" />
               Add a client email to use the Send feature.
             </p>

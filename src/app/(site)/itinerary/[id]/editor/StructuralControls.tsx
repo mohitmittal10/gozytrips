@@ -16,7 +16,7 @@ import {
     ShieldAlert,
     CreditCard,
     Globe,
-    Sparkles,
+    Star,
     Eye,
     MoveUp,
     MoveDown
@@ -400,7 +400,7 @@ export function StructuralControls({
                         <div className="bg-slate-100/70 dark:bg-zinc-900/70 border border-slate-200 dark:border-zinc-800/80 rounded-xl p-3 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold text-slate-900 dark:text-zinc-200 flex items-center gap-2">
-                                    <Sparkles size={14} className="text-slate-600 dark:text-zinc-400" /> Destination Highlights ({highlights.length})
+                                    <Star size={14} className="text-slate-600 dark:text-zinc-400" /> Destination Highlights ({highlights.length})
                                 </span>
                                 <button
                                     onClick={onAddHighlight}

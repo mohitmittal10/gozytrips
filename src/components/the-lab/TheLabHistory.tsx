@@ -7,7 +7,6 @@ import {
   ChevronRight, 
   ChevronLeft,
   Clock,
-  Sparkles,
   Search,
   Users,
   TrendingUp,

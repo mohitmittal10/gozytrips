@@ -1,6 +1,6 @@
 // Handles the conditional rendering of the 4 tabs, each wrapped in an Error Boundary
 import React, { useEffect, useRef, useCallback, useMemo } from 'react';
-import { Sparkles } from "@/components/icons";
+import { ClipboardList, Compass } from "@/components/icons";
 import type { ActiveLabTab } from '@/types/the-lab';
 import type { EnquiryPrefillContext } from '@/lib/the-lab/enquiry-prefill';
 import { ItineraryErrorBoundary } from './ItineraryErrorBoundary';
@@ -297,8 +297,8 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
               <div className="mb-5 text-center">
                 {enquiryContext ? (
                   <>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/25 text-purple-600 dark:text-purple-300 text-[11px] font-bold uppercase tracking-wider mb-2.5">
-                      <Sparkles className="w-3.5 h-3.5" />
+                    <div className="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-300 text-[11px] font-bold uppercase tracking-wider mb-2.5">
+                      <ClipboardList className="w-3.5 h-3.5" />
                       Lead Enquiry Prefilled · {enquiryContext.clientName}
                     </div>
                     <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">
@@ -333,9 +333,7 @@ const TheLabTabContent = React.memo(function TheLabTabContent({
       {/* Tab Content - Empty/Welcome State (conditionally rendered — no state to preserve) */}
       {!hasItinerary && !isGenerating && activeLabTab !== 'history' && activeLabTab !== 'new' && (
         <div className="flex flex-col items-center justify-center py-16 text-center px-4 animate-in fade-in duration-1000">
-           <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500/20 to-emerald-500/20 flex items-center justify-center mb-5 shadow-2xl">
-              <Sparkles className="w-8 h-8 text-purple-400 animate-pulse" />
-           </div>
+           <Compass className="w-10 h-10 text-purple-500 dark:text-purple-400 mb-4" />
            <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white mb-2 uppercase tracking-wider">Wander Labs</h2>
            <p className="text-zinc-500 max-w-md mx-auto text-[13px] leading-relaxed mb-6">
              Select a trip from your history or click the Plus button to start designing your next journey.

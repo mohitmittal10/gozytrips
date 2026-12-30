@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./logo";
 import { Button } from "../ui/button";
-import { Sparkles, Globe, Users, Github, Twitter, Instagram, ArrowRight } from "@/components/icons";
+import { Globe, Users, Github, Twitter, Instagram, ArrowRight } from "@/components/icons";
 import { motion } from "framer-motion";
 
 const Footer = () => {

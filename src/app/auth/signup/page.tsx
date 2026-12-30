@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail, User } from "@/components/icons";
 import { useForm } from 'react-hook-form';
@@ -27,6 +27,7 @@ import {
   signupFormSchema,
   type SignupFormValues,
 } from '@/lib/security/form-validation';
+import { getSafeRedirectPath } from '@/lib/security/redirect';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -37,12 +38,19 @@ const PASSWORD_TONE: Record<'weak' | 'fair' | 'strong' | 'very strong', string> 
   'very strong': 'bg-emerald-600 dark:bg-emerald-400',
 };
 
-export default function SignUp() {
+function SignUpContent() {
   const [loading, setLoading] = useState(false);
   const [hasFailedSubmit, setHasFailedSubmit] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const supabase = createClient();
+
+  const rawRedirect = searchParams.get('redirect');
+  const redirectPath = getSafeRedirectPath(rawRedirect);
+  const loginHref = rawRedirect
+    ? `/auth/login?redirect=${encodeURIComponent(redirectPath)}`
+    : '/auth/login';
 
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
@@ -93,7 +101,7 @@ export default function SignUp() {
             description: 'An account with this email already exists. Please sign in instead.',
             variant: 'destructive',
           });
-          router.push('/auth/login');
+          router.push(loginHref);
           return;
         }
 
@@ -123,7 +131,7 @@ export default function SignUp() {
             description: 'Account created successfully. Redirecting...',
           });
 
-          router.push('/the-lab');
+          window.location.assign(redirectPath);
         } else {
           setHasFailedSubmit(false);
           toast({
@@ -131,7 +139,7 @@ export default function SignUp() {
             description: 'Account created! Please confirm your email address before signing in.',
           });
 
-          router.push('/auth/login');
+          router.push(loginHref);
         }
       }
     } catch (error) {
@@ -306,12 +314,29 @@ export default function SignUp() {
           </div>
         </div>
 
-        <Link href="/auth/login">
+        <Link href={loginHref}>
           <Button variant="outline" className="w-full glass-button border-white/20">
             Sign In
           </Button>
         </Link>
       </div>
     </AuthLayout>
+  );
+}
+
+export default function SignUp() {
+  return (
+    <Suspense
+      fallback={
+        <AuthLayout
+          title="Create Account"
+          description="Join Wander Labs and start planning your luxury trips"
+        >
+          {null}
+        </AuthLayout>
+      }
+    >
+      <SignUpContent />
+    </Suspense>
   );
 }

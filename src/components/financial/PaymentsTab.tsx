@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-    Plus, Trash2, CheckCircle2, Clock, Calendar, Sparkles,
+    Plus, Trash2, CheckCircle2, Clock, Calendar, ListChecks,
     Check, ArrowRight, ShieldCheck, CreditCard
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -385,7 +385,7 @@ export function PaymentsTab({
                                     <div className="bg-primary/10 border border-primary/20 rounded-lg p-2.5 space-y-2">
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-900 dark:text-white">
-                                                <Sparkles className="w-3 h-3 text-primary" />
+                                                <ListChecks className="w-3 h-3 text-primary" />
                                                 <span>Payment Milestones</span>
                                             </div>
                                             <span className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium">Click to record</span>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { FileText, Download, Check, Sparkles, Layout, Database } from "@/components/icons";
+import { FileText, Download, Check, Sliders, Layout, Database } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";
@@ -38,7 +38,7 @@ export default function Step3Animation() {
     const phases = [
         { icon: Database, text: "Processing Data" },
         { icon: Layout, text: "Generating Layout" },
-        { icon: Sparkles, text: "Applying Theme" },
+        { icon: Sliders, text: "Applying Theme" },
         { icon: Check, text: "PDF Ready" },
     ];
 

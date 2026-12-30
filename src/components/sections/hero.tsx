@@ -15,8 +15,7 @@ import {
   Cpu,
   CheckCircle2,
   Mail,
-  CreditCard,
-  Sparkles
+  CreditCard
 } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";

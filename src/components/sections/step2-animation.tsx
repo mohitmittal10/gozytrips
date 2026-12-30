@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { Sparkles, Plane, Hotel, Map, MapPin, Navigation, Clock, CheckCircle2, ShieldCheck, BrainCircuit } from "@/components/icons";
+import { Search, Compass, Plane, Hotel, Map, MapPin, Navigation, Clock, CheckCircle2, ShieldCheck, BrainCircuit } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import AnimatedLogo from "../ui/animated-logo";
 import Image from "next/image";
@@ -50,7 +50,7 @@ export default function Step2Animation() {
 
     const phases = [
         { icon: BrainCircuit, text: "Initializing AI" },
-        { icon: Sparkles, text: "Scanning Options" },
+        { icon: Search, text: "Scanning Options" },
         { icon: Navigation, text: "Routing Days" },
         { icon: CheckCircle2, text: "Optimized" },
     ];
@@ -162,7 +162,7 @@ export default function Step2Animation() {
                             >
                                 {/* Spinning orbits */}
                                 <div className="relative w-24 h-24 flex items-center justify-center">
-                                    <Sparkles className="w-8 h-8 text-violet-400 absolute z-10 animate-pulse" />
+                                    <Compass className="w-8 h-8 text-violet-400 absolute z-10 animate-pulse" />
                                     
                                     <motion.div 
                                         className="absolute w-full h-full border border-violet-500/30 rounded-full"
