@@ -14,7 +14,7 @@ import { filterCompleteEntriesForExport } from "@/lib/validation/logistics-valid
 import { ImagePicker } from "./ImagePicker";
 import { FloatingToolbar } from "./FloatingToolbar";
 import { StructuralControls } from "./StructuralControls";
-import { Edit3, Check } from "@/components/icons";
+import { Edit3, Check, X } from "@/components/icons";
 import { cleanHtmlToBulletText, cleanSimpleFieldText, sanitizeItineraryObject } from "@/lib/sanitize-itinerary-html";
 
 // ─────────────────────────────────────────────────────────────
@@ -321,6 +321,7 @@ export default function LuxuryEditorPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [editMode, setEditMode] = useState(false);
+    const [showEditHint, setShowEditHint] = useState(true);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [dirty, setDirty] = useState(false);
@@ -1434,9 +1435,18 @@ export default function LuxuryEditorPage() {
                 />
 
                 {/* Edit mode hint banner */}
-                {editMode && (
-                    <div className="w-full bg-white/95 dark:bg-zinc-950/85 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-md py-1.5 sm:py-2 px-3 sm:px-6 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-400 text-center animate-in fade-in duration-200">
-                        Click any highlighted field to edit inline · Changes sync to DB & PDF export
+                {editMode && showEditHint && (
+                    <div className="relative w-full bg-white/95 dark:bg-zinc-950/85 border-b border-slate-200 dark:border-zinc-800/80 backdrop-blur-md py-1.5 sm:py-2 pl-3 pr-9 sm:px-10 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-400 text-center animate-in fade-in duration-200">
+                        <span>Click any highlighted field to edit inline · Changes sync to DB &amp; PDF export</span>
+                        <button
+                            type="button"
+                            onClick={() => setShowEditHint(false)}
+                            aria-label="Hide edit mode hint"
+                            title="Hide message"
+                            className="absolute top-1 right-1.5 sm:top-1.5 sm:right-2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                        </button>
                     </div>
                 )}
             </div>

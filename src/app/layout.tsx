@@ -7,6 +7,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AppBackground } from "@/components/layout/app-background";
+import { HorizontalScrollAutoReveal } from "@/components/layout/horizontal-scroll-auto-reveal";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -33,6 +34,7 @@ export default function RootLayout({
         "font-body antialiased min-h-screen bg-transparent text-foreground overflow-x-clip w-full relative"
       )}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <HorizontalScrollAutoReveal />
           <AppBackground />
           <AuthProvider>
             <ProtectedRoute>

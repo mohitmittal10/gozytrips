@@ -662,3 +662,41 @@ body[style*="overflow: hidden"] {
   padding-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   GLOBAL HORIZONTAL SCROLLBAR HIDING & EDGE FADE INDICATORS
+   Removes horizontal scrollbars across the app while keeping
+   vertical scrollbars intact, and fades overflowing edges so
+   users can see there is more content to scroll horizontally.
+   ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar:horizontal {
+  display: none !important;
+  height: 0 !important;
+}
+
+[data-hscroll-only="true"] {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+[data-hscroll-fade="right"] {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 36px), transparent 100%);
+}
+
+[data-hscroll-fade="left"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 36px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 36px, #000 100%);
+}
+
+[data-hscroll-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+}
+
+@media print {
+  [data-hscroll-fade] {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+}
