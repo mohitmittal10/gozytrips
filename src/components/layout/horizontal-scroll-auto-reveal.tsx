@@ -1,14 +1,44 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 const INTERACTIVE_SELECTOR = 'button, [role="tab"], a, [role="menuitem"]';
 const SCROLL_CANDIDATE_SELECTOR =
   '.overflow-x-auto, .overflow-x-scroll, [style*="overflow-x"], [style*="overflow: auto"], [style*="overflow: scroll"]';
 const EDGE_PADDING_PX = 16;
 const SCROLL_EPSILON_PX = 1;
+const MUTATION_DEBOUNCE_MS = 180;
+
+const PUBLIC_LIGHTWEIGHT_ROUTES = [
+  "/",
+  "/pricing",
+  "/privacy",
+  "/terms",
+  "/security",
+];
+
+function shouldSkipObserverForPath(pathname: string | null): boolean {
+  if (!pathname) return true;
+  if (PUBLIC_LIGHTWEIGHT_ROUTES.includes(pathname)) return true;
+  return pathname.startsWith("/auth/");
+}
 
 function hasHorizontalOverflowStyle(el: HTMLElement): boolean {
+  if (
+    el.classList.contains("overflow-x-auto") ||
+    el.classList.contains("overflow-x-scroll")
+  ) {
+    return true;
+  }
+  const inlineOverflowX = el.style.overflowX || el.style.overflow;
+  if (
+    inlineOverflowX === "auto" ||
+    inlineOverflowX === "scroll" ||
+    inlineOverflowX === "overlay"
+  ) {
+    return true;
+  }
   const overflowX = window.getComputedStyle(el).overflowX;
   return overflowX === "auto" || overflowX === "scroll" || overflowX === "overlay";
 }
@@ -18,40 +48,48 @@ function isHorizontallyScrollable(el: HTMLElement): boolean {
   return hasHorizontalOverflowStyle(el);
 }
 
-function updateFadeState(el: HTMLElement): void {
-  if (el === document.body || el === document.documentElement) return;
+interface FadeUpdate {
+  el: HTMLElement;
+  nextOnly: boolean;
+  nextFade: string | null;
+}
+
+function measureFadeState(el: HTMLElement): FadeUpdate | null {
+  if (el === document.body || el === document.documentElement) return null;
 
   const canScrollX = el.scrollWidth > el.clientWidth + SCROLL_EPSILON_PX;
   const canScrollY = el.scrollHeight > el.clientHeight + SCROLL_EPSILON_PX;
+  const isScrollX = canScrollX && hasHorizontalOverflowStyle(el);
 
-  // Only hide scrollbar via scrollbar-width:none when the element scrolls horizontally only,
-  // so vertical scrollbars on dual-axis containers stay visible.
-  if (canScrollX && !canScrollY && hasHorizontalOverflowStyle(el)) {
+  let nextFade: string | null = null;
+  if (isScrollX) {
+    const canScrollLeft = el.scrollLeft > SCROLL_EPSILON_PX;
+    const canScrollRight =
+      el.scrollLeft + el.clientWidth < el.scrollWidth - SCROLL_EPSILON_PX;
+
+    if (canScrollLeft && canScrollRight) {
+      nextFade = "both";
+    } else if (canScrollLeft) {
+      nextFade = "left";
+    } else if (canScrollRight) {
+      nextFade = "right";
+    }
+  }
+
+  return {
+    el,
+    nextOnly: isScrollX && !canScrollY,
+    nextFade,
+  };
+}
+
+function applyFadeState({ el, nextOnly, nextFade }: FadeUpdate): void {
+  if (nextOnly) {
     if (el.getAttribute("data-hscroll-only") !== "true") {
       el.setAttribute("data-hscroll-only", "true");
     }
   } else if (el.hasAttribute("data-hscroll-only")) {
     el.removeAttribute("data-hscroll-only");
-  }
-
-  if (!canScrollX || !hasHorizontalOverflowStyle(el)) {
-    if (el.hasAttribute("data-hscroll-fade")) {
-      el.removeAttribute("data-hscroll-fade");
-    }
-    return;
-  }
-
-  const canScrollLeft = el.scrollLeft > SCROLL_EPSILON_PX;
-  const canScrollRight =
-    el.scrollLeft + el.clientWidth < el.scrollWidth - SCROLL_EPSILON_PX;
-
-  let nextFade: string | null = null;
-  if (canScrollLeft && canScrollRight) {
-    nextFade = "both";
-  } else if (canScrollLeft) {
-    nextFade = "left";
-  } else if (canScrollRight) {
-    nextFade = "right";
   }
 
   if (nextFade) {
@@ -81,10 +119,8 @@ function getRevealScrollLeft(
 
   let targetScrollLeft: number;
   if (itemRect.width >= container.clientWidth - padding * 2) {
-    // Element is wider than the viewport: align its start cleanly with padding
     targetScrollLeft = itemLeftInScroll - padding;
   } else {
-    // Center the clipped control within the scroll container so adjacent context shows too
     targetScrollLeft =
       itemLeftInScroll - (container.clientWidth - itemRect.width) / 2;
   }
@@ -96,25 +132,48 @@ function getRevealScrollLeft(
 }
 
 /**
- * Globally hides horizontal scrollbars with dynamic edge-fade indicators and
- * smoothly scrolls the nearest horizontally scrollable container whenever a
- * clipped or partially hidden button, tab, link, or menu item is clicked.
+ * Hides horizontal scrollbars with dynamic edge-fade indicators and smoothly
+ * scrolls clipped controls into view on app workspace pages.
+ * Skipped on public marketing/auth pages to eliminate MutationObserver and
+ * forced layout overhead during initial load and scroll.
  */
 export function HorizontalScrollAutoReveal() {
+  const pathname = usePathname();
+  const skip = shouldSkipObserverForPath(pathname);
+
   useEffect(() => {
+    if (skip) return;
+
     let rafId: number | null = null;
+    let debounceId: ReturnType<typeof setTimeout> | null = null;
+    const pendingScrollTargets = new Set<HTMLElement>();
+    let scrollRafId: number | null = null;
 
     const refreshAllFadeStates = () => {
       rafId = null;
       const candidates = document.querySelectorAll<HTMLElement>(
         SCROLL_CANDIDATE_SELECTOR
       );
-      candidates.forEach(updateFadeState);
+      // Batch all layout reads before any attribute writes to prevent layout thrashing.
+      const updates: FadeUpdate[] = [];
+      candidates.forEach((el) => {
+        const update = measureFadeState(el);
+        if (update) updates.push(update);
+      });
+      updates.forEach(applyFadeState);
     };
 
     const scheduleRefresh = () => {
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(refreshAllFadeStates);
+    };
+
+    const scheduleDebouncedRefresh = () => {
+      if (debounceId !== null) return;
+      debounceId = setTimeout(() => {
+        debounceId = null;
+        scheduleRefresh();
+      }, MUTATION_DEBOUNCE_MS);
     };
 
     const handleClick = (event: MouseEvent) => {
@@ -153,14 +212,32 @@ export function HorizontalScrollAutoReveal() {
       }
     };
 
+    const flushScrollUpdates = () => {
+      scrollRafId = null;
+      const updates: FadeUpdate[] = [];
+      pendingScrollTargets.forEach((el) => {
+        const update = measureFadeState(el);
+        if (update) updates.push(update);
+      });
+      pendingScrollTargets.clear();
+      updates.forEach(applyFadeState);
+    };
+
     const handleScroll = (event: Event) => {
       const target = event.target;
-      if (target instanceof HTMLElement) {
-        updateFadeState(target);
+      if (
+        !(target instanceof HTMLElement) ||
+        target === document.body ||
+        target === document.documentElement
+      ) {
+        return;
+      }
+      pendingScrollTargets.add(target);
+      if (scrollRafId === null) {
+        scrollRafId = window.requestAnimationFrame(flushScrollUpdates);
       }
     };
 
-    // Initial scan
     scheduleRefresh();
 
     document.addEventListener("click", handleClick, {
@@ -171,24 +248,31 @@ export function HorizontalScrollAutoReveal() {
       capture: true,
       passive: true,
     });
-    window.addEventListener("resize", scheduleRefresh, { passive: true });
+    window.addEventListener("resize", scheduleDebouncedRefresh, { passive: true });
 
-    const observer = new MutationObserver(scheduleRefresh);
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0) {
+          scheduleDebouncedRefresh();
+          return;
+        }
+      }
+    });
     observer.observe(document.body, {
       childList: true,
       subtree: true,
     });
 
     return () => {
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-      }
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (scrollRafId !== null) window.cancelAnimationFrame(scrollRafId);
+      if (debounceId !== null) clearTimeout(debounceId);
       document.removeEventListener("click", handleClick, { capture: true });
       document.removeEventListener("scroll", handleScroll, { capture: true });
-      window.removeEventListener("resize", scheduleRefresh);
+      window.removeEventListener("resize", scheduleDebouncedRefresh);
       observer.disconnect();
     };
-  }, []);
+  }, [skip]);
 
   return null;
 }

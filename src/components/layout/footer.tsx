@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./logo";
 import { Button } from "../ui/button";
-import { Globe, Users, Github, Twitter, Instagram, ArrowRight } from "@/components/icons";
-import { motion } from "framer-motion";
+import { Github, Twitter, Instagram, ArrowRight } from "@/components/icons";
 
 const Footer = () => {
   const pathname = usePathname();
@@ -46,10 +45,22 @@ const Footer = () => {
 
   return (
     <footer className="relative bg-[#EFECE5] dark:bg-black pt-14 sm:pt-20 md:pt-24 pb-10 sm:pb-12 overflow-hidden border-t border-slate-300/60 dark:border-white/[0.05] transition-colors duration-300">
-      {/* Ambient Background Elements */}
-      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-600/[0.05] rounded-full blur-[120px]" />
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-indigo-600/[0.05] rounded-full blur-[120px]" />
+      {/* Ambient Background Elements — radial gradients avoid blur filter rasterization */}
+      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute -top-32 left-[10%] w-[640px] h-[640px]"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(147, 51, 234, 0.06) 0%, rgba(147, 51, 234, 0) 70%)",
+          }}
+        />
+        <div
+          className="absolute -bottom-32 right-[10%] w-[640px] h-[640px]"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(79, 70, 229, 0.06) 0%, rgba(79, 70, 229, 0) 70%)",
+          }}
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 relative z-10">
@@ -119,7 +130,7 @@ const Footer = () => {
 
           {/* Newsletter/CTA Section */}
           <div className="col-span-12 lg:col-span-3">
-            <div className="p-6 sm:p-8 rounded-[2rem] bg-white/40 dark:bg-white/[0.02] border border-slate-300/50 dark:border-white/[0.06] backdrop-blur-xl relative overflow-hidden group">
+            <div className="p-6 sm:p-8 rounded-[2rem] bg-white/80 dark:bg-white/[0.03] border border-slate-300/50 dark:border-white/[0.06] relative overflow-hidden group">
               <div className="absolute inset-0 bg-purple-100/50 dark:bg-purple-950/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
               <div className="relative z-10">
                 <h3 className="text-slate-900 dark:text-white font-bold text-xl mb-2">Start planning today</h3>

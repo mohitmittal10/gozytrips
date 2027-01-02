@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import MotionButton from "@/components/ui/motion-button";
 import { Check } from "@/components/icons";
 
@@ -13,6 +13,7 @@ interface MarqueeProps {
   reverse?: boolean;
   className?: string;
   speed?: number;
+  running?: boolean;
 }
 
 export function Marquee({
@@ -21,7 +22,10 @@ export function Marquee({
   reverse = false,
   className,
   speed = 35,
+  running = true,
 }: MarqueeProps) {
+  const playState = running ? "running" : "paused";
+
   return (
     <div
       className={cn(
@@ -40,6 +44,7 @@ export function Marquee({
           reverse && "[animation-direction:reverse]",
           pauseOnHover && "group-hover:[animation-play-state:paused]"
         )}
+        style={{ animationPlayState: playState }}
       >
         {children}
       </div>
@@ -49,6 +54,7 @@ export function Marquee({
           reverse && "[animation-direction:reverse]",
           pauseOnHover && "group-hover:[animation-play-state:paused]"
         )}
+        style={{ animationPlayState: playState }}
         aria-hidden="true"
       >
         {children}
@@ -76,7 +82,7 @@ const itineraryImagesRow2 = [
 
 export function ScrambleButton({
   label = "Create Your First Free Itinerary",
-  href = "/auth/register",
+  href = "/auth/signup",
 }: {
   label?: string;
   href?: string;
@@ -128,8 +134,25 @@ export function ScrambleButton({
 }
 
 export function HeroWithMarquee() {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="w-full bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white py-12 sm:py-16 lg:py-24 overflow-hidden relative transition-colors duration-300">
+    <div
+      ref={sectionRef}
+      className="w-full bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white py-12 sm:py-16 lg:py-24 overflow-hidden relative transition-colors duration-300"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
         <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
           {/* Left Content */}
@@ -148,18 +171,18 @@ export function HeroWithMarquee() {
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-              <Link href="/auth/register" className="w-full sm:w-auto">
+              <Link href="/auth/signup" className="w-full sm:w-auto">
                 <MotionButton label="Create Your First Free Itinerary" classes="w-full sm:w-[22rem]" />
               </Link>
             </div>
 
             <div className="flex flex-wrap items-center gap-6 pt-2 text-xs text-slate-600 dark:text-zinc-400">
               <span className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-500 dark:text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 No credit card required
               </span>
               <span className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-500 dark:text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 Your client data is 100% private
               </span>
             </div>
@@ -167,7 +190,7 @@ export function HeroWithMarquee() {
 
           {/* Right Marquee Grid showing Mixed Itinerary Photos */}
           <div className="space-y-4 overflow-hidden relative rounded-3xl p-2 bg-transparent">
-            <Marquee speed={30} reverse className="[--gap:1rem]">
+            <Marquee speed={30} reverse running={inView} className="[--gap:1rem]">
               {itineraryImagesRow1.map((item, idx) => (
                 <div
                   key={idx}
@@ -177,13 +200,15 @@ export function HeroWithMarquee() {
                     src={item.src}
                     alt={item.alt}
                     fill
+                    loading="lazy"
+                    sizes="(max-width: 640px) 208px, 240px"
                     className="object-cover object-top"
                   />
                 </div>
               ))}
             </Marquee>
 
-            <Marquee speed={30} className="[--gap:1rem]">
+            <Marquee speed={30} running={inView} className="[--gap:1rem]">
               {itineraryImagesRow2.map((item, idx) => (
                 <div
                   key={idx}
@@ -193,6 +218,8 @@ export function HeroWithMarquee() {
                     src={item.src}
                     alt={item.alt}
                     fill
+                    loading="lazy"
+                    sizes="(max-width: 640px) 208px, 240px"
                     className="object-cover object-top"
                   />
                 </div>

@@ -632,6 +632,109 @@
   animation: marquee var(--duration, 40s) linear infinite;
 }
 
+@keyframes wl-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.wl-marquee-track {
+  animation: wl-marquee 28s linear infinite;
+}
+
+@keyframes wl-logo-aura {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 0.9; }
+}
+
+@keyframes wl-logo-dot {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.18); }
+}
+
+@keyframes wl-logo-stroke {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -50; }
+}
+
+.wl-logo-aura-loading {
+  animation: wl-logo-aura 1.6s ease-in-out infinite;
+}
+
+.wl-logo-dot-loading {
+  animation: wl-logo-dot 1.5s ease-in-out infinite;
+}
+
+.wl-logo-stroke-loading {
+  animation: wl-logo-stroke 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-marquee-track,
+  .animate-marquee,
+  .wl-logo-aura-loading,
+  .wl-logo-dot-loading,
+  .wl-logo-stroke-loading {
+    animation: none !important;
+  }
+}
+
+.bp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  width: 100%;
+  outline: none;
+}
+.dark .bp-slider {
+  background: rgba(255, 255, 255, 0.08);
+}
+.bp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #e8a33d;
+  cursor: pointer;
+  box-shadow: 0 0 0 6px rgba(232, 163, 61, 0.2), 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.bp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+.bp-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #e8a33d;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 0 0 6px rgba(232, 163, 61, 0.2);
+}
+.bp-slider:focus-visible {
+  outline: 2px solid #e8a33d;
+  outline-offset: 4px;
+}
+@media (min-width: 768px) {
+  .bp-card {
+    flex-direction: row !important;
+  }
+  .bp-main-stub {
+    border-radius: 24px 0 0 24px !important;
+  }
+  .bp-side-stub {
+    border-radius: 0 24px 24px 0 !important;
+    border-top: none !important;
+    border-left: 2px dashed rgba(232, 163, 61, 0.25) !important;
+  }
+}
+
 
 /* ─────────────────────────────────────────────────────────────
    GLOBAL SCROLLBAR & STABLE LAYOUT FIX

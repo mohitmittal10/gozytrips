@@ -1,25 +1,67 @@
 "use client";
 
-import React from 'react';
+import React from "react";
+import { usePathname } from "next/navigation";
 
 export const AppBackground = () => {
+  const pathname = usePathname();
+
+  // The home page renders its own opaque backdrop, so skip painting hidden layers behind it.
+  if (pathname === "/") {
+    return null;
+  }
+
   return (
-    <div className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#EFECE5] dark:bg-[#030507] transition-colors duration-300">
-      {/* Top Left Glow */}
-      <div 
-        className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-purple-500/15 dark:bg-purple-500/10 rounded-full blur-[120px]"
-        style={{ animationDuration: '8s', willChange: 'opacity', animation: 'pulse 8s ease-in-out infinite' }}
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#EFECE5] dark:bg-[#030507] transition-colors duration-300"
+    >
+      {/* Top Left Glow — pure radial gradient avoids expensive full-viewport blur filters */}
+      <div
+        className="absolute -top-[18%] -left-[14%] w-[58%] h-[58%] dark:hidden"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(168, 85, 247, 0.14) 0%, rgba(168, 85, 247, 0) 68%)",
+        }}
       />
-      
+      <div
+        className="hidden dark:block absolute -top-[18%] -left-[14%] w-[58%] h-[58%]"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(168, 85, 247, 0.10) 0%, rgba(168, 85, 247, 0) 68%)",
+        }}
+      />
+
       {/* Bottom Right Glow */}
-      <div 
-        className="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-primary/15 dark:bg-primary/10 rounded-full blur-[120px]"
-        style={{ animationDuration: '12s', willChange: 'opacity', animation: 'pulse 12s ease-in-out infinite' }}
+      <div
+        className="absolute -bottom-[18%] -right-[14%] w-[58%] h-[58%] dark:hidden"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255, 92, 51, 0.14) 0%, rgba(255, 92, 51, 0) 68%)",
+        }}
+      />
+      <div
+        className="hidden dark:block absolute -bottom-[18%] -right-[14%] w-[58%] h-[58%]"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255, 92, 51, 0.09) 0%, rgba(255, 92, 51, 0) 68%)",
+        }}
       />
 
       {/* Center Subtle Glow */}
-      <div 
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60%] h-[60%] bg-indigo-500/[0.05] dark:bg-indigo-500/[0.03] rounded-full blur-[150px]"
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] dark:hidden"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, rgba(99, 102, 241, 0) 65%)",
+        }}
+      />
+      <div
+        className="hidden dark:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%]"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(99, 102, 241, 0.04) 0%, rgba(99, 102, 241, 0) 65%)",
+        }}
       />
     </div>
   );

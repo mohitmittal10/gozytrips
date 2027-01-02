@@ -42,7 +42,7 @@ const MotionButton: FC<Props> = ({ label, classes, ...props }) => {
 
       {/* Label text — takes remaining space, right-padded to visually balance */}
       <span
-        className='relative z-10 flex-1 pr-4 sm:pr-5 text-center text-slate-900 dark:text-white group-hover:text-white dark:group-hover:text-[#020205] font-manrope text-sm sm:text-lg font-semibold tracking-tight whitespace-nowrap truncate transition-colors duration-500'
+        className='relative z-10 flex-1 pr-4 sm:pr-5 text-center text-slate-900 dark:text-white group-hover:text-white dark:group-hover:text-[#020205] font-body text-sm sm:text-lg font-semibold tracking-tight whitespace-nowrap truncate transition-colors duration-500'
       >
         {label}
       </span>

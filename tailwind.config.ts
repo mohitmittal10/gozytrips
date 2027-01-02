@@ -20,7 +20,8 @@ export default {
         body: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
         headline: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
         label: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
-        code: ['monospace'],
+        mono: ['var(--font-space-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        code: ['var(--font-space-mono)', 'ui-monospace', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',

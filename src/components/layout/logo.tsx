@@ -2,8 +2,6 @@
 
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import Image from "next/image";
-import { motion } from "framer-motion";
 import AnimatedLogo from "../ui/animated-logo";
 
 const Logo = ({ className, isLoading = false, hideText = false }: { className?: string, isLoading?: boolean, hideText?: boolean }) => {

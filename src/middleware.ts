@@ -55,7 +55,14 @@ export async function middleware(request: NextRequest) {
     user_metadata?: Record<string, unknown>;
   } | null = null;
 
-  if (supabaseUrl && supabaseAnonKey) {
+  const { pathname } = request.nextUrl;
+  const needsAuthCheck =
+    isProtectedAgentRoute(pathname) || pathname.startsWith('/api/token-stats');
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'));
+
+  if (supabaseUrl && supabaseAnonKey && (needsAuthCheck || hasAuthCookie)) {
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
       cookies: {
         getAll() {
@@ -75,7 +82,6 @@ export async function middleware(request: NextRequest) {
     user = data.user;
   }
 
-  const { pathname } = request.nextUrl;
   const isClientRole =
     user?.app_metadata?.role === 'client' ||
     user?.user_metadata?.role === 'client';
@@ -111,6 +117,6 @@ export const config = {
   matcher: [
     '/api/token-stats/:path*',
     '/token-usage',
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|mp4|woff2?|ico)$).*)',
   ],
 };

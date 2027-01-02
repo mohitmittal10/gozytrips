@@ -1,16 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import dynamic from "next/dynamic";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LogOut, User, MapPin, Users, Home, Info, Compass, UserPlus, CreditCard, ChevronRight, Inbox } from "@/components/icons";
+import { Menu, LogOut, User, Users, Home, Compass, UserPlus, CreditCard, ChevronRight, Inbox } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import Logo from "./logo";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/contexts/auth-context";
-import { useLabStore } from "@/store/the-lab/labStore";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,12 +18,29 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 
+const LabHeaderBridge = dynamic(() => import("./lab-header-bridge"), {
+  ssr: false,
+});
+
 const Header = () => {
   const [scrolled, setScrolled] = useState(false);
+  const [labState, setLabState] = useState({
+    isEditing: false,
+    hasItineraryToolbar: false,
+  });
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
-  const isEditingInLab = useLabStore((state) => state.isEditing);
-  const hasItineraryToolbar = useLabStore((state) => state.hasItineraryToolbar);
+  const handleLabStateChange = useCallback(
+    (next: { isEditing: boolean; hasItineraryToolbar: boolean }) => {
+      setLabState((prev) =>
+        prev.isEditing === next.isEditing &&
+        prev.hasItineraryToolbar === next.hasItineraryToolbar
+          ? prev
+          : next
+      );
+    },
+    []
+  );
 
   useEffect(() => {
     const handleScroll = () => {
@@ -44,18 +60,19 @@ const Header = () => {
   ];
 
   const isTheLabPage = pathname === '/the-lab' || (pathname ? pathname.startsWith('/the-lab') : false);
-  const shouldBlurNavbar = isTheLabPage && isEditingInLab;
-  const shouldHideNavbar = isTheLabPage && hasItineraryToolbar && scrolled;
+  const shouldBlurNavbar = isTheLabPage && labState.isEditing;
+  const shouldHideNavbar = isTheLabPage && labState.hasItineraryToolbar && scrolled;
 
   return (
     <nav className={cn(
-      "fixed top-0 w-full z-50 backdrop-blur-2xl transition-all duration-300 ease-in-out",
+      "fixed top-0 w-full z-50 backdrop-blur-md sm:backdrop-blur-xl transition-colors duration-200 ease-in-out",
       scrolled 
         ? "bg-[#EFECE5]/95 dark:bg-[#020305]/95 border-b border-slate-200 dark:border-white/10 shadow-sm" 
-        : "bg-[#EFECE5]/80 dark:bg-[#020305]/80 border-b border-slate-200/80 dark:border-white/5",
+        : "bg-[#EFECE5]/90 dark:bg-[#020305]/88 border-b border-slate-200/80 dark:border-white/5",
       shouldBlurNavbar && "blur-[1px] opacity-40 pointer-events-none",
       shouldHideNavbar && "-translate-y-full opacity-0 pointer-events-none"
     )}>
+      {isTheLabPage && <LabHeaderBridge onStateChange={handleLabStateChange} />}
       <div className="flex justify-between items-center px-4 sm:px-8 py-3 sm:py-4 max-w-7xl mx-auto">
         <Logo />
         
@@ -121,7 +138,7 @@ const Header = () => {
                           <Menu className="h-5 w-5" />
                         </button>
                       </SheetTrigger>
-                      <SheetContent side="right" className="bg-white/95 dark:bg-[#020305]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 p-0 w-72 flex flex-col">
+                      <SheetContent side="right" className="bg-white/98 dark:bg-[#020305]/98 backdrop-blur-md border-l border-slate-200 dark:border-white/10 p-0 w-72 flex flex-col">
                         <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
                         <SheetDescription className="sr-only">Main navigation and account options</SheetDescription>
                         <div className="flex flex-col h-full">
@@ -208,7 +225,7 @@ const Header = () => {
                           <Menu className="h-5 w-5" />
                         </button>
                       </SheetTrigger>
-                      <SheetContent side="right" className="bg-white/95 dark:bg-[#020305]/95 backdrop-blur-2xl border-l border-slate-200 dark:border-white/10 p-0 w-72 flex flex-col">
+                      <SheetContent side="right" className="bg-white/98 dark:bg-[#020305]/98 backdrop-blur-md border-l border-slate-200 dark:border-white/10 p-0 w-72 flex flex-col">
                         <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
                         <SheetDescription className="sr-only">Site navigation links</SheetDescription>
                         <div className="flex flex-col h-full">

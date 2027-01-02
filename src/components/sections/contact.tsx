@@ -39,9 +39,23 @@ const Contact = () => {
 
     return (
         <section id="contact" className="py-24 bg-slate-100/80 dark:bg-black relative overflow-hidden transition-colors duration-300">
-            {/* Background Decorative Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-purple-500/[0.05] dark:bg-purple-600/[0.03] rounded-full blur-[140px] pointer-events-none" />
-            <div className="absolute bottom-0 right-10 w-[400px] h-[400px] bg-indigo-500/[0.04] dark:bg-indigo-600/[0.02] rounded-full blur-[100px] pointer-events-none" />
+            {/* Background Decorative Glow — radial gradients avoid blur filter cost */}
+            <div
+                aria-hidden="true"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] pointer-events-none"
+                style={{
+                    background:
+                        "radial-gradient(circle, rgba(168, 85, 247, 0.06) 0%, rgba(168, 85, 247, 0) 68%)",
+                }}
+            />
+            <div
+                aria-hidden="true"
+                className="absolute bottom-0 right-10 w-[520px] h-[520px] pointer-events-none"
+                style={{
+                    background:
+                        "radial-gradient(circle, rgba(99, 102, 241, 0.05) 0%, rgba(99, 102, 241, 0) 68%)",
+                }}
+            />
 
             <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 relative z-10">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -104,7 +118,7 @@ const Contact = () => {
 
                     {/* Right Column: Dynamic Interactive Form */}
                     <div className="lg:col-span-7">
-                        <div className="p-5 sm:p-8 md:p-10 rounded-[1.75rem] sm:rounded-[2.5rem] bg-white dark:bg-white/[0.01] border border-slate-200 dark:border-white/[0.06] backdrop-blur-xl shadow-xl dark:shadow-none relative overflow-hidden group min-h-[420px] sm:min-h-[500px] flex flex-col justify-center">
+                        <div className="p-5 sm:p-8 md:p-10 rounded-[1.75rem] sm:rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.06] shadow-xl dark:shadow-none relative overflow-hidden group min-h-[420px] sm:min-h-[500px] flex flex-col justify-center">
                             <div className="absolute inset-0 bg-gradient-to-br from-slate-100/50 dark:from-white/[0.01] via-transparent to-transparent pointer-events-none" />
                             
                             <AnimatePresence mode="wait">
@@ -164,7 +178,7 @@ const Contact = () => {
                                                                     <Star
                                                                         className={`w-8 h-8 ${
                                                                             star <= (hoverRating || rating)
-                                                                                ? "fill-amber-400 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                                                                                ? "fill-amber-400 text-amber-400"
                                                                                 : "text-slate-300 dark:text-zinc-600"
                                                                         }`}
                                                                     />
