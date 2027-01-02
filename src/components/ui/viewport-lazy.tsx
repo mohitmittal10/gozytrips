@@ -33,14 +33,14 @@ export function ViewportLazy({
       typeof window !== "undefined" &&
       window.location.hash === `#${anchorId}`
     ) {
-      setMounted(true);
-      return;
+      const id = window.requestAnimationFrame(() => setMounted(true));
+      return () => window.cancelAnimationFrame(id);
     }
 
     const el = hostRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      setMounted(true);
-      return;
+      const id = window.requestAnimationFrame(() => setMounted(true));
+      return () => window.cancelAnimationFrame(id);
     }
 
     const observer = new IntersectionObserver(

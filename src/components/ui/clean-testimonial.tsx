@@ -1,9 +1,31 @@
 "use client";
 
 import type React from "react";
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { motion, useMotionValue, useSpring, AnimatePresence } from "framer-motion";
+
+const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
+
+function subscribeFinePointer(callback: () => void) {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return () => {};
+    }
+    const mq = window.matchMedia(FINE_POINTER_QUERY);
+    mq.addEventListener?.("change", callback);
+    return () => mq.removeEventListener?.("change", callback);
+}
+
+function getFinePointerSnapshot() {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return false;
+    }
+    return window.matchMedia(FINE_POINTER_QUERY).matches;
+}
+
+function getFinePointerServerSnapshot() {
+    return false;
+}
 
 const testimonials = [
     {
@@ -56,19 +78,12 @@ function SplitText({ text }: { text: string }) {
 export function Testimonial() {
     const [activeIndex, setActiveIndex] = useState(0);
     const [isHovered, setIsHovered] = useState(false);
-    const [hasFinePointer, setHasFinePointer] = useState(false);
+    const hasFinePointer = useSyncExternalStore(
+        subscribeFinePointer,
+        getFinePointerSnapshot,
+        getFinePointerServerSnapshot
+    );
     const containerRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-            return;
-        }
-        const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-        setHasFinePointer(mq.matches);
-        const onChange = (e: MediaQueryListEvent) => setHasFinePointer(e.matches);
-        mq.addEventListener?.("change", onChange);
-        return () => mq.removeEventListener?.("change", onChange);
-    }, []);
 
     const mouseX = useMotionValue(0);
     const mouseY = useMotionValue(0);

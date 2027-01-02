@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Button } from "../ui/button";
-import { Star, AlertCircle, CheckCircle2, MessageSquare, ArrowRight, LifeBuoy } from "@/components/icons";
+import { Star, CheckCircle2, ArrowRight, LifeBuoy } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Contact = () => {
