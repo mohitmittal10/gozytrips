@@ -5,7 +5,7 @@ import { format, addDays } from "date-fns";
 import {
   Calendar as CalendarIcon, Check, ArrowRight, ArrowLeft, Star, Eye, ChevronDown,
   MapPin, ClipboardList, Sliders, Hotel, CheckCircle2, AlertCircle, Edit3,
-  Users, DollarSign, MessageSquare, Zap
+  Users, DollarSign, MessageSquare, Zap, Info
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,61 @@ import {
 import { getCurrencySymbol } from "@/lib/utils/currency";
 
 const LabelClass = "text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-1.5 block";
+
+function FieldLabel({
+  label,
+  info,
+  className,
+  labelClassName,
+  asFormLabel = true,
+  htmlFor,
+}: {
+  label: string;
+  info: string;
+  className?: string;
+  labelClassName?: string;
+  asFormLabel?: boolean;
+  htmlFor?: string;
+}) {
+  const textClasses = cn(
+    "text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 m-0 leading-none",
+    labelClassName
+  );
+  return (
+    <div className={cn("flex items-center gap-1.5 mb-1.5", className)}>
+      {asFormLabel ? (
+        <FormLabel htmlFor={htmlFor} className={textClasses}>
+          {label}
+        </FormLabel>
+      ) : (
+        <label htmlFor={htmlFor} className={textClasses}>
+          {label}
+        </label>
+      )}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={`About ${label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+            className="inline-flex items-center justify-center rounded-full text-zinc-400 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary transition-colors cursor-pointer shrink-0"
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="start"
+          className="w-60 p-2.5 text-[11px] font-normal normal-case tracking-normal leading-relaxed text-slate-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 shadow-lg rounded-xl"
+        >
+          {info}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
 
 export function parseCalendarDate(d: Date | string | null | undefined): Date | null {
   if (!d) return null;
@@ -73,7 +128,7 @@ const StepDestinations = React.memo(({ form, autoFocusOrigin = true }: { form: U
   <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-700">
     <FormField control={form.control} name="startingLocation" render={({ field }) => (
       <FormItem className="space-y-1">
-        <FormLabel className={LabelClass}>Starting Location</FormLabel>
+        <FieldLabel label="From" info="The city or airport where your trip starts." />
         <FormControl>
           <Input placeholder="e.g., New Delhi, India" autoFocus={autoFocusOrigin} {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
@@ -82,7 +137,7 @@ const StepDestinations = React.memo(({ form, autoFocusOrigin = true }: { form: U
     )} />
     <FormField control={form.control} name="destinations" render={({ field }) => (
       <FormItem className="space-y-1">
-        <FormLabel className={LabelClass}>Destinations to Visit</FormLabel>
+        <FieldLabel label="Places" info="Main cities or spots you want to visit, separated by commas (e.g., Paris, Rome)." />
         <FormControl>
           <Input placeholder="e.g., Paris, Rome, Florence" {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
@@ -91,9 +146,9 @@ const StepDestinations = React.memo(({ form, autoFocusOrigin = true }: { form: U
     )} />
     <FormField control={form.control} name="endingLocation" render={({ field }) => (
       <FormItem className="space-y-1">
-        <FormLabel className={LabelClass}>Ending Location (Optional)</FormLabel>
+        <FieldLabel label="Return To" info="Where the trip ends. Leave blank if you're returning to the starting city." />
         <FormControl>
-          <Input placeholder="Return location" {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
+          <Input placeholder="Same as starting city (optional)" {...field} value={field.value || ''} className="h-9 text-[13px] border-slate-300 dark:border-white/10 focus:border-primary/50 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg" />
         </FormControl>
         <FormMessage className="text-[10px]" />
       </FormItem>
@@ -165,8 +220,13 @@ const StepDaywisePlan = React.memo(({ form }: { form: UseFormReturn<TheLabFormVa
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-white/5">
         <div>
-          <span className={LabelClass}>Day-by-Day Focus</span>
-          <p className="text-[10px] text-zinc-500 mt-0.5">Specify focus or activities (up to 300 characters per day). AI will construct detailed schedules around these.</p>
+          <FieldLabel
+            asFormLabel={false}
+            label="Daily Plan"
+            info="Optional notes for each day (up to 300 characters). Leave blank and AI will plan it automatically."
+            className="mb-0"
+          />
+          <p className="text-[10px] text-zinc-500 mt-1">Optional focus or activities per day.</p>
         </div>
         <span className="text-[10px] bg-primary/10 border border-primary/20 text-primary px-2.5 py-0.5 rounded-full font-bold">{dayCount} Days</span>
       </div>
@@ -185,12 +245,12 @@ const StepDaywisePlan = React.memo(({ form }: { form: UseFormReturn<TheLabFormVa
               </div>
               <div className="flex-1 w-full min-w-0 relative">
                 <Textarea
-                  placeholder={`e.g., Morning arrival, heritage walk through Old Delhi, visit Red Fort & Chandni Chowk, evening sound & light show...`}
+                  placeholder="e.g., Arrive, city walk, local dinner"
                   value={localDays[index] || ""}
                   maxLength={300}
                   rows={2}
                   onChange={(e) => handleDayChange(index, e.target.value)}
-                  className="min-h-[64px] text-xs border-slate-300 dark:border-white/5 focus:border-primary/50 bg-white dark:bg-white/5 backdrop-blur rounded-lg w-full resize-none pb-5 text-slate-900 dark:text-zinc-100 placeholder:text-zinc-500"
+                  className="min-h-[56px] text-xs md:text-xs leading-relaxed border-slate-300 dark:border-white/5 focus:border-primary/50 bg-white dark:bg-white/5 backdrop-blur rounded-lg w-full resize-none pb-5 text-slate-900 dark:text-zinc-100 placeholder:text-[11px] placeholder:text-zinc-500"
                 />
                 <div className="absolute bottom-1.5 right-2 flex items-center pointer-events-none select-none">
                   <span className={cn(
@@ -321,8 +381,13 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5">
         <div>
-          <span className={LabelClass}>Stay & Accommodation Options</span>
-          <p className="text-[10px] text-zinc-500 mt-0.5">Specify stay options for each night. These sync with the Logistics tab.</p>
+          <FieldLabel
+            asFormLabel={false}
+            label="Stays"
+            info="Optional hotel details for each night. Anything you enter here syncs with the Logistics tab."
+            className="mb-0"
+          />
+          <p className="text-[10px] text-zinc-500 mt-1">Optional stays for each night.</p>
         </div>
         <span className="text-[10px] bg-primary/10 border border-primary/20 text-primary px-2.5 py-0.5 rounded-full font-bold">{staySlotsCount} Nights</span>
       </div>
@@ -338,7 +403,7 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-0">
                 <span className="text-[10px] font-bold text-slate-600 dark:text-zinc-400">NIGHT {index + 1} ({formattedDate})</span>
                 <div className="flex items-center gap-1">
-                  <span className="text-[9px] text-zinc-500 mr-1">Rating:</span>
+                  <span className="text-[9px] text-zinc-500 mr-1">Stars:</span>
                   <StarRating 
                     value={hotelRating} 
                     onChange={(v) => form.setValue(`hotels.${index}.starRating`, v, { shouldDirty: true, shouldValidate: true })} 
@@ -347,7 +412,13 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                 <div className="space-y-1">
-                  <label className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">Hotel / Stay Name</label>
+                  <FieldLabel
+                    asFormLabel={false}
+                    label="Hotel Name"
+                    info="Name of the hotel, resort, or homestay for this night."
+                    labelClassName="text-[9px] tracking-wider"
+                    className="mb-0.5"
+                  />
                   <Input
                     placeholder="e.g., Marriott, Cozy Homestay"
                     {...form.register(`hotels.${index}.name` as const)}
@@ -355,7 +426,13 @@ const StepStayOptions = React.memo(({ form, isActive = true }: { form: UseFormRe
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">City / Place</label>
+                  <FieldLabel
+                    asFormLabel={false}
+                    label="City"
+                    info="The city or area where this stay is located."
+                    labelClassName="text-[9px] tracking-wider"
+                    className="mb-0.5"
+                  />
                   <Input
                     placeholder="e.g., Delhi, Paris"
                     {...form.register(`hotels.${index}.address` as const)}
@@ -411,7 +488,7 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
         const parsedVal = parseCalendarDate(field.value);
         return (
         <FormItem className="space-y-1">
-          <FormLabel className={LabelClass}>Start Date</FormLabel>
+          <FieldLabel label="Start" info="The first day of your trip." />
           <Popover open={startOpen} onOpenChange={setStartOpen}>
             <PopoverTrigger asChild>
               <FormControl>
@@ -437,7 +514,7 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
         const parsedVal = parseCalendarDate(field.value);
         return (
         <FormItem className="space-y-1">
-          <FormLabel className={LabelClass}>End Date</FormLabel>
+          <FieldLabel label="End" info="The last day of your trip. Must be after the start date." />
           <Popover open={endOpen} onOpenChange={setEndOpen}>
             <PopoverTrigger asChild>
               <FormControl>
@@ -465,12 +542,18 @@ const StepDates = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLa
 StepDates.displayName = 'StepDates';
 
 const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn<TheLabFormValues>, sidebarMode?: boolean }) => {
+  const leisureEnabled = form.watch("leisureTime");
+  const startDate = form.watch("startDate");
+  const endDate = form.watch("endDate");
+  const dayCount = React.useMemo(() => calculateCalendarDays(startDate, endDate), [startDate, endDate]);
+  const parsedStartDate = React.useMemo(() => parseCalendarDate(startDate), [startDate]);
+
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <FormField control={form.control} name="tripType" render={({ field }) => (
           <FormItem className="space-y-1">
-            <FormLabel className={LabelClass}>Trip Type</FormLabel>
+            <FieldLabel label="Style" info="Sets the overall vibe and pace of activities in your itinerary." />
             <Select onValueChange={field.onChange} value={field.value || "relaxed"} defaultValue={field.value || "relaxed"}>
               <FormControl>
                 <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
@@ -492,7 +575,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
         )} />
         <FormField control={form.control} name="mealPlan" render={({ field }) => (
           <FormItem className="space-y-1">
-            <FormLabel className={LabelClass}>Meal Plan</FormLabel>
+            <FieldLabel label="Meals" info="Which meals are included at your stay (CP = breakfast, MAP = breakfast & dinner, AP = all meals, EP = none)." />
             <Select onValueChange={field.onChange} value={field.value || "CP"} defaultValue={field.value || "CP"}>
               <FormControl>
                 <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
@@ -511,7 +594,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
         )} />
         <FormField control={form.control} name="travelTimePreference" render={({ field }) => (
           <FormItem className="space-y-1">
-            <FormLabel className={LabelClass}>Timing Preference</FormLabel>
+            <FieldLabel label="Travel Time" info="Your preferred time of day for long journeys between cities." />
             <Select onValueChange={field.onChange} value={field.value || "no_preference"} defaultValue={field.value || "no_preference"}>
               <FormControl>
                 <SelectTrigger className="h-9 text-[13px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
@@ -532,7 +615,7 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
       </div>
 
       <div className="space-y-1">
-        <FormLabel className={LabelClass}>Travel Options</FormLabel>
+        <FieldLabel asFormLabel={false} label="Transport" info="Pick the ways you prefer to travel between destinations." />
         <FormField control={form.control} name="travelMethods" render={({ field }) => {
           const methods = ["Flight", "Train", "Bus", "Cab", "Ferry"];
           return (
@@ -569,38 +652,100 @@ const StepPreferences = React.memo(({ form, sidebarMode }: { form: UseFormReturn
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <FormField control={form.control} name="mustInclude" render={({ field }) => (
           <FormItem className="space-y-1">
-            <FormLabel className={LabelClass}>Must-Include</FormLabel>
+            <FieldLabel label="Must-See" info="Specific places, activities, or food spots you definitely want included." />
             <FormControl>
-              <Textarea placeholder="e.g., Eiffel Tower" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs" />
+              <Textarea placeholder="e.g., Eiffel Tower" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs md:text-xs placeholder:text-[11px]" />
             </FormControl>
             <FormMessage className="text-[10px]" />
           </FormItem>
         )} />
         <FormField control={form.control} name="avoid" render={({ field }) => (
           <FormItem className="space-y-1">
-            <FormLabel className={LabelClass}>Things to Avoid</FormLabel>
+            <FieldLabel label="Skip" info="Anything you'd like to leave out (e.g., long queues, steep hikes)." />
             <FormControl>
-              <Textarea placeholder="e.g., Long queues" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs" />
+              <Textarea placeholder="e.g., Long queues" {...field} value={field.value || ''} className="min-h-[80px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl p-3 resize-none text-xs md:text-xs placeholder:text-[11px]" />
             </FormControl>
             <FormMessage className="text-[10px]" />
           </FormItem>
         )} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+      <div className="space-y-3 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur px-3.5 py-3">
         <FormField control={form.control} name="leisureTime" render={({ field }) => (
-          <FormItem className="flex flex-row items-center justify-between rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur px-3 py-2">
-            <FormLabel className="text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-500 m-0">Leisure Time</FormLabel>
-            <FormControl><Switch className="scale-75 origin-right" checked={!!field.value} onCheckedChange={field.onChange} /></FormControl>
-          </FormItem>
-        )} />
-        <FormField control={form.control} name="leisureDay" render={({ field }) => (
-          <FormItem className={cn("space-y-1 transition-opacity duration-300", !form.watch("leisureTime") && "opacity-30 pointer-events-none")}>
+          <FormItem className="flex flex-row items-center justify-between space-y-0">
+            <FieldLabel
+              label="Free Time"
+              info="Turn on to schedule relaxed, unscheduled time during the trip."
+              className="mb-0"
+              labelClassName="tracking-[0.1em]"
+            />
             <FormControl>
-              <Input type="number" placeholder="Day Preference" {...field} value={field.value || ''} className="h-9 text-[11px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-xl" />
+              <Switch
+                className="scale-75 origin-right"
+                checked={!!field.value}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked);
+                  if (!checked) {
+                    form.setValue("leisureDay", undefined, { shouldDirty: true, shouldValidate: true });
+                  }
+                }}
+              />
             </FormControl>
           </FormItem>
         )} />
+
+        {leisureEnabled && (
+          <FormField control={form.control} name="leisureDay" render={({ field }) => (
+            <FormItem className="pt-2.5 border-t border-slate-200/80 dark:border-white/10 space-y-1 animate-in fade-in slide-in-from-top-1 duration-200">
+              <FieldLabel
+                label="Which Day?"
+                info="Pick a specific day for extra leisure time, or choose Any day to spread it out."
+                labelClassName="text-[9px] tracking-[0.15em]"
+              />
+              {dayCount > 0 ? (
+                <Select
+                  onValueChange={(val) => field.onChange(val === "any" ? undefined : Number(val))}
+                  value={field.value ? String(field.value) : "any"}
+                >
+                  <FormControl>
+                    <SelectTrigger className="h-9 text-[12px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 backdrop-blur rounded-lg text-slate-900 dark:text-white">
+                      <SelectValue placeholder="Choose a day" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent className="bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white max-h-60">
+                    <SelectItem value="any">Any day (spread across trip)</SelectItem>
+                    {Array.from({ length: dayCount }).map((_, idx) => {
+                      const d = parsedStartDate ? addDays(parsedStartDate, idx) : null;
+                      const label = d ? `Day ${idx + 1} (${format(d, "eee, MMM dd")})` : `Day ${idx + 1}`;
+                      return (
+                        <SelectItem key={idx + 1} value={String(idx + 1)}>
+                          {label}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={30}
+                    placeholder="e.g., Day 2 (leave blank for any day)"
+                    {...field}
+                    value={field.value || ''}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      field.onChange(v === "" ? undefined : Number(v));
+                    }}
+                    className="h-9 text-[12px] border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white backdrop-blur rounded-lg placeholder:text-[11px]"
+                  />
+                </FormControl>
+              )}
+              <FormMessage className="text-[10px]" />
+            </FormItem>
+          )} />
+        )}
       </div>
     </div>
   );
@@ -946,7 +1091,7 @@ const StepReviewConfirm = ({
             </ul>
           ) : (
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              No hotels pinned — AI will recommend stays for each night.
+              No hotels added yet — you can add or update stays anytime in the Logistics tab.
             </p>
           )}
         </div>

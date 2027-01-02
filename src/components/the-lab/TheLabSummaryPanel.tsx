@@ -28,6 +28,7 @@ interface TheLabSummaryPanelProps {
   onOpenAddClient?: () => void;
   onRegenerateItinerary?: (updatedMetadata: TripMetadata, feedbackPrompt?: string) => Promise<void>;
   onUpdateTripMetadata?: (updatedMetadata: TripMetadata) => Promise<void> | void;
+  summaryOnly?: boolean;
 }
 
 const TRIP_STYLES = [
@@ -58,6 +59,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
   onOpenAddClient,
   onRegenerateItinerary,
   onUpdateTripMetadata,
+  summaryOnly = false,
 }: TheLabSummaryPanelProps) {
   const { options: itineraryStatuses } = useReferenceOptions('itinerary_status');
   const { toast } = useToast();
@@ -254,7 +256,10 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
     <div className={"w-full space-y-3 sm:space-y-4"}>
       
       {/* Journey Summary */}
-      <div className="liquid-glass relative rounded-xl sm:rounded-2xl p-3 mb-3 sm:mb-4 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 border border-slate-300/60 dark:border-slate-300/60 dark:border-white/5 overflow-hidden">
+      <div className={cn(
+        "liquid-glass relative rounded-xl sm:rounded-2xl p-3 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 border border-slate-300/60 dark:border-slate-300/60 dark:border-white/5 overflow-hidden",
+        summaryOnly ? "mb-0 min-[761px]:mb-3 sm:min-[761px]:mb-4" : "mb-3 sm:mb-4"
+      )}>
         {/* Status Badge - Top Right */}
         <div className="absolute top-0 right-0">
           <div className={cn(
@@ -335,6 +340,10 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
         </div>
       </div>
 
+      <div className={cn(
+        "space-y-3 sm:space-y-4",
+        summaryOnly && "hidden min-[761px]:block"
+      )}>
       {/* Trip Requirements Section */}
       <div className={cn(
         "liquid-glass p-3.5 rounded-2xl space-y-3 transition-all duration-300 border",
@@ -1001,6 +1010,7 @@ const TheLabSummaryPanel = React.memo(function TheLabSummaryPanel({
             </>
           );
         })()}
+      </div>
       </div>
     </div>
   );

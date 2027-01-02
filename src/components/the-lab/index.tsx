@@ -1,4 +1,4 @@
-﻿// Thin orchestrator shell for The Lab wiring hooks and components together (<150 lines)
+// Thin orchestrator shell for The Lab wiring hooks and components together (<150 lines)
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -1238,9 +1238,13 @@ export default function TheLab() {
               ['history', 'pricing'].includes(activeLabTab) ? "w-full" :
                 (isDesigningNew || !itinerary ? "w-full max-w-4xl" : "w-full")
             )}>
-              {/* Mobile / tablet: summary panel rendered in normal flow above itinerary */}
-              {isViewingItinerary && itinerary && activeLabTab !== 'pricing' && (
-                <div className={cn("lg:hidden w-full mb-6 transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
+              {/* Mobile / tablet: summary panel rendered in normal flow above tab content */}
+              {isViewingItinerary && itinerary && (
+                <div className={cn(
+                  activeLabTab === 'pricing' ? "min-[761px]:hidden" : "lg:hidden",
+                  "w-full mb-4 sm:mb-6 transition-all duration-500",
+                  isEditing && "blur-[1px] opacity-40 pointer-events-none"
+                )}>
                   <TheLabSummaryPanel
                     itinerary={itinerary}
                     selectedStatus={selectedStatus}
@@ -1251,6 +1255,7 @@ export default function TheLab() {
                     currencySymbol={currencySymbol}
                     tripMetadata={tripMetadata}
                     title={tripTitle}
+                    summaryOnly={activeLabTab !== 'itinerary'}
                     onOpenAddClient={() => setIsAddClientOpen(true)}
                     onRegenerateItinerary={handleRegenerateItinerary}
                     onUpdateTripMetadata={handleUpdateTripMetadata}
@@ -1275,7 +1280,11 @@ export default function TheLab() {
               ) : (
                 <>
                   {isViewingItinerary && (itinerary?.itinerary?.length ?? 0) > 0 && (
-                    <div className={cn("transition-all duration-500", isEditing && "blur-[1px] opacity-40 pointer-events-none")}>
+                    <div className={cn(
+                      "transition-all duration-500",
+                      activeLabTab !== 'itinerary' && "max-[760px]:hidden",
+                      isEditing && "blur-[1px] opacity-40 pointer-events-none"
+                    )}>
                       <TheLabHero itinerary={itinerary} title={tripTitle} />
                     </div>
                   )}
