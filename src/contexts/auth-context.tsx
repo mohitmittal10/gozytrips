@@ -1,11 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import type { User } from '@supabase/supabase-js';
-import type { Database } from '@/types/supabase';
-import { useRouter } from 'next/navigation';
-import { logAuditEvent } from '@/lib/audit-logger';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { useRouter, usePathname } from 'next/navigation';
 import type { AgencySettings } from '@/types/agency-settings';
 
 interface UserProfile {
@@ -60,87 +57,230 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const PUBLIC_ANON_PATHS = new Set(['/', '/pricing', '/privacy', '/terms', '/security']);
+
+function hasSupabaseAuthIndicators(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cookie = document.cookie || '';
+  if (cookie.includes('sb-') && cookie.includes('auth-token')) {
+    return true;
+  }
+  const search = window.location.search || '';
+  if (search.includes('code=') || search.includes('token_hash=')) {
+    return true;
+  }
+  const hash = window.location.hash || '';
+  if (hash.includes('access_token=') || hash.includes('refresh_token=')) {
+    return true;
+  }
+  return false;
+}
+
+function shouldLoadAuthClient(pathname: string | null): boolean {
+  if (!pathname || !PUBLIC_ANON_PATHS.has(pathname)) {
+    return true;
+  }
+  return hasSupabaseAuthIndicators();
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [agencySettings, setAgencySettings] = useState<AgencySettings | null>(null);
   const [userPreferences, setUserPreferences] = useState<UserPreferences | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authEnabled, setAuthEnabled] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+  const pathname = usePathname();
 
-  useEffect(() => {
-    // Set up auth state listener — only update user state synchronously.
-    // Do NOT perform any async Supabase calls (like fetching profile) inside
-    // this callback, as it holds the auth lock and will cause contention.
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
-      if (!session?.user) {
-        setUserProfile(null);
-        setAgencySettings(null);
-        setUserPreferences(null);
-        setLoading(false);
-      }
+  const supabaseRef = useRef<SupabaseClient | null>(null);
+  const authInitializedRef = useRef(false);
 
-      // Log login events (fire-and-forget, outside of the auth lock)
-      if (_event === 'SIGNED_IN' && session?.user) {
-        setTimeout(() => {
-          logAuditEvent(session.user.id, 'LOGIN', 'User signed in', {
-            entityType: 'session',
-            metadata: { provider: session.user.app_metadata?.provider || 'email' },
-          });
-        }, 0);
-      }
-    });
-
-    // Fallback timeout (5s) if onAuthStateChange never fires — avoids infinite loading
-    const AUTH_LOADING_FALLBACK_MS = 5000;
-    const timeout = setTimeout(() => {
-      setLoading((prev) => {
-        if (prev) {
-          console.warn('[Auth] Fallback: resolving loading state after timeout');
-        }
-        return false;
-      });
-    }, AUTH_LOADING_FALLBACK_MS);
-
-    return () => {
-      subscription?.unsubscribe();
-      clearTimeout(timeout);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const getSupabase = useCallback(async (): Promise<SupabaseClient> => {
+    if (supabaseRef.current) {
+      return supabaseRef.current;
+    }
+    const { createClient } = await import('@/lib/supabase/client');
+    const client = createClient();
+    supabaseRef.current = client;
+    return client;
   }, []);
 
-  // Fetch user profile separately — this runs AFTER the auth lock is released,
-  // preventing the "Lock broken by another request" error.
-  // Depend on user?.id (a stable primitive) NOT the user object — Supabase
-  // recreates the user object reference on every auth event (token refresh,
-  // tab focus, SIGNED_IN, etc.) which would fire redundant RPC calls.
+  // One-way latch: keep @supabase/supabase-js out of public marketing pages
+  // when there is no auth cookie or OAuth callback, and activate it as soon
+  // as the user navigates to an app/auth route or has an auth cookie.
   useEffect(() => {
-    if (user?.id) {
-      bootstrapUserData(user.id);
+    if (authEnabled) return;
+    if (shouldLoadAuthClient(pathname)) {
+      const rafId = window.requestAnimationFrame(() => {
+        setLoading(true);
+        setAuthEnabled(true);
+      });
+      return () => window.cancelAnimationFrame(rafId);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+    const rafId = window.requestAnimationFrame(() => setLoading(false));
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pathname, authEnabled]);
 
-  const bootstrapUserData = async (userId: string) => {
+  useEffect(() => {
+    if (!authEnabled || authInitializedRef.current) {
+      return;
+    }
+
+    authInitializedRef.current = true;
+    let cancelled = false;
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    const AUTH_LOADING_FALLBACK_MS = 5000;
+    const timeout = setTimeout(() => {
+      if (!cancelled) {
+        setAuthReady(true);
+        setLoading((prev) => {
+          if (prev) {
+            console.warn('[Auth] Fallback: resolving loading state after timeout');
+          }
+          return false;
+        });
+      }
+    }, AUTH_LOADING_FALLBACK_MS);
+
+    getSupabase()
+      .then((supabase) => {
+        if (cancelled) return;
+
+        // Set up auth state listener — only update user state synchronously.
+        // Do NOT perform any async Supabase calls (like fetching profile) inside
+        // this callback, as it holds the auth lock and will cause contention.
+        const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+          setUser(session?.user || null);
+          setAuthReady(true);
+          if (!session?.user) {
+            setUserProfile(null);
+            setAgencySettings(null);
+            setUserPreferences(null);
+            setLoading(false);
+          }
+
+          // Log login events (fire-and-forget, outside of the auth lock)
+          if (_event === 'SIGNED_IN' && session?.user) {
+            const signedInUser = session.user;
+            setTimeout(() => {
+              import('@/lib/audit-logger')
+                .then(({ logAuditEvent }) =>
+                  logAuditEvent(signedInUser.id, 'LOGIN', 'User signed in', {
+                    entityType: 'session',
+                    metadata: { provider: signedInUser.app_metadata?.provider || 'email' },
+                  })
+                )
+                .catch(() => {});
+            }, 0);
+          }
+        });
+
+        subscription = data.subscription;
+      })
+      .catch((error) => {
+        console.error('[Auth] Failed to initialize auth client:', error);
+        if (!cancelled) {
+          setAuthReady(true);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      subscription?.unsubscribe();
+      authInitializedRef.current = false;
+    };
+  }, [authEnabled, getSupabase]);
+
+  const fetchUserProfile = useCallback(async (userId: string) => {
+    try {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('id, email, full_name, avatar_url, bio, company_name, business_email, business_phone, website, brand_color, logo_url, google_drive_folder_id, backup_frequency, last_backup_date, plan_type, account_role, created_at, updated_at')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching user profile:', error.message || error);
+      } else if (data) {
+        setUserProfile(data as UserProfile);
+      }
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+    }
+  }, [getSupabase]);
+
+  const fetchAgencySettings = useCallback(async (userId: string) => {
+    try {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('agency_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching agency settings:', error.message || error);
+      } else if (data) {
+        setAgencySettings(data as AgencySettings);
+      }
+    } catch (error) {
+      console.error('Error fetching agency settings:', error);
+    }
+  }, [getSupabase]);
+
+  const fetchUserPreferences = useCallback(async (userId: string) => {
+    try {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('user_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching user preferences:', error.message || error);
+      } else if (data) {
+        setUserPreferences(data as UserPreferences);
+      } else {
+        // Create default preferences if they don't exist
+        const { data: newData, error: insertError } = await supabase
+          .from('user_preferences')
+          .insert([{ user_id: userId }])
+          .select()
+          .maybeSingle();
+
+        if (!insertError && newData) {
+          setUserPreferences(newData as UserPreferences);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching user preferences:', error);
+    }
+  }, [getSupabase]);
+
+  const bootstrapUserData = useCallback(async (userId: string) => {
     setLoading(true);
     try {
+      const supabase = await getSupabase();
       const { data, error } = await supabase.rpc('get_user_bootstrap_data', {
         target_user_id: userId,
       });
 
       if (error) {
-        const isNetworkError = 
-          typeof error.message === 'string' && 
-          (error.message.includes('Failed to fetch') || 
-           error.message.includes('network') || 
-           error.message.includes('timeout'));
-        
+        const isNetworkError =
+          typeof error.message === 'string' &&
+          (error.message.includes('Failed to fetch') ||
+            error.message.includes('network') ||
+            error.message.includes('timeout'));
+
         console.warn('Error bootstrapping user data via RPC:', error.message || error);
-        
+
         if (isNetworkError) {
           console.warn('[Auth] Supabase endpoint is unreachable (network timeout or offline). Skipping fallback table fetches.');
           return;
@@ -166,98 +306,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [getSupabase, fetchUserProfile, fetchAgencySettings, fetchUserPreferences]);
 
-  const fetchUserProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('user_profiles')
-        .select('id, email, full_name, avatar_url, bio, company_name, business_email, business_phone, website, brand_color, logo_url, google_drive_folder_id, backup_frequency, last_backup_date, plan_type, account_role, created_at, updated_at')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching user profile:', error.message || error);
-      } else if (data) {
-        setUserProfile(data as UserProfile);
-      }
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
+  // Fetch user profile separately — runs AFTER the auth lock is released.
+  useEffect(() => {
+    if (user?.id) {
+      bootstrapUserData(user.id);
     }
-  };
-
-  const fetchAgencySettings = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('agency_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching agency settings:', error.message || error);
-      } else if (data) {
-        setAgencySettings(data as AgencySettings);
-      }
-    } catch (error) {
-      console.error('Error fetching agency settings:', error);
-    }
-  };
-
-  const fetchUserPreferences = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('user_preferences')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching user preferences:', error.message || error);
-      } else if (data) {
-        setUserPreferences(data as UserPreferences);
-      } else {
-        // Create default preferences if they don't exist
-        const { data: newData, error: insertError } = await supabase
-          .from('user_preferences')
-          .insert([{ user_id: userId }])
-          .select()
-          .maybeSingle();
-        
-        if (!insertError && newData) {
-          setUserPreferences(newData as UserPreferences);
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching user preferences:', error);
-    }
-  };
+  }, [user?.id, bootstrapUserData]);
 
   const refreshProfile = useCallback(async () => {
     if (user) {
       await fetchUserProfile(user.id);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user, fetchUserProfile]);
 
   const refreshSettings = useCallback(async () => {
     if (user) {
       await fetchAgencySettings(user.id);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user, fetchAgencySettings]);
 
   const refreshPreferences = useCallback(async () => {
     if (user) {
       await fetchUserPreferences(user.id);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user, fetchUserPreferences]);
 
   const updatePreferences = useCallback(async (updates: Partial<UserPreferences>) => {
     if (!user) return;
 
     try {
+      const supabase = await getSupabase();
       const { data, error } = await supabase
         .from('user_preferences')
         .upsert({
@@ -278,16 +358,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Error updating user preferences:', error);
       throw error;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, supabase]);
+  }, [user, getSupabase]);
 
   const signOut = useCallback(async () => {
     try {
+      const supabase = await getSupabase();
       // Log logout before clearing the session
       if (user) {
-        await logAuditEvent(user.id, 'LOGOUT', 'User signed out', {
-          entityType: 'session',
-        });
+        try {
+          const { logAuditEvent } = await import('@/lib/audit-logger');
+          await logAuditEvent(user.id, 'LOGOUT', 'User signed out', {
+            entityType: 'session',
+          });
+        } catch {
+          // Audit logging must not block sign out
+        }
       }
       await supabase.auth.signOut();
       setUser(null);
@@ -297,8 +382,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Error signing out:', error);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, supabase, router]);
+  }, [user, getSupabase, router]);
+
+  const needsAuthForCurrentPath = !pathname || !PUBLIC_ANON_PATHS.has(pathname);
+  const effectiveLoading = loading || (needsAuthForCurrentPath && !authReady);
 
   const contextValue = useMemo(
     () => ({
@@ -306,7 +393,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userProfile,
       agencySettings,
       userPreferences,
-      loading,
+      loading: effectiveLoading,
       signOut,
       refreshProfile,
       refreshSettings,
@@ -318,7 +405,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userProfile,
       agencySettings,
       userPreferences,
-      loading,
+      effectiveLoading,
       signOut,
       refreshProfile,
       refreshSettings,
@@ -341,4 +428,3 @@ export function useAuth() {
   }
   return context;
 }
-

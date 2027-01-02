@@ -122,7 +122,7 @@ export function ScrambleButton({
   };
 
   return (
-    <Link href={href}>
+    <Link href={href} prefetch={false}>
       <button
         onMouseEnter={scramble}
         className="px-8 py-4 bg-orange-500 text-white rounded-full font-bold text-base shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all"
@@ -171,7 +171,7 @@ export function HeroWithMarquee() {
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-              <Link href="/auth/signup" className="w-full sm:w-auto">
+              <Link href="/auth/signup" prefetch={false} className="w-full sm:w-auto">
                 <MotionButton label="Create Your First Free Itinerary" classes="w-full sm:w-[22rem]" />
               </Link>
             </div>

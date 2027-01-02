@@ -127,7 +127,7 @@ const ROI_STATS = [
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white transition-colors duration-300 overflow-x-clip">
+    <div className="min-h-screen bg-[#EFECE5] dark:bg-[#020205] text-slate-900 dark:text-white overflow-x-clip">
       {/* Ambient glows — pure radial gradients avoid GPU blur-filter rasterization */}
       <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
         <div
@@ -172,7 +172,7 @@ export default function HomePage() {
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mb-12 sm:mb-16 w-full sm:w-auto px-2 sm:px-0">
-          <Link href="/auth/signup" className="w-full sm:w-auto flex justify-center">
+          <Link href="/auth/signup" prefetch={false} className="w-full sm:w-auto flex justify-center">
             <MotionButton label="Start Creating Quotes Free" classes="w-full max-w-xs sm:w-72" />
           </Link>
           <Link href="#comparison">

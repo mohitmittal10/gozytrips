@@ -9,7 +9,7 @@ const Logo = ({ className, isLoading = false, hideText = false }: { className?: 
     <Link href="/" className={cn("flex items-center gap-3 group", className)}>
       <AnimatedLogo isLoading={isLoading} size="md" className="flex-shrink-0" />
       {!hideText && (
-        <span className="font-headline text-xl font-bold tracking-tight transition-all duration-300">
+        <span className="font-headline text-xl font-bold tracking-tight">
           <span className="text-foreground group-hover:text-purple-400">Wander</span> <span className="text-primary">Labs</span>
         </span>
       )}

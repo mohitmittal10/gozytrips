@@ -65,7 +65,7 @@ const Header = () => {
 
   return (
     <nav className={cn(
-      "fixed top-0 w-full z-50 backdrop-blur-md sm:backdrop-blur-xl transition-colors duration-200 ease-in-out",
+      "fixed top-0 w-full z-50 backdrop-blur-md sm:backdrop-blur-xl",
       scrolled 
         ? "bg-[#EFECE5]/95 dark:bg-[#020305]/95 border-b border-slate-200 dark:border-white/10 shadow-sm" 
         : "bg-[#EFECE5]/90 dark:bg-[#020305]/88 border-b border-slate-200/80 dark:border-white/5",
@@ -93,9 +93,11 @@ const Header = () => {
           ))}
         </div>
 
-        <div className="flex items-center space-x-3 sm:space-x-4">
+        <div className="flex items-center justify-end space-x-3 sm:space-x-4">
           <ThemeToggle />
-          {!loading && (
+          {loading ? (
+            <div aria-hidden="true" className="h-9 w-[132px] sm:w-[152px]" />
+          ) : (
             <>
               {user ? (
                 <>
@@ -207,12 +209,12 @@ const Header = () => {
                 </>
               ) : (
                 <>
-                  <Link href="/auth/login" className="hidden sm:block">
+                  <Link href="/auth/login" prefetch={false} className="hidden sm:block">
                     <button className="text-slate-700 dark:text-slate-300 text-sm font-medium hover:text-slate-900 dark:hover:text-white transition-colors">
                       Sign In
                     </button>
                   </Link>
-                  <Link href="/auth/signup">
+                  <Link href="/auth/signup" prefetch={false}>
                     <button className="bg-primary text-white px-5 sm:px-7 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-extrabold glow-button transform hover:scale-105 active:scale-95 transition-all">
                       Sign Up
                     </button>
@@ -259,12 +261,12 @@ const Header = () => {
                             })}
                           </nav>
                           <div className="p-5 border-t border-slate-200 dark:border-white/5 space-y-3 bg-slate-50/50 dark:bg-white/[0.01]">
-                            <Link href="/auth/login" className="block w-full">
+                            <Link href="/auth/login" prefetch={false} className="block w-full">
                               <button className="w-full py-3 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl text-xs font-bold text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 transition-all flex items-center justify-center gap-2">
                                 <User className="w-4 h-4 text-slate-600 dark:text-slate-400" /> Sign In
                               </button>
                             </Link>
-                            <Link href="/auth/signup" className="block w-full">
+                            <Link href="/auth/signup" prefetch={false} className="block w-full">
                               <button className="w-full py-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black glow-button transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary),0.3)]">
                                 <UserPlus className="w-4 h-4 text-white" /> Sign Up
                               </button>

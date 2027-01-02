@@ -44,7 +44,7 @@ const Footer = () => {
   ];
 
   return (
-    <footer className="relative bg-[#EFECE5] dark:bg-black pt-14 sm:pt-20 md:pt-24 pb-10 sm:pb-12 overflow-hidden border-t border-slate-300/60 dark:border-white/[0.05] transition-colors duration-300">
+    <footer className="relative bg-[#EFECE5] dark:bg-black pt-14 sm:pt-20 md:pt-24 pb-10 sm:pb-12 overflow-hidden border-t border-slate-300/60 dark:border-white/[0.05]">
       {/* Ambient Background Elements — radial gradients avoid blur filter rasterization */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
         <div
