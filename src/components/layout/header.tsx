@@ -20,6 +20,7 @@ import {
 
 const LabHeaderBridge = dynamic(() => import("./lab-header-bridge"), {
   ssr: false,
+  loading: () => null,
 });
 
 const Header = () => {

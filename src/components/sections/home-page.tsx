@@ -19,6 +19,7 @@ import MotionButton from "@/components/ui/motion-button";
 import { Separator } from "@/components/ui/separator";
 import { BoardingPassCalculatorSection } from "@/components/sections/boarding-pass-calculator";
 import { RoiCounter } from "@/components/sections/roi-counter";
+import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import {
   LazyProblemsBento,
   LazySkiper31,
@@ -153,9 +154,9 @@ export default function HomePage() {
         />
       </div>
 
-      {/* ── HERO (Server-rendered at opacity: 1 for instant LCP) ── */}
+      {/* ── HERO (Server-rendered at opacity: 1 for instant LCP, compositor-only slide) ── */}
       <section className="relative pt-28 pb-24 px-4 md:px-8 flex flex-col items-center text-center max-w-5xl mx-auto">
-        <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight leading-tight mb-6 text-slate-900 dark:text-white">
+        <h1 className="wl-hero-slide text-4xl md:text-6xl lg:text-7xl font-black tracking-tight leading-tight mb-6 text-slate-900 dark:text-white">
           Stop Losing{" "}
           <span className="text-slate-500 dark:text-[#71717A]">
             4 Hours
@@ -167,11 +168,11 @@ export default function HomePage() {
           </span>
         </h1>
 
-        <p className="text-slate-600 dark:text-zinc-400 text-base md:text-xl leading-relaxed max-w-3xl mb-10">
+        <p className="wl-hero-slide text-slate-600 dark:text-zinc-400 text-base md:text-xl leading-relaxed max-w-3xl mb-10">
           Built by people who know how hard travel agency life is
         </p>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mb-12 sm:mb-16 w-full sm:w-auto px-2 sm:px-0">
+        <div className="wl-hero-rise-1 flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mb-12 sm:mb-16 w-full sm:w-auto px-2 sm:px-0">
           <Link href="/auth/signup" prefetch={false} className="w-full sm:w-auto flex justify-center">
             <MotionButton label="Start Creating Quotes Free" classes="w-full max-w-xs sm:w-72" />
           </Link>
@@ -184,7 +185,7 @@ export default function HomePage() {
         </div>
 
         {/* Pain stat pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
+        <div className="wl-hero-rise-2 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
           {PAIN_STATS.map((stat, i) => (
             <div
               key={i}
@@ -221,7 +222,7 @@ export default function HomePage() {
       {/* ── BOARDING PASS CALCULATOR ── */}
       <section className="py-24 px-4 md:px-8 relative">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
+          <ScrollReveal className="text-center mb-12">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500 dark:text-zinc-500 mb-3">
               Do The Math Yourself
             </p>
@@ -234,16 +235,18 @@ export default function HomePage() {
             <p className="text-slate-600 dark:text-zinc-500 text-sm md:text-base mt-4 max-w-xl mx-auto">
               Drag the slider to match your workload. Every number is your own — not ours.
             </p>
-          </div>
+          </ScrollReveal>
 
-          <BoardingPassCalculatorSection />
+          <ScrollReveal delayMs={80}>
+            <BoardingPassCalculatorSection />
+          </ScrollReveal>
         </div>
       </section>
 
       {/* ── COMPARISON ── */}
       <section id="comparison" className="py-24 px-4 md:px-8 relative scroll-mt-20">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-14">
+          <ScrollReveal className="text-center mb-14">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500 dark:text-zinc-500 mb-3">
               The Reality Check
             </p>
@@ -254,10 +257,11 @@ export default function HomePage() {
               <span className="text-slate-500 dark:text-[#71717A]">with</span>{" "}
               WanderLabs
             </h2>
-          </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* WITHOUT */}
+            <ScrollReveal variant="left" className="h-full">
             <div className="rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-zinc-900/60 shadow-xl dark:shadow-none overflow-hidden relative h-full flex flex-col justify-between">
               <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-zinc-700/40 to-transparent" />
 
@@ -309,8 +313,10 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+            </ScrollReveal>
 
             {/* WITH */}
+            <ScrollReveal variant="right" delayMs={80} className="h-full">
             <div className="rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-zinc-900/60 shadow-xl dark:shadow-none overflow-hidden relative h-full flex flex-col justify-between">
               <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-zinc-700/40 to-transparent" />
 
@@ -362,6 +368,7 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -372,7 +379,7 @@ export default function HomePage() {
       {/* ── ROI MATH ── */}
       <section className="py-24 px-4 md:px-8 relative">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-14">
+          <ScrollReveal className="text-center mb-14">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500 dark:text-zinc-500 mb-3">
               The Numbers Don&apos;t Lie
             </p>
@@ -382,19 +389,21 @@ export default function HomePage() {
                 after switching
               </span>
             </h2>
-          </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-12">
             {ROI_STATS.map((item, i) => (
-              <div
+              <ScrollReveal
                 key={i}
+                variant="scale"
+                delayMs={i * 75}
                 className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.03] text-center shadow-md dark:shadow-none min-w-0"
               >
                 <p className="text-3xl sm:text-4xl md:text-5xl font-black mb-1.5 sm:mb-2 break-words text-slate-700 dark:text-[#71717A]">
                   <RoiCounter to={item.value} suffix={item.suffix} duration={1.4} />
                 </p>
                 <p className="text-slate-600 dark:text-zinc-500 text-xs leading-snug">{item.label}</p>
-              </div>
+              </ScrollReveal>
             ))}
           </div>
         </div>

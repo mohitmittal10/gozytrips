@@ -672,12 +672,59 @@
   animation: wl-logo-stroke 1.8s linear infinite;
 }
 
+/* Subtle compositor-only idle motion for header/footer logo (no blur filters) */
+@keyframes wl-logo-dot-idle {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
+
+@keyframes wl-logo-aura-idle {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.06); }
+}
+
+.wl-logo-dot-idle {
+  animation: wl-logo-dot-idle 3.2s ease-in-out infinite;
+}
+
+.wl-logo-aura-idle {
+  animation: wl-logo-aura-idle 3.6s ease-in-out infinite;
+}
+
+/* Hero compositor-only rise animation (keeps LCP h1 at opacity: 1 immediately) */
+@keyframes wl-hero-slide {
+  from { transform: translate3d(0, 14px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes wl-hero-fade-rise {
+  from { opacity: 0.01; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.wl-hero-slide {
+  animation: wl-hero-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wl-hero-rise-1 {
+  animation: wl-hero-fade-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.wl-hero-rise-2 {
+  animation: wl-hero-fade-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-marquee-track,
   .animate-marquee,
   .wl-logo-aura-loading,
   .wl-logo-dot-loading,
-  .wl-logo-stroke-loading {
+  .wl-logo-stroke-loading,
+  .wl-logo-dot-idle,
+  .wl-logo-aura-idle,
+  .wl-hero-slide,
+  .wl-hero-rise-1,
+  .wl-hero-rise-2 {
     animation: none !important;
   }
 }

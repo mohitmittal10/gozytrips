@@ -204,8 +204,10 @@ function LiveEditDemo() {
         </span>
       </div>
       {items.map((item, i) => (
-        <div
+        <motion.div
           key={item.id}
+          layout
+          transition={{ type: "spring", stiffness: 320, damping: 28 }}
           className={cn(
             "flex items-center gap-3 rounded-xl px-3 py-2 border transition-colors duration-300",
             swapping && i < 2
@@ -225,7 +227,7 @@ function LiveEditDemo() {
             </p>
           </div>
           <ChevronRight className="size-3 text-slate-600 dark:text-zinc-700" />
-        </div>
+        </motion.div>
       ))}
     </div>
   );
@@ -464,7 +466,13 @@ export function ProblemsBento() {
   return (
     <section className="py-24 px-4 md:px-8 relative">
       <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-14">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.45 }}
+          className="text-center mb-14"
+        >
           <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500 dark:text-zinc-500 mb-3">
             4 Problems WanderLabs Kills
           </p>
@@ -475,12 +483,16 @@ export function ProblemsBento() {
           <p className="text-slate-600 dark:text-zinc-500 text-sm md:text-base mt-4 max-w-xl mx-auto">
             Not just promises — each card shows exactly how WanderLabs fixes it live.
           </p>
-        </div>
+        </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-6 gap-5">
           {cards.map((card, i) => (
-            <div
+            <motion.div
               key={i}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ delay: i * 0.07, duration: 0.45 }}
               className={cn(
                 "group relative rounded-3xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.03] shadow-xl dark:shadow-none overflow-hidden",
                 "transition-transform duration-300 hover:-translate-y-1 flex flex-col",
@@ -509,7 +521,7 @@ export function ProblemsBento() {
               <div className={cn("relative flex-1 overflow-hidden", card.demoHeight)}>
                 {card.demo}
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>

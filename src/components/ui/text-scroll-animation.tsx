@@ -55,6 +55,47 @@ const CharacterV1 = ({
   );
 };
 
+function ScrollWord({
+  word,
+  index,
+  centerIndex,
+  scrollYProgress,
+  isHighlighted,
+}: {
+  word: string;
+  index: number;
+  centerIndex: number;
+  scrollYProgress: MotionValue<number>;
+  isHighlighted?: boolean;
+}) {
+  const dist = index - centerIndex;
+  const x = useTransform(scrollYProgress, [0, 0.45], [dist * 26, 0]);
+  const rotateX = useTransform(scrollYProgress, [0, 0.45], [dist * 22, 0]);
+
+  return (
+    <motion.span
+      className={cn(
+        "inline-block mx-[0.14em] font-black",
+        !isHighlighted && "text-slate-900 dark:text-white"
+      )}
+      style={{
+        x,
+        rotateX,
+        ...(isHighlighted
+          ? {
+              backgroundImage:
+                "linear-gradient(90deg, hsl(18, 96%, 54%), hsl(48, 96%, 54%))",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+            }
+          : undefined),
+      }}
+    >
+      {word}
+    </motion.span>
+  );
+}
+
 interface Skiper31Props {
   customText?: string;
   lines?: { text: string; isHighlighted?: boolean }[];
@@ -67,7 +108,7 @@ const Skiper31 = ({
   className,
 }: Skiper31Props) => {
   const targetRef = useRef<HTMLDivElement | null>(null);
-  const [animatePerChar, setAnimatePerChar] = useState(false);
+  const [mode, setMode] = useState<"word" | "char" | "static">("word");
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -76,7 +117,9 @@ const Skiper31 = ({
     const mqDesktop = window.matchMedia("(min-width: 768px)");
     const mqMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      setAnimatePerChar(mqDesktop.matches && !mqMotion.matches);
+      if (mqMotion.matches) setMode("static");
+      else if (mqDesktop.matches) setMode("char");
+      else setMode("word");
     };
     sync();
     mqDesktop.addEventListener?.("change", sync);
@@ -91,9 +134,6 @@ const Skiper31 = ({
     target: targetRef,
     offset: ["start end", "end start"],
   });
-
-  const lineOpacity = useTransform(scrollYProgress, [0, 0.35], [0.25, 1]);
-  const lineY = useTransform(scrollYProgress, [0, 0.4], [24, 0]);
 
   const parsedLines =
     lines ||
@@ -114,9 +154,11 @@ const Skiper31 = ({
     >
       <div className="w-full max-w-6xl text-center px-4 flex flex-col items-center justify-center gap-1 sm:gap-3">
         {parsedLines.map((lineObj, lineIdx) => {
-          if (!animatePerChar) {
+          const words = lineObj.text.split(" ");
+
+          if (mode === "static") {
             return (
-              <motion.div
+              <div
                 key={lineIdx}
                 className={cn(
                   "font-headline w-full text-center text-2xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter leading-tight",
@@ -124,27 +166,36 @@ const Skiper31 = ({
                     ? "text-orange-500"
                     : "text-slate-900 dark:text-white"
                 )}
-                style={{
-                  opacity: lineOpacity,
-                  y: lineY,
-                  ...(lineObj.isHighlighted
-                    ? {
-                        backgroundImage:
-                          "linear-gradient(90deg, hsl(18, 96%, 54%), hsl(48, 96%, 54%))",
-                        WebkitBackgroundClip: "text",
-                        WebkitTextFillColor: "transparent",
-                      }
-                    : undefined),
-                }}
               >
                 {lineObj.text}
-              </motion.div>
+              </div>
+            );
+          }
+
+          if (mode === "word") {
+            const centerWordIdx = (words.length - 1) / 2;
+            return (
+              <div
+                key={lineIdx}
+                className="font-headline w-full text-center text-2xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter leading-tight"
+                style={{ perspective: "500px" }}
+              >
+                {words.map((word, wIdx) => (
+                  <ScrollWord
+                    key={wIdx}
+                    word={word}
+                    index={wIdx}
+                    centerIndex={centerWordIdx}
+                    scrollYProgress={scrollYProgress}
+                    isHighlighted={lineObj.isHighlighted}
+                  />
+                ))}
+              </div>
             );
           }
 
           const totalChars = lineObj.text.length;
           const centerIndex = Math.floor(totalChars / 2);
-          const words = lineObj.text.split(" ");
           let runningIndex = 0;
 
           return (

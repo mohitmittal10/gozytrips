@@ -82,7 +82,10 @@ const AnimatedLogo = ({
           cy="56"
           r="34"
           fill={`url(#${auraId})`}
-          className={isLoading ? "wl-logo-aura-loading origin-[50px_56px]" : undefined}
+          className={cn(
+            "origin-[50px_56px]",
+            isLoading ? "wl-logo-aura-loading" : "wl-logo-aura-idle"
+          )}
         />
 
         {/* Floating gradient dot */}
@@ -93,7 +96,9 @@ const AnimatedLogo = ({
           fill={`url(#${dotId})`}
           className={cn(
             "origin-[50px_24px] transition-transform duration-300",
-            isLoading ? "wl-logo-dot-loading" : "group-hover:-translate-y-[3px] group-hover:scale-110"
+            isLoading
+              ? "wl-logo-dot-loading"
+              : "wl-logo-dot-idle group-hover:scale-110"
           )}
         />
 
